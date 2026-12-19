@@ -1,0 +1,440 @@
+:root {
+  --ink: #241c15;
+  --ink-soft: #43372b;
+  --paper: #e8dec5;
+  --paper-light: #f2ebd6;
+  --paper-dark: #cfc09e;
+  --sage: #6f8a6e;
+  --sage-dark: #4c634b;
+  --slate: #5c7072;
+  --ochre: #c69a49;
+  --ochre-light: #dec079;
+  --rust: #9b4333;
+  --rust-dark: #702d21;
+  --shadow: rgba(28, 20, 12, 0.34);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #2f261e;
+  font-family: Georgia, "Times New Roman", "Palatino Linotype", serif;
+  color: var(--ink);
+  touch-action: none;
+}
+
+#game-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #a3aaa0;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* Historischer Kupferstich-Rahmen */
+.engraving-frame {
+  position: absolute;
+  inset: 6px;
+  border: 2px solid rgba(36, 28, 21, 0.72);
+  box-shadow: inset 0 0 0 3px rgba(232, 222, 197, 0.35), inset 0 0 34px rgba(36, 28, 21, 0.22);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* HUD */
+.hud {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hud-left,
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-right {
+  pointer-events: auto;
+}
+
+.hud-pill {
+  background: rgba(236, 226, 200, 0.92);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 4px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 2px 3px 0 var(--shadow);
+}
+
+.hud-pill .label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.hud-pill .value {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  min-width: 2.2ch;
+}
+
+.lives {
+  font-size: 1rem;
+  letter-spacing: 2px;
+  line-height: 1;
+  color: var(--rust);
+}
+
+.hud-center {
+  flex: 1;
+  min-width: 150px;
+  max-width: 340px;
+  display: flex;
+  justify-content: center;
+}
+
+.route-bar {
+  width: 100%;
+  background: rgba(236, 226, 200, 0.9);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 5px 12px 4px;
+  box-shadow: 2px 3px 0 var(--shadow);
+}
+
+.route-track {
+  position: relative;
+  height: 7px;
+  background: #c7b897;
+  border: 1px solid var(--ink);
+  margin: 3px 2px 3px;
+}
+
+.route-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, var(--sage-dark), var(--ochre));
+  transition: width 0.12s linear;
+}
+
+.route-stops {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.route-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--paper-light);
+  border: 1.5px solid var(--ink);
+}
+
+.route-dot.reached {
+  background: var(--ochre);
+}
+
+.route-goat {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  transform: translate(-50%, -56%);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--rust-dark);
+  line-height: 1;
+  transition: left 0.12s linear;
+}
+
+.route-label {
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  border: 2px solid var(--ink);
+  background: rgba(236, 226, 200, 0.94);
+  font-size: 1rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 2px 3px 0 var(--shadow);
+  color: var(--ink);
+}
+
+.icon-btn:active {
+  transform: translate(1px, 2px);
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+
+/* Stations-Banner */
+.station-banner {
+  position: absolute;
+  top: max(68px, calc(env(safe-area-inset-top) + 56px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  pointer-events: none;
+  max-width: 92vw;
+  animation: bannerPop 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.station-sign {
+  background: var(--paper-light);
+  border: 2.5px solid var(--ink);
+  padding: 8px 20px;
+  text-align: center;
+  box-shadow: 4px 5px 0 var(--shadow), inset 0 0 0 3px var(--ochre);
+}
+
+.station-kicker {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--rust);
+}
+
+.station-sign h2 {
+  margin: 2px 0 2px;
+  font-size: clamp(1.2rem, 3.5vw, 1.65rem);
+  color: var(--ink);
+  letter-spacing: 0.04em;
+}
+
+.station-sign p {
+  margin: 0;
+  font-size: 0.84rem;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+@keyframes bannerPop {
+  0% { opacity: 0; transform: translate(-50%, -14px); }
+  12% { opacity: 1; transform: translate(-50%, 0); }
+  82% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -10px); }
+}
+
+/* Overlays */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(36, 28, 21, 0.42);
+  z-index: 20;
+}
+
+.engraving-card {
+  width: min(500px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: radial-gradient(circle at top, var(--paper-light) 0%, var(--paper) 65%, var(--paper-dark) 100%);
+  border: 3px solid var(--ink);
+  padding: 20px 22px 22px;
+  text-align: center;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36), inset 0 0 0 4px rgba(198, 154, 73, 0.35), inset 0 0 0 6px rgba(36, 28, 21, 0.14);
+}
+
+.engraving-card.small {
+  width: min(360px, 100%);
+}
+
+.end-card {
+  margin-top: auto;
+  margin-bottom: max(14px, env(safe-area-inset-bottom));
+  background: radial-gradient(circle at top, rgba(242, 235, 214, 0.96) 0%, rgba(232, 222, 197, 0.94) 100%);
+}
+
+.badge {
+  display: inline-block;
+  border: 1.5px solid var(--ink);
+  background: var(--sage-dark);
+  color: var(--paper-light);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 3px 10px;
+  margin-bottom: 8px;
+}
+
+.engraving-card h1 {
+  margin: 2px 0 8px;
+  font-size: clamp(1.5rem, 4.4vw, 2.15rem);
+  line-height: 1.15;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+
+.engraving-card h2 {
+  margin: 2px 0 6px;
+  font-size: clamp(1.3rem, 3.8vw, 1.8rem);
+  color: var(--rust-dark);
+}
+
+.subtitle {
+  margin: 0 auto 12px;
+  max-width: 410px;
+  font-size: clamp(0.88rem, 2.3vw, 0.98rem);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.end-quote {
+  margin: 0 auto 12px;
+  font-style: italic;
+  font-size: 0.98rem;
+  color: var(--ink);
+}
+
+.controls-hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  margin: 0 auto 16px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--sage-dark);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin: 0 auto 14px;
+}
+
+.stat {
+  background: rgba(255, 250, 238, 0.68);
+  border: 1.5px solid var(--ink);
+  padding: 6px 4px;
+}
+
+.stat-label {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+}
+
+.stat-val {
+  display: block;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.btn-primary,
+.btn-secondary {
+  border: 2.5px solid var(--ink);
+  padding: 10px 22px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--rust);
+  color: var(--paper-light);
+  box-shadow: 3px 4px 0 var(--ink);
+}
+
+.btn-secondary {
+  background: var(--paper-light);
+  color: var(--ink);
+  box-shadow: 3px 4px 0 var(--shadow);
+}
+
+.btn-primary:active,
+.btn-secondary:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.highscore-note {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 520px) {
+  .hud-center {
+    order: 3;
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

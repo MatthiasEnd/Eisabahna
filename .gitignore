@@ -1,0 +1,6 @@
+# Systemdateien
+.DS_Store
+Thumbs.db
+
+# Unkomprimierte Original-Sprites (>100 MB); Live-Spiel nutzt assets/web/
+assets/sprites/

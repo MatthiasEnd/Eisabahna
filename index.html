@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#32281f" />
+  <title>Auf de schwäbsche Eisebahne – Station-Runner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" aria-label="Auf de schwäbsche Eisebahne Station-Runner"></canvas>
+    <div class="engraving-frame" aria-hidden="true"></div>
+
+    <!-- HUD (sichtbar während dem Spiel) -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div class="hud-pill" title="Seil-Kraft">
+          <span class="label">Kraft</span>
+          <span id="hud-lives" class="lives">♦♦♦</span>
+        </div>
+        <div class="hud-pill" title="Punkte">
+          <span class="label">Punkte</span>
+          <span id="hud-score" class="value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="route-bar">
+          <div class="route-track">
+            <div id="route-fill" class="route-fill"></div>
+            <div class="route-stops" id="route-stops"></div>
+            <div id="route-goat" class="route-goat">▸</div>
+          </div>
+          <div id="hud-station-name" class="route-label">Stuegert</div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Ton an/aus" title="Ton an/aus">🔊</button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause" title="Pause">⏸</button>
+      </div>
+    </div>
+
+    <!-- Stations-Banner -->
+    <div id="station-banner" class="station-banner hidden" aria-live="polite">
+      <div class="station-sign">
+        <span class="station-kicker">Nächschte Station</span>
+        <h2 id="banner-title">Ulm</h2>
+        <p id="banner-verse">„Oi Billetle, send so guet!“</p>
+      </div>
+    </div>
+
+    <!-- Startbildschirm -->
+    <div id="overlay-start" class="overlay">
+      <div class="card engraving-card">
+        <div class="badge">Handkolorierter Kupferstich · Station-Runner</div>
+        <h1>Auf de schwäbsche Eisebahne</h1>
+        <p class="subtitle">
+          Du bisch <strong>’s Böckle</strong> am Seil hinter ’m Zug!<br />
+          Die Gleise fliegen dir entgegen – weich links &amp; rechts aus, schnapp <em>Fueder</em> ond <em>Brezeln</em> ond fahr bis <strong>Durlesbach</strong>!
+        </p>
+
+        <div class="controls-hint">
+          <span>👈 Links / Mitte / Rechts tippen</span>
+          <span>↔️ Wischen (oder ←/→)</span>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-start" class="btn-primary" type="button">Abfahrt!</button>
+          <button id="btn-start-mute" class="btn-secondary" type="button">🔊 Ton: An</button>
+        </div>
+        <div id="start-highscore" class="highscore-note hidden"></div>
+      </div>
+    </div>
+
+    <!-- Pause -->
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="card engraving-card small">
+        <h2>Kurz g’halte!</h2>
+        <p class="subtitle">Verschnaufpause auf de Schwäbsche Alb.</p>
+        <div class="btn-row">
+          <button id="btn-resume" class="btn-primary" type="button">Weiterfahre</button>
+          <button id="btn-restart-pause" class="btn-secondary" type="button">Von vorne</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finale / Game Over -->
+    <div id="overlay-end" class="overlay hidden">
+      <div class="card engraving-card end-card">
+        <div id="end-badge" class="badge">Durlesbach erreicht!</div>
+        <h2 id="end-title">Nor no Kopf ond Soil!</h2>
+        <p id="end-quote" class="end-quote">„So, du kaascht de Schade zahle!“</p>
+
+        <div class="stats-grid">
+          <div class="stat">
+            <span class="stat-label">Punkte</span>
+            <span id="end-score" class="stat-val">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Station</span>
+            <span id="end-station" class="stat-val">Stuegert</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Fueder</span>
+            <span id="end-items" class="stat-val">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Rekord</span>
+            <span id="end-best" class="stat-val">0</span>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btn-restart" class="btn-primary" type="button">Nomol fahre!</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
