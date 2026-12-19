@@ -890,67 +890,16 @@
     _drawGroundAndTracks(ctx) {
       const horizonY = this._horizonY();
       const frac = this.trackScroll % 1;
-      const baseTie = Math.floor(this.trackScroll);
       const numTies = 13;
-      const zStart = 0.08;
-      const zSpan = 1.08;
       const parallax = -this.goat.laneX;
+      // Ruhiges, augenfreundliches Scrollen passend zur Gleisgeschwindigkeit
+      const scrollY = (this.trackScroll * 42) % 512;
       const ridgeY = (x) =>
         horizonY - 6 +
         Math.sin((x - parallax * 28) * 0.011) * 5.5 +
         Math.cos((x - parallax * 28) * 0.029) * 2.8;
 
-      // Perspektivisch gekoppelte Bodenbänder: jede Texturzeile klebt 1:1 an ihrer Schwelle!
-      const drawPerspectiveTiled = (img, lLeft, lRight, tileScaleX = 1.0, alpha = 1.0) => {
-        if (!img) return;
-        const iw = img.width;
-        const ih = img.height;
-        const bandCount = 6; // Anzahl Textur-Streifen pro Bildhöhe
-        const bandSrcH = ih / bandCount;
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        for (let i = -1; i < numTies + 1; i++) {
-          const z0 = Math.max(0.02, zStart + ((i + frac) / numTies) * zSpan);
-          const z1 = zStart + ((i + 1 + frac) / numTies) * zSpan;
-          if (z1 <= 0.02) continue;
-          const pL0 = this._project(lLeft, z0);
-          const pR0 = this._project(lRight, z0);
-          const pL1 = this._project(lLeft, z1);
-          const pR1 = this._project(lRight, z1);
-          const y0 = pL0.y;
-          const y1 = pL1.y;
-          const h = y1 - y0 + 1.2;
-          if (h <= 0.4) continue;
-
-          // Stabiler Index, damit exakt dieselben Steine/Gräser mitwandern!
-          const bandIdx = (((i - baseTie) % bandCount) + bandCount) % bandCount;
-          const sy = bandIdx * bandSrcH;
-          const w0 = pR0.x - pL0.x;
-          const w1 = pR1.x - pL1.x;
-          const drawX = Math.min(pL0.x, pL1.x);
-          const drawW = Math.max(w0, w1);
-
-          // Leichtes Trapeze-Clipping damit die Ränder sauber perspektivisch bleiben
-          ctx.save();
-          ctx.beginPath();
-          ctx.moveTo(pL0.x, y0);
-          ctx.lineTo(pR0.x, y0);
-          ctx.lineTo(pR1.x, y1 + 1.2);
-          ctx.lineTo(pL1.x, y1 + 1.2);
-          ctx.closePath();
-          ctx.clip();
-
-          // Horizontal ggf. mehrfach kacheln bei breiten Flächen (Wiese)
-          const tileW = drawW / Math.max(1, tileScaleX);
-          for (let tx = drawX; tx < drawX + drawW; tx += tileW) {
-            ctx.drawImage(img, 0, sy, iw, bandSrcH, tx, y0, tileW + 1, h);
-          }
-          ctx.restore();
-        }
-        ctx.restore();
-      };
-
-      // Wiesen-Hintergrund mit welliger organischer Hügelkante statt geradem Schnitt!
+      // Wiesen-Hintergrund randlos über die ganze Breite (weiche wellige Horizontkante)
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(-10, this.h + 10);
@@ -961,32 +910,44 @@
       ctx.closePath();
       ctx.clip();
 
-      ctx.fillStyle = "#7a8d68";
-      ctx.fillRect(0, horizonY - 12, this.w, this.h - horizonY + 24);
-      // Wiese exakt synchron zu den Schwellen
-      drawPerspectiveTiled(this.images.grass, -4.5, 4.5, 4, 1.0);
+      if (this.patterns.grass) {
+        ctx.save();
+        ctx.translate(0, scrollY);
+        ctx.fillStyle = this.patterns.grass;
+        ctx.fillRect(0, horizonY - 512, this.w, this.h - horizonY + 1024);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "#7a8d68";
+        ctx.fillRect(0, horizonY, this.w, this.h - horizonY);
+      }
 
-      // Seitliche Wege & mittleres Schotterbett (exakt gleich schnell wie die Schwellen!)
+      // Seitliche Wege & mittleres Schotterbett (weich abgestuft, absolut flüssig ohne Streifen-Verzerrung)
       const drawSoftTrapezoid = (lLeft, lRight, tint) => {
         const pads = [0.16, 0.08, 0.0];
         pads.forEach((pad, idx) => {
-          const alpha = idx === 2 ? 1.0 : idx === 1 ? 0.45 : 0.2;
-          drawPerspectiveTiled(this.images.stones, lLeft - pad, lRight + pad, lRight - lLeft > 2 ? 2 : 1, alpha);
-
           const fl = this._project(lLeft - pad, 0.04);
           const fr = this._project(lRight + pad, 0.04);
           const nl = this._project(lLeft - pad, 1.18);
           const nr = this._project(lRight + pad, 1.18);
           ctx.save();
-          ctx.globalAlpha = alpha;
+          ctx.globalAlpha = idx === 2 ? 1.0 : idx === 1 ? 0.45 : 0.2;
           ctx.beginPath();
           ctx.moveTo(fl.x, fl.y);
           ctx.lineTo(fr.x, fr.y);
           ctx.lineTo(nr.x, nr.y);
           ctx.lineTo(nl.x, nl.y);
           ctx.closePath();
+          ctx.clip();
+
+          if (this.patterns.stones) {
+            ctx.save();
+            ctx.translate(0, scrollY);
+            ctx.fillStyle = this.patterns.stones;
+            ctx.fillRect(0, horizonY - 512, this.w, this.h - horizonY + 1024);
+            ctx.restore();
+          }
           ctx.fillStyle = tint;
-          ctx.fill();
+          ctx.fillRect(0, horizonY, this.w, this.h - horizonY);
           ctx.restore();
         });
       };
