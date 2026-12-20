@@ -352,10 +352,10 @@ body {
 }
 
 @keyframes bannerPop {
-  0% { opacity: 0; transform: translate(-50%, -14px); }
+  0% { opacity: 0; transform: translate(-50%, -120%); }
   12% { opacity: 1; transform: translate(-50%, 0); }
-  82% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, -10px); }
+  78% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -190%); }
 }
 
 /* === Overlays & Pergament-Karten === */
@@ -649,6 +649,19 @@ body {
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--enamel);
+}
+
+.end-actions {
+  align-items: center;
+}
+
+.share-feedback {
+  margin-top: 10px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--sage-dark);
 }
 
 /* === Mobile Portrait === */

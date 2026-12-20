@@ -342,8 +342,10 @@
 
       const { RUN_DISTANCE } = window.EisebahneConfig;
       const progress = g.lapDistance / RUN_DISTANCE;
-      // Blendet kurz vor/bei Ulm (0.24) sanft ein und bleibt den Rest der Runde sichtbar
-      const fade = Math.max(0, Math.min(1, (progress - 0.21) / 0.04));
+      // Blendet kurz vor/bei Ulm (0.24) sanft ein und verschwindet bei Biberach (0.49) wieder
+      const fadeIn = Math.max(0, Math.min(1, (progress - 0.21) / 0.04));
+      const fadeOut = Math.max(0, Math.min(1, (0.50 - progress) / 0.04));
+      const fade = Math.min(fadeIn, fadeOut);
       if (fade <= 0.005) return;
 
       const isCompact = g.w < 760;

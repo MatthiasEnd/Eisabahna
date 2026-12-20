@@ -74,6 +74,8 @@
       this.btnResume = document.getElementById("btn-resume");
       this.btnRestartPause = document.getElementById("btn-restart-pause");
       this.btnRestart = document.getElementById("btn-restart");
+      this.btnShare = document.getElementById("btn-share");
+      this.shareFeedback = document.getElementById("share-feedback");
 
       this.btnOpenControls = document.getElementById("btn-open-controls");
       this.btnControlsBack = document.getElementById("btn-controls-back");
@@ -118,6 +120,7 @@
       this.brezelSoundStreak = 0;
       this.brezelStreakTimer = 0;
       this.stationIndex = 0;
+      this.isNewRecord = false;
       this.bestScore = this._loadBestScore();
 
       // Spieler (lane: -1 links, 0 Mitte, +1 rechts)
@@ -316,6 +319,7 @@
       this.btnStart.addEventListener("click", () => this.startGame());
       this.btnRestart.addEventListener("click", () => this.startGame());
       this.btnRestartPause.addEventListener("click", () => this.startGame());
+      if (this.btnShare) this.btnShare.addEventListener("click", () => this._handleShare());
 
       const toggleMute = (e) => {
         if (e && e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
@@ -544,6 +548,11 @@
       this.brezelSoundStreak = 0;
       this.brezelStreakTimer = 0;
       this.stationIndex = 0;
+      this.isNewRecord = false;
+      if (this.shareFeedback) {
+        this.shareFeedback.textContent = "";
+        this.shareFeedback.classList.add("hidden");
+      }
 
       this.goat.lane = 0;
       this.goat.laneX = 0;
@@ -704,8 +713,60 @@
         });
       }
       if (won) this.score += 150;
+      this.isNewRecord = this.score > this.bestScore && this.score > 0;
       this._saveBestScore(this.score);
       this._updateHUD();
+    }
+
+    async _handleShare() {
+      if (!window.EisebahneShare || !this.btnShare) return;
+      if (this.btnShare.disabled) return;
+      const origLabel = this.btnShare.textContent;
+      this.btnShare.disabled = true;
+      this.btnShare.textContent = "Erstell Bild…";
+      if (this.shareFeedback) {
+        this.shareFeedback.textContent = "";
+        this.shareFeedback.classList.add("hidden");
+      }
+
+      try {
+        const stationName = STATIONS[this.stationIndex].name;
+        const result = await window.EisebahneShare.shareResult({
+          score: this.score,
+          brezels: this.brezels,
+          station: stationName,
+          lap: this.lap,
+          bestScore: this.bestScore,
+          isNewRecord: this.isNewRecord
+        });
+
+        let msg = "";
+        if (result && result.status === "shared") {
+          msg = "Ergebnis geteilt!";
+        } else if (result && result.status === "downloaded_copied") {
+          msg = "Bild gespeichert & Text kopiert!";
+        } else if (result && result.status === "downloaded") {
+          msg = "Bild gespeichert!";
+        } else if (result && result.status === "error") {
+          msg = "Teila hat grad net klappt.";
+        }
+        if (msg && this.shareFeedback) {
+          this.shareFeedback.textContent = msg;
+          this.shareFeedback.classList.remove("hidden");
+          clearTimeout(this._shareFeedbackTimer);
+          this._shareFeedbackTimer = setTimeout(() => {
+            if (this.shareFeedback) this.shareFeedback.classList.add("hidden");
+          }, 3600);
+        }
+      } catch (err) {
+        if (this.shareFeedback) {
+          this.shareFeedback.textContent = "Teila hat grad net klappt.";
+          this.shareFeedback.classList.remove("hidden");
+        }
+      } finally {
+        this.btnShare.disabled = false;
+        this.btnShare.textContent = origLabel;
+      }
     }
 
     _showEndOverlay() {
