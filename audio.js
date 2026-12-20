@@ -5,39 +5,61 @@
  */
 (function () {
   const NOTE_FREQ = {
-    C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.0, A3: 220.0, B3: 246.94,
-    C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0, A4: 440.0, B4: 493.88,
-    C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.0
+    G2: 98.0, A2: 110.0, B2: 123.47,
+    C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, Fs3: 185.0, G3: 196.0, A3: 220.0, B3: 246.94,
+    C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.0, A4: 440.0, B4: 493.88,
+    C5: 523.25, D5: 587.33, E5: 659.25, Fs5: 739.99, G5: 783.99, A5: 880.0
   };
 
-  // [Melodienote | null, Bassnote | null, Dauer in Achteln]
-  // Fröhlicher 2/4-Polka-Groove in C-Dur (angelehnt an das gemeinfreie Volkslied)
+  const CHORDS = {
+    G: ["G3", "B3", "D4"],
+    C: ["G3", "C4", "E4"],
+    Am: ["A3", "C4", "E4"],
+    D7: ["A3", "C4", "Fs4"]
+  };
+
+  // Original-Volkslied „Auf de schwäbsche Eisebahne“ (G-Dur, 2/4-Takt, gemeinfrei)
+  // Format: [Melodie, 2. Stimme (Refrain) | null, Bass | null, Nachschlag-Akkord | null, Dauer in Sechzehnteln]
+  // Jeder 2/4-Takt = 8 Sechzehntel (8. = 3, 16 = 1, 8 = 2, 4 = 4)
   const SONG_SEQUENCE = [
-    // Auf de schwäbsche Eisebahne
-    ["G4", "C3", 1], ["E4", null, 1], ["G4", "G3", 1], ["G4", null, 1],
-    ["C5", "C3", 2], ["G4", "G3", 1], ["E4", null, 1],
-    // geit es viele Statione
-    ["F4", "F3", 1], ["F4", null, 1], ["D4", "G3", 1], ["D4", null, 1],
-    ["G4", "G3", 2], ["E4", "C3", 2],
-    // Stuegert, Ulm ond Biberach
-    ["E4", "C3", 1], ["G4", null, 1], ["C5", "F3", 1], ["A4", null, 1],
-    ["G4", "C3", 2], ["E4", "G3", 2],
-    // Meckebeure, Durlesbach
-    ["D4", "G3", 1], ["F4", null, 1], ["A4", "F3", 1], ["G4", null, 1],
-    ["F4", "G3", 1], ["D4", null, 1], ["C4", "C3", 2],
-    // Trula, trula, trula-la
-    ["G4", "C3", 1], ["G4", null, 1], ["F4", "G3", 1], ["F4", null, 1],
-    ["E4", "C3", 1], ["E4", null, 1], ["D4", "G3", 2],
-    // Trula, trula, trula-la
-    ["G4", "C3", 1], ["G4", null, 1], ["F4", "G3", 1], ["F4", null, 1],
-    ["E4", "C3", 1], ["D4", "G3", 1], ["C4", "C3", 2],
-    // Stuegert, Ulm ond Biberach (Refrain)
-    ["E4", "C3", 1], ["G4", null, 1], ["C5", "F3", 1], ["A4", null, 1],
-    ["G4", "C3", 1], ["F4", null, 1], ["E4", "G3", 2],
-    // Meckebeure, Durlesbach!
-    ["D4", "G3", 1], ["F4", null, 1], ["A4", "F3", 1], ["G4", null, 1],
-    ["F4", "G3", 1], ["D4", null, 1], ["C4", "C3", 2]
+    // === STROPHE (8 Takte) ===
+    // Takt 1: Auf de schwäb-sche
+    ["D4", null, "G2", "G", 3], ["D4", null, null, null, 1], ["D4", null, "D3", null, 2], ["D4", null, null, "G", 2],
+    // Takt 2: Ei-se-bah-ne
+    ["D4", null, "G2", null, 2], ["D4", null, null, "G", 2], ["G4", null, "D3", null, 2], ["G4", null, null, "G", 2],
+    // Takt 3: gibt's gar vie-le
+    ["E4", null, "C3", "C", 3], ["E4", null, null, null, 1], ["E4", null, "G2", null, 2], ["E4", null, null, "C", 2],
+    // Takt 4: Halt-sta-tio-ne,
+    ["E4", null, "A2", null, 2], ["E4", null, null, "Am", 2], ["A4", null, "D3", null, 2], ["A4", null, null, "D7", 2],
+    // Takt 5: Schtue-gert, Ulm und
+    ["B4", null, "G2", "G", 3], ["A4", null, null, null, 1], ["B4", null, "D3", null, 2], ["A4", null, null, "D7", 2],
+    // Takt 6: Bi-ber-ach,
+    ["A4", null, "D3", null, 2], ["G4", null, null, "G", 2], ["D4", null, "G2", "G", 4],
+    // Takt 7: Mek-ke-beu-re,
+    ["D4", null, "D3", null, 2], ["D4", null, null, "D7", 2], ["E4", null, "A2", null, 2], ["Fs4", null, null, "D7", 2],
+    // Takt 8: Dur-les-bach.
+    ["G4", null, "G2", null, 2], ["G4", null, null, "G", 2], ["G4", null, "D3", "G", 4],
+
+    // === REFRAIN (8 Takte – mit 2. Stimme & voller Blasmusik-Begleitung!) ===
+    // Takt 9: Trul-la, trul-la,
+    ["D4", "B4", "G2", null, 2], ["D4", "B4", null, "G", 2], ["D4", "B4", "D3", null, 2], ["D4", "B4", null, "G", 2],
+    // Takt 10: trul-la-la,
+    ["D4", "G4", "G2", null, 2], ["D4", "G4", null, "G", 2], ["G4", "B4", "D3", "G", 4],
+    // Takt 11: trul-la, trul-la,
+    ["E4", "C5", "C3", null, 2], ["E4", "C5", null, "C", 2], ["E4", "C5", "G2", null, 2], ["E4", "C5", null, "C", 2],
+    // Takt 12: tru-la-la,
+    ["E4", "C5", "A2", null, 2], ["E4", "C5", null, "Am", 2], ["A4", "C5", "D3", "D7", 4],
+    // Takt 13: Schtue-gert, Ulm und
+    ["B4", "D5", "G2", "G", 3], ["A4", "C5", null, null, 1], ["B4", "D5", "D3", null, 2], ["A4", "C5", null, "D7", 2],
+    // Takt 14: Bi-ber-ach,
+    ["A4", "C5", "D3", null, 2], ["G4", "B4", null, "G", 2], ["D4", "B4", "G2", "G", 4],
+    // Takt 15: Mek-ke-beu-re,
+    ["D4", "Fs4", "D3", null, 2], ["D4", "Fs4", null, "D7", 2], ["E4", "G4", "A2", null, 2], ["Fs4", "A4", null, "D7", 2],
+    // Takt 16: Dur-les-bach!
+    ["G4", "B4", "G2", null, 2], ["G4", "B4", null, "G", 2], ["G4", "B4", "D3", "G", 4]
   ];
+
+  const MUTE_STORAGE_KEY = "eisebahne_runner_muted_v1";
 
   class SoundEngine {
     constructor() {
@@ -47,7 +69,7 @@
       this.sfxGain = null;
       this.noiseBuffer = null;
 
-      this.muted = false;
+      this.muted = this._loadMuted();
       this.playing = false;
       this.paused = false;
       this.tempoFactor = 1.0;
@@ -58,6 +80,14 @@
       this.hopCount = 0;
     }
 
+    _loadMuted() {
+      try {
+        return localStorage.getItem(MUTE_STORAGE_KEY) === "1";
+      } catch {
+        return false;
+      }
+    }
+
     init() {
       if (this.ctx) return;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -66,15 +96,33 @@
       this.ctx = new AudioCtx();
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.72;
-      this.master.connect(this.ctx.destination);
+
+      // Sanfter Limiter verhindert Übersteuern, wenn Refrain + SFX gleichzeitig spielen
+      const compressor = this.ctx.createDynamicsCompressor();
+      compressor.threshold.value = -10;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 6;
+      compressor.attack.value = 0.005;
+      compressor.release.value = 0.12;
+      this.master.connect(compressor);
+      compressor.connect(this.ctx.destination);
+
+      // Ein gemeinsamer Lowpass-Filter für die gesamte Musik statt eines neuen Filters pro Note
+      this.musicFilter = this.ctx.createBiquadFilter();
+      this.musicFilter.type = "lowpass";
+      this.musicFilter.frequency.value = 1650;
+      this.musicFilter.connect(this.master);
 
       this.musicGain = this.ctx.createGain();
       this.musicGain.gain.value = 0.42;
-      this.musicGain.connect(this.master);
+      this.musicGain.connect(this.musicFilter);
 
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = 0.75;
       this.sfxGain.connect(this.master);
+
+      this._lastShiftAt = 0;
+      this._lastHopAt = 0;
 
       // Kurzer Noise-Buffer für Dampflok-Tsch & Comic-Effekte
       const len = Math.floor(this.ctx.sampleRate * 0.25);
@@ -94,6 +142,9 @@
 
     setMuted(flag) {
       this.muted = Boolean(flag);
+      try {
+        localStorage.setItem(MUTE_STORAGE_KEY, this.muted ? "1" : "0");
+      } catch {}
       if (this.master && this.ctx) {
         this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.03);
       }
@@ -116,7 +167,7 @@
       this.stepIndex = 0;
       this.nextTime = this.ctx.currentTime + 0.06;
       if (this.timerId) clearInterval(this.timerId);
-      this.timerId = setInterval(() => this._scheduler(), 45);
+      this.timerId = setInterval(() => this._scheduler(), 60);
     }
 
     setPaused(paused) {
@@ -136,57 +187,87 @@
 
     _scheduler() {
       if (!this.ctx || !this.playing || this.paused) return;
-      const eighth = 0.215 / this.tempoFactor;
-      while (this.nextTime < this.ctx.currentTime + 0.16) {
-        const [mel, bass, beats] = SONG_SEQUENCE[this.stepIndex];
-        const dur = beats * eighth;
+      const now = this.ctx.currentTime;
+      // Schutz gegen Aufhol-Stau, falls der Main-Thread kurz blockiert war
+      if (this.nextTime < now - 0.06) {
+        this.nextTime = now + 0.03;
+      }
+      const sixteenth = 0.118 / this.tempoFactor;
+      while (this.nextTime < now + 0.34) {
+        const [mel, harm, bass, chord, sixteenths] = SONG_SEQUENCE[this.stepIndex];
+        const dur = sixteenths * sixteenth;
+        const isRefrain = Boolean(harm);
+
         if (mel && NOTE_FREQ[mel]) {
-          this._playMelodyNote(NOTE_FREQ[mel], this.nextTime, dur * 0.88);
+          this._playMelodyNote(NOTE_FREQ[mel], this.nextTime, dur * 0.86, isRefrain ? 0.31 : 0.28);
+        }
+        if (harm && NOTE_FREQ[harm]) {
+          this._playMelodyNote(NOTE_FREQ[harm], this.nextTime, dur * 0.84, 0.19);
         }
         if (bass && NOTE_FREQ[bass]) {
-          this._playBassNote(NOTE_FREQ[bass], this.nextTime, dur * 0.75);
+          this._playBassNote(NOTE_FREQ[bass], this.nextTime, sixteenth * 1.9);
+          this._playChug(this.nextTime, 0.075);
         }
-        // Sanftes Dampflok-Tsch auf jedem Achtel
-        this._playChug(this.nextTime, this.stepIndex % 2 === 0 ? 0.08 : 0.045);
+        if (chord && CHORDS[chord]) {
+          // Bei punktierten Achteln (3) & Vierteln (4) den Nachschlag exakt aufs Achtel-Raster legen
+          const chordTime = bass && sixteenths >= 3 ? this.nextTime + sixteenth * 2 : this.nextTime;
+          this._playChordStab(CHORDS[chord], chordTime, sixteenth * 1.45, isRefrain ? 0.088 : 0.055);
+          this._playChug(chordTime, 0.042);
+        }
 
         this.nextTime += dur;
         this.stepIndex = (this.stepIndex + 1) % SONG_SEQUENCE.length;
       }
     }
 
-    _playMelodyNote(freq, time, dur) {
+    _playMelodyNote(freq, time, dur, peakVol = 0.3) {
       const osc = this.ctx.createOscillator();
       const osc2 = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      const filter = this.ctx.createBiquadFilter();
+      const g2 = this.ctx.createGain();
 
-      // Warmer Akkordeon-/Bläser-Klang
+      // Warmer Akkordeon-/Bläser-Klang (nutzt gemeinsamen musicFilter)
       osc.type = "triangle";
       osc.frequency.setValueAtTime(freq, time);
       osc2.type = "sawtooth";
       osc2.frequency.setValueAtTime(freq * 1.003, time);
-
-      const g2 = this.ctx.createGain();
       g2.gain.value = 0.18;
 
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(1450, time);
-
+      const safeDur = Math.max(0.05, dur);
       gain.gain.setValueAtTime(0.001, time);
-      gain.gain.linearRampToValueAtTime(0.32, time + 0.018);
-      gain.gain.exponentialRampToValueAtTime(0.18, time + dur * 0.65);
-      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      gain.gain.linearRampToValueAtTime(peakVol, time + 0.014);
+      gain.gain.exponentialRampToValueAtTime(peakVol * 0.56, time + safeDur * 0.65);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + safeDur);
 
-      osc.connect(filter);
+      osc.connect(gain);
       osc2.connect(g2);
-      g2.connect(filter);
-      filter.connect(gain);
+      g2.connect(gain);
       gain.connect(this.musicGain);
 
       osc.start(time);
       osc2.start(time);
-      osc.stop(time + dur + 0.02);
-      osc2.stop(time + dur + 0.02);
+      osc.stop(time + safeDur + 0.02);
+      osc2.stop(time + safeDur + 0.02);
+    }
+
+    _playChordStab(notes, time, dur, vol) {
+      notes.forEach((n) => {
+        const freq = NOTE_FREQ[n];
+        if (!freq) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, time);
+
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.linearRampToValueAtTime(vol, time + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+        osc.connect(gain);
+        gain.connect(this.musicGain);
+        osc.start(time);
+        osc.stop(time + dur + 0.02);
+      });
     }
 
     _playBassNote(freq, time, dur) {
@@ -256,23 +337,67 @@
       });
     }
 
+    playShift() {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      if (now - this._lastShiftAt < 0.045) return;
+      this._lastShiftAt = now;
+
+      // Kurzer, luftiger Spurwechsel-Wusch
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(900, now);
+        filter.frequency.exponentialRampToValueAtTime(1850, now + 0.065);
+        filter.Q.value = 2.0;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.sfxGain);
+        src.start(now);
+        src.stop(now + 0.085);
+      }
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(300, now + 0.055);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    }
+
     playHop() {
       this.unlock();
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
+      if (now - this._lastHopAt < 0.05) return;
+      this._lastHopAt = now;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(240, now);
-      osc.frequency.exponentialRampToValueAtTime(440, now + 0.075);
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(540, now + 0.11);
 
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      gain.gain.setValueAtTime(0.19, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
 
       osc.connect(gain);
       gain.connect(this.sfxGain);
       osc.start(now);
-      osc.stop(now + 0.1);
+      osc.stop(now + 0.14);
 
       this.hopCount++;
       if (this.hopCount % 5 === 0) {
@@ -324,7 +449,6 @@
       const now = this.ctx.currentTime;
       const notes =
         kind === "bell" ? [784, 1046, 1318] :
-        kind === "jug" ? [587, 880, 1174] :
         kind === "pretzel" ? [659, 987] :
         [523, 659];
 
@@ -344,6 +468,176 @@
         osc.start(t);
         osc.stop(t + 0.18);
       });
+    }
+
+    playGrandmaScold() {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      // Lustiges, aufgeregtes Stakkato-Schimpfen (3 schnelle hohe Silben)
+      const syllables = [
+        { t: 0.0, f0: 680, f1: 540, d: 0.09 },
+        { t: 0.11, f0: 760, f1: 600, d: 0.09 },
+        { t: 0.22, f0: 840, f1: 500, d: 0.14 }
+      ];
+      for (const s of syllables) {
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(s.f0, now + s.t);
+        osc.frequency.linearRampToValueAtTime(s.f1, now + s.t + s.d);
+
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(1400, now + s.t);
+        filter.Q.value = 3.0;
+
+        gain.gain.setValueAtTime(0.001, now + s.t);
+        gain.gain.linearRampToValueAtTime(0.24, now + s.t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + s.t + s.d);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now + s.t);
+        osc.stop(now + s.t + s.d + 0.02);
+      }
+    }
+
+    playRollingPinThrow() {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+
+      // Zischender Wurf-Whoosh
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(1800, now);
+        filter.frequency.exponentialRampToValueAtTime(420, now + 0.22);
+        filter.Q.value = 2.2;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.24, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.sfxGain);
+        src.start(now);
+        src.stop(now + 0.25);
+      }
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(560, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.2);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    }
+
+    playDuck() {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      if (this._lastDuckAt && now - this._lastDuckAt < 0.05) return;
+      this._lastDuckAt = now;
+
+      // Trockener Rutsch-/Schlitter-Sound
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(720, now);
+        filter.frequency.exponentialRampToValueAtTime(340, now + 0.14);
+        filter.Q.value = 1.8;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.sfxGain);
+        src.start(now);
+        src.stop(now + 0.17);
+      }
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(290, now);
+      osc.frequency.exponentialRampToValueAtTime(145, now + 0.11);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
+    playBonk() {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+
+      // Hölzerner Comic-BONK
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(135, now + 0.12);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.22);
+
+      gain.gain.setValueAtTime(0.45, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.28);
+
+      this.playBleat(0.28);
+    }
+
+    playBikeBell() {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      // Authentische metallische Fahrradklingel: „Ring-ring!“ (2 schnelle Anschläge mit klaren Obertönen)
+      const strikes = [0, 0.13];
+      for (const offset of strikes) {
+        const t = now + offset;
+        const partials = [
+          { f: 1760, v: 0.22, d: 0.26 },
+          { f: 3520, v: 0.12, d: 0.2 },
+          { f: 4698, v: 0.07, d: 0.15 }
+        ];
+        for (const p of partials) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(p.f, t);
+
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(p.v, t + 0.004);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + p.d);
+
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(t);
+          osc.stop(t + p.d + 0.02);
+        }
+      }
     }
 
     playHit() {

@@ -212,6 +212,16 @@ body {
   place-items: center;
   box-shadow: 2px 3px 0 var(--shadow);
   color: var(--ink);
+  transition: background-color 0.14s ease, transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.icon-btn:hover {
+  background: var(--paper-light);
+}
+
+.icon-btn:focus-visible {
+  outline: 3px solid var(--ochre);
+  outline-offset: 2px;
 }
 
 .icon-btn:active {
@@ -401,6 +411,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.04em;
   cursor: pointer;
+  transition: background-color 0.14s ease, transform 0.1s ease, box-shadow 0.1s ease;
 }
 
 .btn-primary {
@@ -409,13 +420,32 @@ body {
   box-shadow: 3px 4px 0 var(--ink);
 }
 
+.btn-primary:hover:not(:disabled) {
+  background: #ad4c3a;
+}
+
+.btn-primary:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
 .btn-secondary {
   background: var(--paper-light);
   color: var(--ink);
   box-shadow: 3px 4px 0 var(--shadow);
 }
 
-.btn-primary:active,
+.btn-secondary:hover {
+  background: #f9f4e4;
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible {
+  outline: 3px solid var(--ochre);
+  outline-offset: 2px;
+}
+
+.btn-primary:active:not(:disabled),
 .btn-secondary:active {
   transform: translate(2px, 2px);
   box-shadow: 1px 1px 0 var(--ink);
@@ -433,6 +463,9 @@ body {
     order: 3;
     flex-basis: 100%;
     max-width: 100%;
+  }
+  .station-banner {
+    top: max(112px, calc(env(safe-area-inset-top) + 104px));
   }
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);

@@ -43,8 +43,11 @@ python3 -m http.server 8000
 ```text
 ├── index.html      # Spiel-Shell, HUD & Overlays
 ├── style.css       # Kupferstich-/Pergament-Theme & Responsive Layout
+├── config.js       # Stationen, Asset-Manifest & Spielkonstanten
 ├── audio.js        # Web-Audio-Melodie & Soundeffekte
-├── game.js         # Third-Person 2D Canvas Engine
+├── renderer.js     # Kupferstich-2D-Canvas-Renderer
+├── game.js         # Spielzustand, Eingabe, Physik & faires Spawning
+├── TODO.md         # Roadmap & Erweiterungsideen
 └── assets/web/     # Web-optimierte WebP-Sprites & Layer
 ```
 
