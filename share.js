@@ -301,13 +301,15 @@
 
   function canvasToBlob(canvas) {
     return new Promise((resolve) => {
-      canvas.toBlob((blob) => resolve(blob), "image/png");
+      canvas.toBlob((blob) => resolve(blob), "image/jpeg", 0.92);
     });
   }
 
-  function isIOSDevice() {
-    const ua = navigator.userAgent || "";
-    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let preparedKey = null;
+  let preparedPromise = null;
+
+  function statsKey(stats) {
+    return `${stats.score}|${stats.brezels}|${stats.station}|${stats.lap}|${stats.bestScore}|${stats.isNewRecord ? 1 : 0}`;
   }
 
   function preload() {
@@ -317,27 +319,35 @@
     loadImage("assets/web/ui/share_qr.png");
   }
 
+  function prepare(stats) {
+    const key = statsKey(stats);
+    if (preparedKey === key && preparedPromise) return preparedPromise;
+    preparedKey = key;
+    preparedPromise = (async () => {
+      const canvas = await renderScoreCard(stats);
+      const blob = await canvasToBlob(canvas);
+      if (!blob) return null;
+      const file = new File([blob], "eisebahne-ergebnis.jpg", { type: "image/jpeg" });
+      return { blob, file };
+    })();
+    return preparedPromise;
+  }
+
   async function shareResult(stats) {
     const shareUrl = getShareUrl();
     const lapText = stats.lap > 1 ? ` (Runde ${stats.lap})` : "";
     const text = `Guck a’mol do na! I han ${formatNumber(stats.score)} Punkte ond ${formatNumber(stats.brezels)} Brezeln bis ${stats.station}${lapText} auf de schwäbsche Eisebahne gschafft! 🐐🚂 ${shareUrl}`;
 
-    const canvas = await renderScoreCard(stats);
-    const blob = await canvasToBlob(canvas);
-    if (!blob) return { status: "error" };
+    const ready = await prepare(stats);
+    if (!ready || !ready.blob || !ready.file) return { status: "error" };
+    const { blob, file } = ready;
 
-    const file = new File([blob], "eisebahne-ergebnis.png", { type: "image/png" });
-
-    // 1. Nativer Share-Dialog mit Bild (iOS Safari, Homescreen-App, Android Chrome)
-    // Wichtig für iOS: WhatsApp, Threema & Signal blenden sich im iOS-Share-Sheet aus,
-    // wenn gleichzeitig `files` UND `text`/`title` übergeben werden → auf iOS NUR `{ files }` teilen!
+    // 1. Nativer Share-Dialog: IMMER nur `{ files: [file] }` teilen (kein text/title!).
+    // Dadurch zeigen WhatsApp, Threema, Signal & Telegram auf iOS und Android zuverlässig das Bild mit QR-Code.
     if (navigator.share) {
       try {
         if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          const sharePayload = isIOSDevice()
-            ? { files: [file] }
-            : { title: "Auf de schwäbsche Eisebahne", text, files: [file] };
-          await navigator.share(sharePayload);
+          await navigator.share({ files: [file] });
           return { status: "shared" };
         }
       } catch (err) {
@@ -347,11 +357,11 @@
       }
     }
 
-    // 2. Desktop-Fallback: PNG herunterladen + Text & Link in Zwischenablage kopieren
+    // 2. Desktop-Fallback: JPG herunterladen + Text & Link in Zwischenablage kopieren
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "eisebahne-ergebnis.png";
+    a.download = "eisebahne-ergebnis.jpg";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -368,5 +378,5 @@
     return { status: copied ? "downloaded_copied" : "downloaded" };
   }
 
-  window.EisebahneShare = { shareResult, renderScoreCard, preload };
+  window.EisebahneShare = { shareResult, renderScoreCard, preload, prepare };
 })();

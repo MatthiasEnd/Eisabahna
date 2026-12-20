@@ -802,8 +802,15 @@
       this.overlayEnd.classList.remove("hidden");
       this._updateHighscoreNote();
       this.sound.startMenuMusic(0.62);
-      if (window.EisebahneShare && window.EisebahneShare.preload) {
-        window.EisebahneShare.preload();
+      if (window.EisebahneShare && window.EisebahneShare.prepare) {
+        window.EisebahneShare.prepare({
+          score: this.score,
+          brezels: this.brezels,
+          station: stationName,
+          lap: this.lap,
+          bestScore: this.bestScore,
+          isNewRecord: this.isNewRecord
+        });
       }
     }
 
