@@ -294,6 +294,8 @@
         });
       };
       window.addEventListener("pointerdown", unlockAudioOnGesture);
+      window.addEventListener("touchend", unlockAudioOnGesture, { passive: true });
+      window.addEventListener("click", unlockAudioOnGesture);
       window.addEventListener("keydown", unlockAudioOnGesture);
 
       window.addEventListener("resize", () => this._resize());

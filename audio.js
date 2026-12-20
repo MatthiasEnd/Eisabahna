@@ -144,6 +144,12 @@
 
     init() {
       if (this.ctx) return;
+      // iOS Safari / Homescreen-PWA: Web Audio auch bei aktiviertem seitlichen iPhone-Stummschalter erlauben
+      try {
+        if (navigator.audioSession) {
+          navigator.audioSession.type = "playback";
+        }
+      } catch {}
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
 
@@ -198,6 +204,11 @@
     }
 
     unlock(onUnlocked = null) {
+      try {
+        if (navigator.audioSession) {
+          navigator.audioSession.type = "playback";
+        }
+      } catch {}
       this.init();
       if (!this.ctx) return;
       if (this.ctx.state === "running") {
