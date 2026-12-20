@@ -213,12 +213,104 @@
       }
     }
 
+    _pickTreeKind() {
+      const r = Math.random();
+      if (r < 0.28) return "pine";
+      if (r < 0.54) return "treeOak";
+      if (r < 0.78) return "treeApple";
+      return "treeBirch";
+    }
+
+    _pickNearFoliageKind() {
+      const r = Math.random();
+      if (r < 0.30) return "bushFlowers";
+      if (r < 0.56) return "berries";
+      if (r < 0.80) return "grassTuft";
+      return "meadowMound";
+    }
+
+    _makeProp(layer, side, z) {
+      if (layer === "pole") {
+        return {
+          kind: "pole",
+          layer: "pole",
+          side: -1,
+          z,
+          laneOff: -2.62,
+          scaleMult: 1,
+          flip: 1,
+          swayPhase: 0
+        };
+      }
+      if (layer === "near") {
+        const kind = this._pickNearFoliageKind();
+        const baseOff = kind === "grassTuft" ? 2.18 : 2.38;
+        return {
+          kind,
+          layer: "near",
+          side,
+          z,
+          laneOff: side * (baseOff + Math.random() * 0.62),
+          scaleMult: 0.82 + Math.random() * 0.34,
+          flip: Math.random() < 0.5 ? -1 : 1,
+          swayPhase: Math.random() * Math.PI * 2
+        };
+      }
+      if (layer === "farTree") {
+        const kind = Math.random() < 0.82 ? this._pickTreeKind() : (Math.random() < 0.5 ? "bushFlowers" : "berries");
+        return {
+          kind,
+          layer: "farTree",
+          side,
+          z,
+          laneOff: side * (5.25 + Math.random() * 2.15),
+          scaleMult: 0.86 + Math.random() * 0.34,
+          flip: Math.random() < 0.5 ? -1 : 1,
+          swayPhase: Math.random() * Math.PI * 2
+        };
+      }
+      // midTree: natürliche Baumgruppen & Solitärbäume (links leicht weiter draußen, damit Telegrafenmasten frei stehen)
+      const minOff = side < 0 ? 3.55 : 3.25;
+      return {
+        kind: this._pickTreeKind(),
+        layer: "midTree",
+        side,
+        z,
+        laneOff: side * (minOff + Math.random() * 1.45),
+        scaleMult: 0.84 + Math.random() * 0.34,
+        flip: Math.random() < 0.5 ? -1 : 1,
+        swayPhase: Math.random() * Math.PI * 2
+      };
+    }
+
     _initProps() {
       const list = [];
-      for (let i = 0; i < 6; i++) {
-        const z = 0.28 + (i / 6) * 0.86;
-        list.push({ kind: i % 3 === 0 ? "pole" : i % 2 === 0 ? "pine" : "berries", side: -1, z });
-        list.push({ kind: i % 3 === 1 ? "pole" : i % 2 === 0 ? "pine" : "berries", side: 1, z: z + 0.06 });
+      // 1. Authentische Telegrafenmasten-Linie in gleichmäßigen Abständen links am Bahndamm
+      const poleCount = 4;
+      for (let i = 0; i < poleCount; i++) {
+        const z = 0.26 + (i / poleCount) * 0.96;
+        list.push(this._makeProp("pole", -1, z));
+      }
+      // 2. Gleisnahe Böschung: Wildblumensträucher, Beeren, Grasbüschel, Wiesenhügel
+      for (let i = 0; i < 4; i++) {
+        const zL = 0.28 + (i / 4) * 0.92 + Math.random() * 0.08;
+        const zR = 0.36 + (i / 4) * 0.92 + Math.random() * 0.08;
+        list.push(this._makeProp("near", -1, zL > 1.2 ? zL - 0.94 : zL));
+        list.push(this._makeProp("near", 1, zR > 1.2 ? zR - 0.94 : zR));
+      }
+      // 3. Mittelwiese: Gemischte schwäbische Bäume (Kiefer, Eiche, Streuobst-Apfelbaum, Birke)
+      for (let i = 0; i < 5; i++) {
+        const zL = 0.29 + (i / 5) * 0.92 + Math.random() * 0.06;
+        const zR = 0.35 + (i / 5) * 0.92 + Math.random() * 0.06;
+        list.push(this._makeProp("midTree", -1, zL > 1.2 ? zL - 0.94 : zL));
+        list.push(this._makeProp("midTree", 1, zR > 1.2 ? zR - 0.94 : zR));
+      }
+      // 4. Äußere Wiesen (füllt breite Desktop-Ansichten harmonisch aus, stört Hochkant nicht)
+      for (let i = 0; i < 3; i++) {
+        const zL = 0.32 + (i / 3) * 0.88 + Math.random() * 0.1;
+        const zR = 0.44 + (i / 3) * 0.88 + Math.random() * 0.1;
+        list.push(this._makeProp("farTree", -1, zL > 1.2 ? zL - 0.94 : zL));
+        list.push(this._makeProp("farTree", 1, zR > 1.2 ? zR - 0.94 : zR));
       }
       return list;
     }
@@ -1600,20 +1692,18 @@
     }
 
     _updateProps(dz) {
-      for (const prop of this.props) {
+      for (let i = 0; i < this.props.length; i++) {
+        const prop = this.props[i];
         prop.z += dz;
-        if (prop.z > 1.22) {
+        if (prop.z > 1.24) {
           if (prop.kind === "station_shed") {
             prop.remove = true;
+          } else if (prop.layer === "pole") {
+            // Telegrafenmasten exakt im Rhythmus nachrücken lassen (gleichmäßige Leitungsabstände!)
+            prop.z -= 0.96;
           } else {
-            prop.z = 0.27 + Math.random() * 0.06;
-            const r = Math.random();
-            prop.kind =
-              r < 0.34 ? "pine" :
-              r < 0.56 ? "berries" :
-              r < 0.72 ? "pole" :
-              r < 0.86 ? "grassTuft" :
-              "meadowMound";
+            const nextZ = 0.26 + Math.random() * 0.06;
+            this.props[i] = this._makeProp(prop.layer || "midTree", prop.side, nextZ);
           }
         }
       }

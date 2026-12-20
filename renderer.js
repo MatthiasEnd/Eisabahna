@@ -267,6 +267,9 @@
       this._drawTunnelArch(ctx);
       this._drawWagon(ctx);
 
+      // Durchhängende Kupferstich-Telegrafenleitungen zwischen den Masten links am Bahndamm
+      this._drawTelegraphWires(ctx);
+
       // Props & Entities zwischen Waggon und Ziege (inkl. heranfliegende Raben im Sturzflug)
       for (const r of renderables) {
         const isDivingRaven = r.kind === "entity" && r.data.kind === "raven" && r.z < PLAYER_Z;
@@ -726,37 +729,117 @@
       ctx.restore();
     }
 
+    _drawTelegraphWires(ctx) {
+      const g = this.game;
+      const poles = g.props
+        .filter((pr) => pr.kind === "pole" && pr.z >= 0.26 && pr.z <= 1.24)
+        .sort((a, b) => a.z - b.z);
+      if (poles.length < 2) return;
+
+      const poleTopPts = poles.map((pr) => {
+        const laneOff = pr.laneOff !== undefined ? pr.laneOff : pr.side * 2.62;
+        const p = g._project(laneOff, pr.z);
+        const dh = 405 * (pr.scaleMult || 1) * p.scale;
+        const fade = Math.max(0, Math.min(1, (pr.z - 0.25) / 0.11));
+        return {
+          x: p.x,
+          y: p.y - dh * 0.855,
+          halfBar: dh * 0.088,
+          scale: p.scale,
+          fade
+        };
+      });
+
+      ctx.save();
+      for (let i = 0; i < poleTopPts.length - 1; i++) {
+        const a = poleTopPts[i];
+        const b = poleTopPts[i + 1];
+        const alpha = Math.min(a.fade, b.fade) * 0.44;
+        if (alpha <= 0.02) continue;
+
+        ctx.strokeStyle = `rgba(38, 30, 22, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = Math.max(0.85, ((a.scale + b.scale) * 0.5) * 1.45);
+        const sag = 15 * ((a.scale + b.scale) * 0.5);
+
+        for (const side of [-1, 1]) {
+          const x1 = a.x + side * a.halfBar;
+          const x2 = b.x + side * b.halfBar;
+          const mx = (x1 + x2) * 0.5;
+          const my = (a.y + b.y) * 0.5 + sag;
+          ctx.beginPath();
+          ctx.moveTo(x1, a.y);
+          ctx.quadraticCurveTo(mx, my, x2, b.y);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
     _drawProp(ctx, prop) {
       const g = this.game;
       if (prop.kind === "station_shed" && g.w < 760) return;
       const img = g.images[prop.kind];
       if (!img) return;
       const laneOff =
-        prop.kind === "station_shed" ? prop.side * 3.55 :
-        prop.kind === "berries" || prop.kind === "meadowMound" ? prop.side * 2.95 :
-        prop.kind === "grassTuft" ? prop.side * 2.75 :
-        prop.side * 3.3;
+        prop.laneOff !== undefined
+          ? prop.laneOff
+          : prop.kind === "station_shed" ? prop.side * 3.55 :
+            prop.kind === "berries" || prop.kind === "bushFlowers" || prop.kind === "meadowMound" ? prop.side * 2.85 :
+            prop.kind === "grassTuft" ? prop.side * 2.55 :
+            prop.side * 3.5;
       const p = g._project(laneOff, prop.z);
       const baseH =
-        prop.kind === "pole" ? 430 :
-        prop.kind === "pine" ? 440 :
+        prop.kind === "pole" ? 405 :
+        prop.kind === "treeOak" ? 455 :
+        prop.kind === "pine" ? 450 :
+        prop.kind === "treeBirch" ? 425 :
+        prop.kind === "treeApple" ? 385 :
         prop.kind === "station_shed" ? 460 :
+        prop.kind === "bushFlowers" ? 168 :
         prop.kind === "meadowMound" ? 96 :
-        prop.kind === "grassTuft" ? 132 :
+        prop.kind === "grassTuft" ? 128 :
         155;
-      const dh = baseH * p.scale;
+      const dh = baseH * (prop.scaleMult || 1) * p.scale;
       const dw = (img.width / img.height) * dh;
-      const fadeIn = Math.max(0, Math.min(1, (prop.z - 0.26) / 0.1));
+      const fadeIn = Math.max(0, Math.min(1, (prop.z - 0.25) / 0.11));
+      if (fadeIn <= 0.01) return;
+
+      const isTree =
+        prop.kind === "pine" ||
+        prop.kind === "treeOak" ||
+        prop.kind === "treeApple" ||
+        prop.kind === "treeBirch";
+      const isBush = prop.kind === "berries" || prop.kind === "bushFlowers";
 
       ctx.save();
       ctx.globalAlpha = fadeIn;
-      if (prop.side > 0 && prop.kind === "station_shed") {
-        ctx.translate(p.x, p.y);
-        ctx.scale(-1, 1);
-        ctx.drawImage(img, -dw * 0.5, -dh + 10 * p.scale, dw, dh);
-      } else {
-        ctx.drawImage(img, p.x - dw * 0.5, p.y - dh + 10 * p.scale, dw, dh);
+
+      // Sanfter Bodenschatten verankert Bäume, Sträucher und Masten fest in der Wiese
+      if (isTree || isBush || prop.kind === "pole") {
+        const rx = isTree ? dw * 0.24 : isBush ? dw * 0.34 : dw * 0.22;
+        const ry = Math.max(3, (isTree ? 13 : isBush ? 9 : 7) * p.scale);
+        ctx.fillStyle = "rgba(26, 20, 13, 0.23)";
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 4 * p.scale, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
+
+      ctx.translate(p.x, p.y + 10 * p.scale);
+
+      // Dezentes Windwiegen für Bäume und Sträucher (um die Basis am Boden gedreht)
+      if (isTree || isBush) {
+        const swayAmp = isTree ? 0.014 : 0.022;
+        const sway = Math.sin(g.worldTime * 1.55 + (prop.swayPhase || 0)) * swayAmp;
+        ctx.rotate(sway);
+      }
+
+      const flipX =
+        prop.kind === "station_shed"
+          ? (prop.side > 0 ? -1 : 1)
+          : (prop.flip || 1);
+      if (flipX < 0) ctx.scale(-1, 1);
+
+      ctx.drawImage(img, -dw * 0.5, -dh, dw, dh);
       ctx.restore();
     }
 
