@@ -1374,10 +1374,10 @@
         this._drawBicyclist(ctx, e, p);
       } else {
         const isCask = e.kind === "cask";
-        const shadowRx = (isCask ? 72 : e.kind === "buffer_stop" ? 72 : 60) * p.scale;
+        const shadowRx = (isCask ? 68 : e.kind === "buffer_stop" ? 72 : 58) * p.scale;
         ctx.fillStyle = "rgba(22,16,10,0.48)";
         ctx.beginPath();
-        ctx.ellipse(0, 6 * p.scale, shadowRx, 18 * p.scale, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 4 * p.scale, shadowRx, (isCask ? 14 : 15) * p.scale, 0, 0, Math.PI * 2);
         ctx.fill();
 
         const img = g.images[e.kind];
@@ -1385,15 +1385,18 @@
           if (isCask) {
             const dh = 162 * p.scale;
             const dw = (img.width / img.height) * dh;
+            // cask.webp hat 19.8% transparenten Rand links/rechts (nach 90°-Drehung oben/unten) →
+            // bündig auf den Bodenschatten setzen statt -dw * 0.42!
             ctx.save();
-            ctx.translate(0, -dw * 0.42 + Math.sin(g.worldTime * 12 + e.z * 14) * 2 * p.scale);
-            ctx.rotate(Math.PI * 0.5 + Math.sin(g.worldTime * 9 + e.z * 10) * 0.06);
+            ctx.translate(0, -dw * 0.265 + Math.sin(g.worldTime * 12 + e.z * 14) * 1.2 * p.scale);
+            ctx.rotate(Math.PI * 0.5 + Math.sin(g.worldTime * 9 + e.z * 10) * 0.05);
             ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
             ctx.restore();
           } else {
             const dh = (e.kind === "buffer_stop" ? 190 : 152) * p.scale;
             const dw = (img.width / img.height) * dh;
-            const groundSink = e.kind === "buffer_stop" ? 26 * p.scale : 12 * p.scale;
+            // Transparente Unterkante ausgleichen (suitcase: 17.4%, buffer_stop: 14.3%) → fest am Boden!
+            const groundSink = e.kind === "buffer_stop" ? dh * 0.165 : dh * 0.21;
             ctx.drawImage(img, -dw * 0.5, -dh + groundSink, dw, dh);
           }
         }
