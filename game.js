@@ -1402,7 +1402,7 @@
       this._updateGrandma(dt);
       this._updateFarmer(dt);
 
-      // Endlos-Stationen (Stuegert → Ulm → Biberach → Meckebeure → Durlesbach → Runde 2…)
+      // Endlos-Stationen (Schtuegert → Ulm → Biberach → Meckabeira → Durlesbach → Runde 2…)
       for (let i = STATIONS.length - 1; i >= 1; i--) {
         if (lapProgress >= STATIONS[i].progress && i > this.stationIndex) {
           this.stationIndex = i;

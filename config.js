@@ -4,7 +4,7 @@
 (function () {
   window.EisebahneConfig = {
     STATIONS: [
-      { name: "Stuegert", progress: 0.0, verse: "„Auf de schwäbsche Eisebahne geit es viele Statione!“" },
+      { name: "Schtuegert", progress: 0.0, verse: "„Auf de schwäbsche Eisebahne geit es viele Statione!“" },
       { name: "Ulm", progress: 0.24, verse: "„Oi Billetle, send so guet!“ – ’s Bäurle bindet d’ Geiß na." },
       { name: "Biberach", progress: 0.49, verse: "„Böckle, tue nor woidle springe, ’s Fuader will i der scho bringe!“" },
       { name: "Meckebeure", progress: 0.74, verse: "„Setzt si zu seim Weible na ond brennt ’s stinket Pfeifle a!“" },
