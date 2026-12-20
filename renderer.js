@@ -40,14 +40,14 @@
           float yPx = (1.0 - vUv.y) * uGroundH - 14.0;
           float yNorm = max(yPx / uBottomSpan, 0.002);
 
-          // Exakt inverse Projektion zu game._project(lane, z): p = z^1.72 -> z = yNorm^(1/1.72)
-          float z = pow(yNorm, 0.581395);
-          float scale = 0.2 + yNorm * 0.98;
+          // Exakt inverse Projektion zu game._project(lane, z): p = z^2 -> z = sqrt(yNorm)
+          float z = sqrt(yNorm);
+          float scale = 0.16 + yNorm * 1.02;
           float xPx = vUv.x * uWidth;
           float lane = (xPx - uWidth * 0.5) / (uBaseSpread * 1.12 * scale);
 
-          // 1:1 synchron zu den Holzschwellen (13 Schwellen über zSpan = 1.08)
-          float worldV = z * 12.037 - uScroll;
+          // 1:1 synchron zu den Holzschwellen (17 Schwellen über zSpan = 1.12)
+          float worldV = z * 15.1786 - uScroll;
 
           // Sanfte UV-Skalierung für realistische Stein- & Grasgröße in 3D-Perspektive
           vec2 grassUv = vec2(lane * 0.42, worldV * 0.34);
@@ -190,7 +190,7 @@
         gl.uniform1i(this.u.stones, 1);
 
         const baseSpread = g.w < 520 ? g.w * 0.24 : Math.min(g.w * 0.31, 250);
-        const bottomSpan = Math.max(80, g.h * 0.93 - horizonY);
+        const bottomSpan = Math.max(80, g.h * 0.96 - horizonY);
 
         gl.uniform1f(this.u.scroll, g.trackScroll);
         gl.uniform1f(this.u.width, g.w);
@@ -340,32 +340,39 @@
       if (!img || g.mode === "title") return;
 
       const { RUN_DISTANCE } = window.EisebahneConfig;
-      const progress = g.distance / RUN_DISTANCE;
-      // Blendet kurz vor/bei Ulm (0.24) sanft ein und bleibt ab Ulm als Wahrzeichen am Horizont sichtbar
+      const progress = g.lapDistance / RUN_DISTANCE;
+      // Blendet kurz vor/bei Ulm (0.24) sanft ein und bleibt den Rest der Runde sichtbar
       const fade = Math.max(0, Math.min(1, (progress - 0.21) / 0.04));
       if (fade <= 0.005) return;
 
+      const isPortrait = g.w < 520;
       const ease = 1 - Math.pow(1 - fade, 3);
-      const dh = Math.max(195, Math.min(horizonY * 0.86, 295));
+      const dh = isPortrait
+        ? Math.max(150, Math.min(horizonY * 0.78, 210))
+        : Math.max(195, Math.min(horizonY * 0.88, 295));
       const dw = (img.width / img.height) * dh;
-      // Rechts über der Hügellinie neben dem Dorf platzieren, klar frei vom Tunnelportal
-      const anchorX = g.w < 520 ? g.w * 0.78 : g.w * 0.79;
-      const dx = anchorX - dw * 0.5 + parallax * 21;
+      // Im Hochkant-Modus spiegeln & mittiger setzen, damit der Turm sichtbar bleibt;
+      // im Widescreen/Desktop bleibt die bewährte Original-Ausrichtung & Größe erhalten!
+      const anchorX = isPortrait ? g.w * 0.72 : g.w * 0.79;
+      const cx = anchorX + parallax * (isPortrait ? 10 : 21);
       const riseOffset = (1 - ease) * 26;
-      const dy = horizonY - dh * 0.88 + riseOffset;
+      const dy = horizonY - dh * (isPortrait ? 0.94 : 0.88) + riseOffset;
 
       ctx.save();
       ctx.globalAlpha = ease * 0.92;
-      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.translate(cx, dy);
+      if (isPortrait) ctx.scale(-1, 1);
+      ctx.drawImage(img, -dw * 0.5, 0, dw, dh);
       ctx.restore();
     }
 
     _drawGroundAndTracks(ctx) {
       const g = this.game;
+      const { NUM_TIES, TIE_Z_START, TIE_Z_SPAN } = window.EisebahneConfig;
       const horizonY = g._horizonY();
       const baseTie = Math.floor(g.trackScroll);
       const frac = g.trackScroll - baseTie;
-      const numTies = 13;
+      const numTies = NUM_TIES;
       const parallax = -g.goat.laneX;
       const ridgeY = (x) =>
         horizonY - 6 +
@@ -396,7 +403,7 @@
       // 5. Holzschwellen (sleeper.webp) in exakter Perspektive
       const sleeperImg = g.images.sleeper;
       for (let i = 0; i < numTies; i++) {
-        const z = 0.08 + ((i + frac) / numTies) * 1.08;
+        const z = TIE_Z_START + ((i + frac) / numTies) * TIE_Z_SPAN;
         const pL = g._project(-0.5, z);
         const pR = g._project(0.5, z);
         const tw = pR.x - pL.x;
@@ -472,9 +479,10 @@
 
     _draw2DPerspectiveGroundFallback(ctx, horizonY) {
       const g = this.game;
+      const { NUM_TIES, TIE_Z_SPAN } = window.EisebahneConfig;
       const grassImg = g.images.grass;
       const stonesImg = g.images.stones;
-      const bottomSpan = Math.max(80, g.h * 0.93 - horizonY);
+      const bottomSpan = Math.max(80, g.h * 0.96 - horizonY);
 
       // Basis-Hintergrund
       const meadowGrad = ctx.createLinearGradient(0, horizonY - 8, 0, g.h);
@@ -493,13 +501,13 @@
         const y1 = horizonY + ((i + 1) / strips) * totalH + 0.8;
         const yMid = (y0 + y1) * 0.5;
         const yNorm = Math.max(0.004, (yMid - horizonY) / bottomSpan);
-        const z = Math.pow(yNorm, 0.581395);
-        const worldV = z * 12.037 - g.trackScroll;
+        const z = Math.sqrt(yNorm);
+        const worldV = z * (NUM_TIES / TIE_Z_SPAN) - g.trackScroll;
 
         const gSrcY = (((worldV * 0.34) % 1) + 1) % 1 * (grassImg.height - 4);
         const sSrcY = (((worldV * 0.42) % 1) + 1) % 1 * (stonesImg.height - 4);
         const stripH = y1 - y0;
-        const tileW = Math.max(120, 420 * (0.2 + yNorm * 0.98));
+        const tileW = Math.max(120, 420 * (0.16 + yNorm * 1.02));
 
         // Wiesen-Streifen perspektivisch skaliert
         ctx.save();
@@ -529,6 +537,7 @@
 
     _drawPerspectiveGroundDetails(ctx, baseTie, frac, numTies) {
       const g = this.game;
+      const { TIE_Z_START, TIE_Z_SPAN } = window.EisebahneConfig;
       const gravelImg = g.images.gravelPatch;
       const meadowImg = g.images.meadowPatch;
       const tuftImg = g.images.grassTuft;
@@ -536,7 +545,7 @@
 
       for (let i = 0; i < numTies; i++) {
         const rowId = baseTie - i;
-        const z = 0.08 + ((i + frac) / numTies) * 1.08;
+        const z = TIE_Z_START + ((i + frac) / numTies) * TIE_Z_SPAN;
         const fade = Math.max(0, Math.min(1, (z - 0.12) / 0.24));
         if (fade <= 0.02) continue;
 
@@ -717,7 +726,7 @@
 
     _drawTunnelArch(ctx) {
       const g = this.game;
-      const p = g._project(0, 0.14);
+      const p = g._project(0, 0.1);
       const wh = g._wagonDrawHeight();
       const archW = wh * 1.88;
       const archH = wh * 1.12;
@@ -814,7 +823,7 @@
             lungeScale = 1.06 + Math.sin(w * Math.PI) * 0.1;
           }
 
-          const gmh = winH * 2.05;
+          const gmh = winH * 2.25;
           const gmw = (gmImg.width / gmImg.height) * gmh;
           const hop = Math.abs(Math.sin(t * 15)) * 2.8;
           const baseY = sillY + (1 - pop) * (gmh * 0.92) - hop;
@@ -859,6 +868,24 @@
       ctx.restore();
     }
 
+    _getFinaleHeadPose() {
+      const g = this.game;
+      const { PLAYER_Z, WAGON_Z } = window.EisebahneConfig;
+      const f = g.finale;
+      const gp = g._project(g.goat.laneX, PLAYER_Z);
+      const wp = g._project(0, WAGON_Z);
+      const gh = g._goatDrawHeight();
+      const wh = g._wagonDrawHeight();
+
+      const u = Math.max(0, Math.min(1, (f.t - 0.12) / 0.7));
+      const startY = gp.y - gh * 0.84;
+      const endY = wp.y - wh * 0.58;
+      const hx = gp.x + (wp.x - gp.x) * u;
+      const hy = startY + (endY - startY) * u - Math.sin(u * Math.PI) * (g.h * 0.24);
+      const hs = 1.0 - u * 0.42;
+      return { hx, hy, hs, u, wp, gh, wh, endY };
+    }
+
     _drawRope(ctx) {
       const g = this.game;
       const { PLAYER_Z, WAGON_Z } = window.EisebahneConfig;
@@ -867,35 +894,31 @@
       const wagonHookX = wp.x;
       const wagonHookY = wp.y - wh * 0.14;
 
+      let goatCollarX;
+      let goatCollarY;
+      let midX;
+      let midY;
+
       if (g.mode === "finale" || g.mode === "ended") {
-        ctx.save();
-        ctx.strokeStyle = "#3a2918";
-        ctx.lineWidth = 3.2;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(wagonHookX, wagonHookY);
-        ctx.quadraticCurveTo(
-          wagonHookX + Math.sin(g.worldTime * 8) * 14,
-          wagonHookY + 42,
-          wagonHookX + Math.sin(g.worldTime * 6) * 26,
-          wagonHookY + 80
-        );
-        ctx.stroke();
-        ctx.restore();
-        return;
+        // Das Seil reißt NICHT ab – es bleibt am abgerissenen Ziegenkopf befestigt!
+        const hp = this._getFinaleHeadPose();
+        goatCollarX = hp.hx;
+        goatCollarY = hp.hy + 12 * hp.hs;
+        midX = (wagonHookX + goatCollarX) * 0.5 + Math.sin(g.worldTime * 7) * 6;
+        midY = Math.max(wagonHookY, goatCollarY) + 18 + Math.sin(g.worldTime * 5) * 3;
+      } else {
+        const gp = g._project(g.goat.laneX, PLAYER_Z);
+        const gh = g._goatDrawHeight();
+        const m = g._goatMotion();
+
+        // Verankerung sauber am Halsband unterhalb der Hörner
+        const localCollarY = -gh * 0.62 * m.scaleY;
+        goatCollarX = gp.x + Math.sin(m.rot) * (-localCollarY);
+        goatCollarY = gp.y - m.totalY + localCollarY * Math.cos(m.rot);
+
+        midX = (wagonHookX + goatCollarX) * 0.5 + m.alt * 7;
+        midY = (wagonHookY + goatCollarY) * 0.5 + (18 - m.air * 10) + Math.sin(g.worldTime * 14) * 2.5;
       }
-
-      const gp = g._project(g.goat.laneX, PLAYER_Z);
-      const gh = g._goatDrawHeight();
-      const m = g._goatMotion();
-
-      // Verankerung sauber am Halsband unterhalb der Hörner
-      const localCollarY = -gh * 0.62 * m.scaleY;
-      const goatCollarX = gp.x + Math.sin(m.rot) * (-localCollarY);
-      const goatCollarY = gp.y - m.totalY + localCollarY * Math.cos(m.rot);
-
-      const midX = (wagonHookX + goatCollarX) * 0.5 + m.alt * 7;
-      const midY = (wagonHookY + goatCollarY) * 0.5 + (18 - m.air * 10) + Math.sin(g.worldTime * 14) * 2.5;
 
       // Perspektivisch verjüngtes Hanfseil im feinen Kupferstich-Stil
       const segments = 16;
@@ -1005,64 +1028,6 @@
       ctx.restore();
     }
 
-    _drawCopperplateBell(ctx, scale) {
-      // Handkolorierte Messing-Schelle im Kupferstich-Stil statt System-Emoji
-      const s = 34 * scale;
-      ctx.save();
-
-      // Lederriemen oben
-      ctx.fillStyle = "#7a3b2c";
-      ctx.strokeStyle = "#241c15";
-      ctx.lineWidth = Math.max(1.2, 2 * scale);
-      ctx.beginPath();
-      ctx.roundRect(-s * 0.22, -s * 0.96, s * 0.44, s * 0.36, 3 * scale);
-      ctx.fill();
-      ctx.stroke();
-
-      // Messing-Korpus
-      const grad = ctx.createLinearGradient(-s * 0.55, -s * 0.6, s * 0.55, s * 0.55);
-      grad.addColorStop(0, "#e9cf84");
-      grad.addColorStop(0.5, "#c69a49");
-      grad.addColorStop(1, "#8d6828");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(-s * 0.34, -s * 0.62);
-      ctx.quadraticCurveTo(0, -s * 0.72, s * 0.34, -s * 0.62);
-      ctx.lineTo(s * 0.58, s * 0.46);
-      ctx.quadraticCurveTo(0, s * 0.66, -s * 0.58, s * 0.46);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Feine Kupferstich-Schraffur & Glanzlinie
-      ctx.strokeStyle = "rgba(36, 28, 21, 0.38)";
-      ctx.lineWidth = Math.max(0.8, 1.1 * scale);
-      ctx.beginPath();
-      ctx.moveTo(s * 0.14, -s * 0.45);
-      ctx.lineTo(s * 0.3, s * 0.36);
-      ctx.moveTo(s * 0.26, -s * 0.4);
-      ctx.lineTo(s * 0.42, s * 0.38);
-      ctx.stroke();
-
-      ctx.strokeStyle = "rgba(255, 248, 220, 0.72)";
-      ctx.lineWidth = Math.max(1, 1.6 * scale);
-      ctx.beginPath();
-      ctx.moveTo(-s * 0.18, -s * 0.46);
-      ctx.lineTo(-s * 0.34, s * 0.32);
-      ctx.stroke();
-
-      // Klöppel unten
-      ctx.fillStyle = "#4d3822";
-      ctx.strokeStyle = "#241c15";
-      ctx.lineWidth = Math.max(1, 1.5 * scale);
-      ctx.beginPath();
-      ctx.arc(0, s * 0.62, s * 0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
     _drawEntity(ctx, e) {
       const g = this.game;
       const { WAGON_Z } = window.EisebahneConfig;
@@ -1073,9 +1038,9 @@
       if (e.type === "high_obstacle") {
         fade = Math.max(0, Math.min(1, (e.z - WAGON_Z) / 0.06));
       } else if (e.lane === 0) {
-        fade = Math.max(0, Math.min(1, (e.z - (WAGON_Z - 0.02)) / 0.1));
+        fade = Math.max(0, Math.min(1, (e.z - (WAGON_Z - 0.02)) / 0.09));
       } else {
-        fade = Math.max(0, Math.min(1, (e.z - 0.14) / 0.14));
+        fade = Math.max(0, Math.min(1, (e.z - 0.1) / 0.12));
       }
       if (fade <= 0.01) return;
 
@@ -1138,16 +1103,30 @@
 
       if (e.type === "collect") {
         const isHay = e.kind === "hay";
+        const airH = e.airHeight || 0;
+
+        // Dezenter Bodenschatten unter schwebenden Sprungbogen-Brezeln (zeigt klar die 3D-Höhe!)
+        if (!isHay && airH > 10) {
+          ctx.fillStyle = "rgba(24,18,12,0.22)";
+          ctx.beginPath();
+          ctx.ellipse(0, 4 * p.scale, 24 * p.scale, 6 * p.scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
         const floatY = isHay
           ? -44 * p.scale + Math.sin(e.bob) * 4 * p.scale
-          : Math.sin(e.bob) * 6 * p.scale - 34 * p.scale;
+          : Math.sin(e.bob) * 5 * p.scale - (34 + airH) * p.scale;
         ctx.translate(0, floatY);
 
-        // Warmer Gold-Schimmer für ALLE Sammelobjekte (auch Heu!), damit sie klar von Hindernissen trennbar sind
+        // Warmer Gold-Schimmer für Brezeln; grüngoldener Heil-Schimmer für Strohballen bei Kraft < 3
         const pulse = 0.86 + Math.sin(g.worldTime * 6 + e.bob) * 0.14;
-        const r = (isHay ? 66 : 56) * p.scale * pulse;
+        const r = (isHay ? 70 : 52) * p.scale * pulse;
         const glow = ctx.createRadialGradient(0, 0, 5 * p.scale, 0, 0, r);
-        if (isHay) {
+        if (isHay && g.lives < 3) {
+          glow.addColorStop(0, "rgba(218, 255, 182, 0.86)");
+          glow.addColorStop(0.5, "rgba(130, 196, 98, 0.44)");
+          glow.addColorStop(1, "rgba(130, 196, 98, 0)");
+        } else if (isHay) {
           glow.addColorStop(0, "rgba(255, 242, 182, 0.72)");
           glow.addColorStop(0.52, "rgba(218, 188, 92, 0.34)");
           glow.addColorStop(1, "rgba(218, 188, 92, 0)");
@@ -1178,12 +1157,10 @@
             ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
             ctx.restore();
           } else {
-            const dh = 82 * p.scale;
+            const dh = 76 * p.scale;
             const dw = (img.width / img.height) * dh;
             ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
           }
-        } else if (e.kind === "bell") {
-          this._drawCopperplateBell(ctx, p.scale);
         }
       } else if (e.kind === "bicyclist") {
         this._drawBicyclist(ctx, e, p);
@@ -1301,19 +1278,8 @@
 
     _drawFinaleHead(ctx) {
       const g = this.game;
-      const { PLAYER_Z, WAGON_Z } = window.EisebahneConfig;
       const f = g.finale;
-      const gp = g._project(g.goat.laneX, PLAYER_Z);
-      const wp = g._project(0, WAGON_Z);
-      const gh = g._goatDrawHeight();
-      const wh = g._wagonDrawHeight();
-
-      const u = Math.max(0, Math.min(1, (f.t - 0.12) / 0.7));
-      const startY = gp.y - gh * 0.84;
-      const endY = wp.y - wh * 0.58;
-      const hx = gp.x + (wp.x - gp.x) * u;
-      const hy = startY + (endY - startY) * u - Math.sin(u * Math.PI) * (g.h * 0.24);
-      const hs = 1.0 - u * 0.42;
+      const { hx, hy, hs, wp, gh, endY } = this._getFinaleHeadPose();
 
       const frames = ["goat", "goatLeft", "goat", "goatRight"];
       const frameKey =

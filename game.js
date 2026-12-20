@@ -14,6 +14,8 @@
     RUN_DISTANCE,
     PLAYER_Z,
     WAGON_Z,
+    NUM_TIES,
+    TIE_Z_SPAN,
     JUMP_DURATION,
     LANE_HOP_DURATION,
     JUMP_BUFFER_WINDOW,
@@ -37,6 +39,8 @@
       this.hud = document.getElementById("hud");
       this.hudLives = document.getElementById("hud-lives");
       this.hudScore = document.getElementById("hud-score");
+      this.hudMult = document.getElementById("hud-mult");
+      this.hudBrezels = document.getElementById("hud-brezels");
       this.hudStationName = document.getElementById("hud-station-name");
       this.routeFill = document.getElementById("route-fill");
       this.routeStops = document.getElementById("route-stops");
@@ -47,9 +51,12 @@
       this.bannerVerse = document.getElementById("banner-verse");
 
       this.overlayStart = document.getElementById("overlay-start");
+      this.overlayControls = document.getElementById("overlay-controls");
+      this.overlaySettings = document.getElementById("overlay-settings");
       this.overlayPause = document.getElementById("overlay-pause");
       this.overlayEnd = document.getElementById("overlay-end");
       this.startHighscore = document.getElementById("start-highscore");
+      this.settingsReturnTo = "start";
 
       this.endBadge = document.getElementById("end-badge");
       this.endTitle = document.getElementById("end-title");
@@ -61,11 +68,26 @@
 
       this.btnStart = document.getElementById("btn-start");
       this.btnStartMute = document.getElementById("btn-start-mute");
+      this.btnStartMuteImg = document.getElementById("btn-start-mute-img");
       this.btnMute = document.getElementById("btn-mute");
+      this.btnMuteImg = document.getElementById("btn-mute-img");
       this.btnPause = document.getElementById("btn-pause");
       this.btnResume = document.getElementById("btn-resume");
       this.btnRestartPause = document.getElementById("btn-restart-pause");
       this.btnRestart = document.getElementById("btn-restart");
+
+      this.btnOpenControls = document.getElementById("btn-open-controls");
+      this.btnControlsBack = document.getElementById("btn-controls-back");
+      this.btnControlsOk = document.getElementById("btn-controls-ok");
+
+      this.btnOpenSettings = document.getElementById("btn-open-settings");
+      this.btnPauseSettings = document.getElementById("btn-pause-settings");
+      this.btnSettingsBack = document.getElementById("btn-settings-back");
+      this.btnSettingsMute = document.getElementById("btn-settings-mute");
+      this.sliderMusic = document.getElementById("slider-music");
+      this.valMusic = document.getElementById("val-music");
+      this.sliderSfx = document.getElementById("slider-sfx");
+      this.valSfx = document.getElementById("val-sfx");
 
       // Viewport
       this.w = 800;
@@ -85,10 +107,17 @@
       this.trackScroll = 0;
 
       this.distance = 0;
-      this.speed = 270;
+      this.lapDistance = 0;
+      this.lap = 1;
+      this.speed = 260;
       this.score = 0;
+      this.scoreFloat = 0;
       this.lives = 3;
-      this.itemsCollected = 0;
+      this.brezels = 0;
+      this.comboStreak = 0;
+      this.multiplier = 1;
+      this.brezelSoundStreak = 0;
+      this.brezelStreakTimer = 0;
       this.stationIndex = 0;
       this.bestScore = this._loadBestScore();
 
@@ -116,6 +145,7 @@
       this.popups = [];
       this.spawnTimer = 0.9;
       this.collectTimer = 0.65;
+      this.hayTimer = 9.0;
       this.bikeTimer = 8.5;
       this.lastOpenLanes = [-1, 0, 1];
 
@@ -125,8 +155,8 @@
       // Bauer schaut ab und zu wippend aus dem Waggon-Fenster und raucht Pfeife
       this.farmer = { active: false, timer: 0, dur: 3.6, nextIn: 2.6, smokeTimer: 0 };
 
-      // Wütende Oma mit Nudelholz (zum Testen alle 15s)
-      this.grandma = { active: false, timer: 0, dur: 2.25, thrown: false, nextIn: 6 };
+      // Wütende Oma mit Nudelholz (seltener Überraschungsgag ~45-60s)
+      this.grandma = { active: false, timer: 0, dur: 2.25, thrown: false, nextIn: 36 };
 
       // Touch
       this.touchStartX = null;
@@ -225,15 +255,15 @@
     }
 
     _horizonY() {
-      return this.h * 0.4;
+      return this.h * 0.32;
     }
 
     _project(laneOffset, z) {
       const horizonY = this._horizonY();
-      const bottomY = this.h * 0.93;
+      const bottomY = this.h * 0.96;
       const clampedZ = Math.max(0.01, z);
-      const p = Math.pow(clampedZ, 1.72);
-      const scale = 0.2 + p * 0.98;
+      const p = clampedZ * clampedZ;
+      const scale = 0.16 + p * 1.02;
       const y = horizonY + (bottomY - horizonY) * p;
       // Auf schmalen Smartphones etwas enger spreizen, damit Außenspuren nicht abgeschnitten werden
       const baseSpread = this.w < 520 ? this.w * 0.24 : Math.min(this.w * 0.31, 250);
@@ -275,6 +305,57 @@
       };
       this.btnMute.addEventListener("click", toggleMute);
       this.btnStartMute.addEventListener("click", toggleMute);
+      if (this.btnSettingsMute) this.btnSettingsMute.addEventListener("click", toggleMute);
+
+      // Steuerung-Untermenü
+      const openControls = () => {
+        this.overlayStart.classList.add("hidden");
+        this.overlayControls.classList.remove("hidden");
+      };
+      const closeControls = () => {
+        this.overlayControls.classList.add("hidden");
+        this.overlayStart.classList.remove("hidden");
+      };
+      if (this.btnOpenControls) this.btnOpenControls.addEventListener("click", openControls);
+      if (this.btnControlsBack) this.btnControlsBack.addEventListener("click", closeControls);
+      if (this.btnControlsOk) this.btnControlsOk.addEventListener("click", closeControls);
+
+      // Einstellungen-Untermenü (erreichbar vom Start- und Pause-Menü)
+      const openSettings = (from) => {
+        this.settingsReturnTo = from;
+        this.overlayStart.classList.add("hidden");
+        this.overlayPause.classList.add("hidden");
+        this.overlaySettings.classList.remove("hidden");
+        this._syncVolumeUI();
+      };
+      const closeSettings = () => {
+        this.overlaySettings.classList.add("hidden");
+        if (this.settingsReturnTo === "pause" && this.mode === "paused") {
+          this.overlayPause.classList.remove("hidden");
+        } else {
+          this.overlayStart.classList.remove("hidden");
+        }
+      };
+      if (this.btnOpenSettings) this.btnOpenSettings.addEventListener("click", () => openSettings("start"));
+      if (this.btnPauseSettings) this.btnPauseSettings.addEventListener("click", () => openSettings("pause"));
+      if (this.btnSettingsBack) this.btnSettingsBack.addEventListener("click", closeSettings);
+
+      if (this.sliderMusic) {
+        this.sliderMusic.addEventListener("input", () => {
+          const pct = parseInt(this.sliderMusic.value, 10) || 0;
+          this.sound.setMusicVolume(pct / 100);
+          if (this.valMusic) this.valMusic.textContent = `${pct}%`;
+        });
+      }
+      if (this.sliderSfx) {
+        this.sliderSfx.addEventListener("input", () => {
+          const pct = parseInt(this.sliderSfx.value, 10) || 0;
+          this.sound.setSfxVolume(pct / 100);
+          if (this.valSfx) this.valSfx.textContent = `${pct}%`;
+        });
+      }
+      this._syncVolumeUI();
+
       this.btnPause.addEventListener("click", (e) => {
         if (e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
         this.togglePause();
@@ -283,6 +364,18 @@
 
       window.addEventListener("keydown", (e) => {
         if (e.repeat) return;
+        const controlsOpen = this.overlayControls && !this.overlayControls.classList.contains("hidden");
+        const settingsOpen = this.overlaySettings && !this.overlaySettings.classList.contains("hidden");
+        if (e.code === "Escape") {
+          if (controlsOpen) {
+            closeControls();
+            return;
+          }
+          if (settingsOpen) {
+            closeSettings();
+            return;
+          }
+        }
         if (e.code === "ArrowLeft" || e.code === "KeyA") {
           e.preventDefault();
           if (this.mode === "playing") this.shiftLane(-1);
@@ -296,6 +389,7 @@
           e.preventDefault();
           if (this.mode === "playing") this.duck();
         } else if (e.code === "Space" || e.code === "Enter") {
+          if (controlsOpen || settingsOpen) return;
           if (this.mode === "title" || this.mode === "ended") {
             if (!this.btnStart.disabled || this.mode === "ended") {
               e.preventDefault();
@@ -365,18 +459,38 @@
 
     _syncMuteButtons() {
       const m = this.sound.muted;
-      this.btnMute.textContent = m ? "🔇" : "🔊";
-      this.btnStartMute.textContent = m ? "🔇 Ton: Aus" : "🔊 Ton: An";
+      const iconSrc = m ? "assets/web/ui/btn_sound_off.webp" : "assets/web/ui/btn_sound_on.webp";
+      if (this.btnMuteImg) this.btnMuteImg.src = iconSrc;
+      if (this.btnStartMuteImg) this.btnStartMuteImg.src = iconSrc;
+      if (this.btnMute) this.btnMute.setAttribute("aria-label", m ? "Ton einschalten" : "Ton ausschalten");
+      if (this.btnStartMute) this.btnStartMute.setAttribute("aria-label", m ? "Ton einschalten" : "Ton ausschalten");
+      if (this.btnSettingsMute) this.btnSettingsMute.textContent = m ? "Ton: Aus" : "Ton: An";
+    }
+
+    _syncVolumeUI() {
+      const musicPct = Math.round(this.sound.musicVolume * 100);
+      const sfxPct = Math.round(this.sound.sfxVolume * 100);
+      if (this.sliderMusic) this.sliderMusic.value = String(musicPct);
+      if (this.valMusic) this.valMusic.textContent = `${musicPct}%`;
+      if (this.sliderSfx) this.sliderSfx.value = String(sfxPct);
+      if (this.valSfx) this.valSfx.textContent = `${sfxPct}%`;
     }
 
     startGame() {
       this.sound.unlock();
       this.mode = "playing";
       this.distance = 0;
-      this.speed = 270;
+      this.lapDistance = 0;
+      this.lap = 1;
+      this.speed = 260;
       this.score = 0;
+      this.scoreFloat = 0;
       this.lives = 3;
-      this.itemsCollected = 0;
+      this.brezels = 0;
+      this.comboStreak = 0;
+      this.multiplier = 1;
+      this.brezelSoundStreak = 0;
+      this.brezelStreakTimer = 0;
       this.stationIndex = 0;
 
       this.goat.lane = 0;
@@ -391,11 +505,11 @@
       this.goat.invuln = 0;
       this.goat.flash = 0;
 
-      // Oma zum Testen: erstes Mal nach ~6s, danach alle 15s
+      // Oma-Überraschungsgag: erstes Mal nach ~34-46s, danach ca. alle 50-64s
       this.grandma.active = false;
       this.grandma.timer = 0;
       this.grandma.thrown = false;
-      this.grandma.nextIn = 6;
+      this.grandma.nextIn = 34 + Math.random() * 12;
 
       this.entities = [];
       this.particles = [];
@@ -403,11 +517,14 @@
       this.props = this._initProps();
       this.spawnTimer = 0.85;
       this.collectTimer = 0.55;
+      this.hayTimer = 9.0;
       this.bikeTimer = 8.5;
       this.lastOpenLanes = [-1, 0, 1];
       this.shake = 0;
 
       this.overlayStart.classList.add("hidden");
+      if (this.overlayControls) this.overlayControls.classList.add("hidden");
+      if (this.overlaySettings) this.overlaySettings.classList.add("hidden");
       this.overlayPause.classList.add("hidden");
       this.overlayEnd.classList.add("hidden");
       this.hud.classList.remove("hidden");
@@ -537,18 +654,18 @@
     }
 
     _showEndOverlay() {
-      const won = this.finale.won;
       this.mode = "ended";
-      this.endBadge.textContent = won
-        ? "Durlesbach erreicht!"
-        : `Liegen geblieben vor ${STATIONS[Math.min(this.stationIndex + 1, STATIONS.length - 1)].name}`;
-      this.endTitle.textContent = won ? "Nor no Kopf ond Soil!" : "’s Seil isch grisse!";
-      this.endQuote.textContent = won
-        ? "„So, du kaascht de Schade zahle – worum bischt so schnell gfahre?“"
-        : "„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“";
+      const stationName = STATIONS[this.stationIndex].name;
+      const lapSuffix = this.lap > 1 ? ` (Runde ${this.lap})` : "";
+      this.endBadge.textContent =
+        this.lap > 1
+          ? `Runde ${this.lap} · hinter ${stationName}`
+          : `Liegen geblieben vor ${STATIONS[Math.min(this.stationIndex + 1, STATIONS.length - 1)].name}`;
+      this.endTitle.textContent = "Nor no Kopf ond Soil!";
+      this.endQuote.textContent = "„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“";
       this.endScore.textContent = String(this.score);
-      this.endStation.textContent = STATIONS[this.stationIndex].name;
-      this.endItems.textContent = String(this.itemsCollected);
+      this.endStation.textContent = `${stationName}${lapSuffix}`;
+      this.endItems.textContent = String(this.brezels);
       this.endBest.textContent = String(this.bestScore);
 
       this.hud.classList.add("hidden");
@@ -559,35 +676,81 @@
 
     _updateHUD() {
       this.hudScore.textContent = String(this.score);
+      this.hudBrezels.textContent = String(this.brezels);
+      if (this.multiplier > 1) {
+        this.hudMult.textContent = `×${this.multiplier}`;
+        this.hudMult.classList.remove("hidden");
+      } else {
+        this.hudMult.classList.add("hidden");
+      }
       this.hudLives.textContent = "♦".repeat(this.lives) + "◇".repeat(Math.max(0, 3 - this.lives));
-      const pct = Math.max(0, Math.min(1, this.distance / RUN_DISTANCE));
+      const pct = Math.max(0, Math.min(1, this.lapDistance / RUN_DISTANCE));
       this.routeFill.style.width = `${pct * 100}%`;
       this.routeGoat.style.left = `${pct * 100}%`;
-      this.hudStationName.textContent = STATIONS[this.stationIndex].name;
+      const baseName = STATIONS[this.stationIndex].name;
+      this.hudStationName.textContent = this.lap > 1 ? `Runde ${this.lap} · ${baseName}` : baseName;
       this.routeDots.forEach((dot, idx) => {
         dot.classList.toggle("reached", pct >= STATIONS[idx].progress - 0.01);
       });
     }
 
+    _addComboStep(amount = 1) {
+      this.comboStreak += amount;
+      const nextMult = Math.min(4, 1 + Math.floor(this.comboStreak / 10));
+      if (nextMult > this.multiplier) {
+        this.multiplier = nextMult;
+        const gp = this._project(this.goat.laneX, PLAYER_Z);
+        this._addPopup(gp.x, gp.y - 134, `Kombo ×${this.multiplier}!`, "#b57e1a");
+      }
+    }
+
+    _resetCombo() {
+      this.comboStreak = 0;
+      this.multiplier = 1;
+      this.brezelSoundStreak = 0;
+    }
+
+    _spawnBrezelArcOver(lane, centerZ) {
+      // Subway-Surfers-Sprungbogen: 5 Brezeln in der Luft über einem Koffer/Fass!
+      const offsets = [-0.14, -0.07, 0.0, 0.07, 0.14];
+      const heights = [18, 62, 102, 62, 18];
+      for (let i = 0; i < offsets.length; i++) {
+        this.entities.push({
+          type: "collect",
+          kind: "brezel",
+          lane,
+          z: centerZ + offsets[i],
+          airHeight: heights[i],
+          collected: false,
+          bob: i * 0.55
+        });
+      }
+    }
+
+    _getDifficulty() {
+      // Rein monoton auf der Gesamtstrecke: wird nach Durlesbach / pro Runde NIE langsamer!
+      const totalProgress = this.distance / RUN_DISTANCE;
+      return totalProgress <= 1
+        ? totalProgress
+        : 1 + (totalProgress - 1) * 0.35;
+    }
+
     _spawnObstacle() {
-      const progress = this.distance / RUN_DISTANCE;
-      const doubleChance = progress > 0.18 ? Math.min(0.46, 0.16 + progress * 0.3) : 0.12;
+      const difficulty = this._getDifficulty();
+      const doubleChance = difficulty > 0.16 ? Math.min(0.54, 0.16 + difficulty * 0.24) : 0.12;
       const count = Math.random() < doubleChance ? 2 : 1;
 
-      // Garantiere mindestens eine erreichbare freie Spur (max. 1 Spurwechsel entfernt von vorheriger freier Spur)
       const reachableOpen = [-1, 0, 1].filter((lane) =>
         this.lastOpenLanes.some((prevOpen) => Math.abs(lane - prevOpen) <= 1)
       );
       const guaranteedOpen = reachableOpen[Math.floor(Math.random() * reachableOpen.length)];
 
-      // Vermeide Überschneidung mit frisch gespawnten Sammelobjekten
       const collectBusy = new Set(
-        this.entities.filter((e) => e.type === "collect" && e.z < 0.32).map((e) => e.lane)
+        this.entities.filter((e) => e.type === "collect" && e.z < 0.34).map((e) => e.lane)
       );
       const candidates = [-1, 0, 1].filter((l) => l !== guaranteedOpen && !collectBusy.has(l));
       if (candidates.length === 0) return;
 
-      // Mischen
       for (let i = candidates.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
@@ -601,11 +764,17 @@
         const r = Math.random();
         let kind;
         if (lane === 0) {
-          kind = r < 0.45 ? "buffer_stop" : r < 0.76 ? "cask" : "suitcase";
+          kind = r < 0.42 ? "buffer_stop" : r < 0.74 ? "cask" : "suitcase";
         } else {
           kind = r < 0.44 ? "cask" : r < 0.84 ? "suitcase" : "buffer_stop";
         }
-        this.entities.push({ type: "obstacle", kind, lane, z: 0.14, hit: false });
+        this.entities.push({ type: "obstacle", kind, lane, z: 0.1, hit: false });
+
+        // Bei einzelnem überspringbarem Hindernis oft einen einladenden Brezel-Sprungbogen darüber setzen!
+        if (chosen.length === 1 && (kind === "cask" || kind === "suitcase") && Math.random() < 0.45) {
+          this._spawnBrezelArcOver(lane, 0.1);
+          this.collectTimer = Math.max(this.collectTimer, 1.0);
+        }
       }
     }
 
@@ -627,7 +796,7 @@
         type: "obstacle",
         kind: "bicyclist",
         lane,
-        z: 0.14,
+        z: 0.1,
         pedalPhase: Math.random() * Math.PI * 2,
         dustTimer: 0.08,
         hit: false
@@ -640,18 +809,61 @@
     }
 
     _spawnCollectible() {
-      // Niemals direkt auf ein Hindernis spawnen
-      const busy = new Set(this.entities.filter((e) => e.type === "obstacle" && e.z < 0.44).map((e) => e.lane));
+      // Subway-Surfers-Brezelmuster: gerade Reihen (4-6) oder Spurwechsel-Diagonalen (4-5)
+      const busy = new Set(this.entities.filter((e) => e.type === "obstacle" && e.z < 0.46).map((e) => e.lane));
       const free = [-1, 0, 1].filter((l) => !busy.has(l));
       if (free.length === 0) return;
 
-      const lane = free[Math.floor(Math.random() * free.length)];
-      const r = Math.random();
-      let kind = "hay";
-      if (this.lives < 3 && r < 0.14) kind = "bell";
-      else if (r < 0.46) kind = "brezel";
+      const startLane = free[Math.floor(Math.random() * free.length)];
+      const spacing = 0.085;
 
-      this.entities.push({ type: "collect", kind, lane, z: 0.14, collected: false, bob: Math.random() * Math.PI * 2 });
+      // 35% Spurwechsel-Diagonale, 65% gerade Coin-Reihe
+      if (Math.random() < 0.35 && free.length >= 2) {
+        const adj = free.filter((l) => Math.abs(l - startLane) === 1);
+        const endLane = adj.length ? adj[Math.floor(Math.random() * adj.length)] : startLane;
+        const count = 4 + (Math.random() < 0.5 ? 1 : 0);
+        for (let i = 0; i < count; i++) {
+          const lane = i < Math.ceil(count / 2) ? startLane : endLane;
+          this.entities.push({
+            type: "collect",
+            kind: "brezel",
+            lane,
+            z: 0.1 - i * spacing,
+            airHeight: 0,
+            collected: false,
+            bob: i * 0.45
+          });
+        }
+      } else {
+        const count = 4 + Math.floor(Math.random() * 3); // 4-6 Brezeln
+        for (let i = 0; i < count; i++) {
+          this.entities.push({
+            type: "collect",
+            kind: "brezel",
+            lane: startLane,
+            z: 0.1 - i * spacing,
+            airHeight: 0,
+            collected: false,
+            bob: i * 0.45
+          });
+        }
+      }
+    }
+
+    _spawnHayBale() {
+      const busy = new Set(this.entities.filter((e) => e.type === "obstacle" && e.z < 0.48).map((e) => e.lane));
+      const free = [-1, 0, 1].filter((l) => !busy.has(l));
+      if (free.length === 0) return;
+      const lane = free[Math.floor(Math.random() * free.length)];
+      this.entities.push({
+        type: "collect",
+        kind: "hay",
+        lane,
+        z: 0.1,
+        airHeight: 0,
+        collected: false,
+        bob: Math.random() * Math.PI * 2
+      });
     }
 
     _addPopup(x, y, text, color) {
@@ -663,8 +875,8 @@
       if (this.mode === "paused" || this.mode === "ended") return;
 
       if (this.mode === "title") {
-        const titleZSpeed = 0.32;
-        this.trackScroll += titleZSpeed * (13 / 1.08) * dt;
+        const titleZSpeed = 0.28;
+        this.trackScroll += titleZSpeed * (NUM_TIES / TIE_Z_SPAN) * dt;
         this.goat.runPhase += dt * 3.8;
         this._updateProps(titleZSpeed * dt);
         this._spawnWagonSmoke(dt, 4.2);
@@ -703,40 +915,65 @@
         return;
       }
 
-      // === Playing ===
-      const progress = Math.min(1, this.distance / RUN_DISTANCE);
-      this.speed = 270 + progress * 175;
-      this.sound.setTempoFactor(1.0 + progress * 0.25);
+      // === Playing (Endlos-Runden, Geschwindigkeit steigt durchgehend ohne Reset!) ===
+      const lapProgress = Math.min(1, this.lapDistance / RUN_DISTANCE);
+      const difficulty = this._getDifficulty();
+      this.speed = 260 + Math.min(420, Math.pow(difficulty, 1.05) * 185);
+      this.sound.setTempoFactor(1.0 + Math.min(0.45, difficulty * 0.22));
 
-      const zSpeed = 0.54 + progress * 0.34;
-      this.trackScroll += zSpeed * (13 / 1.08) * dt;
-      this.distance += this.speed * dt;
+      // Ruhigeres Starttempo + längere Sichtstrecke -> wird über jede Runde hinweg kontinuierlich schneller
+      const zSpeed = 0.45 + Math.min(0.68, Math.pow(difficulty, 1.05) * 0.36);
+      this.trackScroll += zSpeed * (NUM_TIES / TIE_Z_SPAN) * dt;
+      const stepDist = this.speed * dt;
+      this.distance += stepDist;
+      this.lapDistance += stepDist;
+
+      // Laufender Subway-Surfers-Distanz-Score (skaliert mit Kombo-Multiplikator!)
+      this.scoreFloat += stepDist * 0.045 * this.multiplier;
+      if (this.scoreFloat >= 1) {
+        const whole = Math.floor(this.scoreFloat);
+        this.score += whole;
+        this.scoreFloat -= whole;
+      }
+
+      if (this.brezelStreakTimer > 0) {
+        this.brezelStreakTimer -= dt;
+        if (this.brezelStreakTimer <= 0) this.brezelSoundStreak = 0;
+      }
+
       this._updateProps(zSpeed * dt);
       this._spawnWagonSmoke(dt, 5.2);
       this._updateGrandma(dt);
       this._updateFarmer(dt);
 
-      // Stationen
-      for (let i = STATIONS.length - 1; i >= 0; i--) {
-        if (progress >= STATIONS[i].progress && i > this.stationIndex) {
+      // Endlos-Stationen (Stuegert → Ulm → Biberach → Meckebeure → Durlesbach → Runde 2…)
+      for (let i = STATIONS.length - 1; i >= 1; i--) {
+        if (lapProgress >= STATIONS[i].progress && i > this.stationIndex) {
           this.stationIndex = i;
-          if (i < STATIONS.length - 1) {
-            this._showStationBanner(STATIONS[i]);
-            this.sound.playStation();
-            this._triggerFarmerPeek(3.8);
-            this.props.push({ kind: "station_shed", side: i % 2 === 0 ? 1 : -1, z: 0.27 });
-          } else {
-            this._triggerFinale(true);
-            return;
-          }
+          const isDurlesbach = i === STATIONS.length - 1;
+          const bonus = (isDurlesbach ? 200 : 100) * this.multiplier;
+          this.score += bonus;
+          this._showStationBanner(STATIONS[i]);
+          this.sound.playStation();
+          this._triggerFarmerPeek(3.8);
+          this.props.push({ kind: "station_shed", side: i % 2 === 0 ? 1 : -1, z: 0.27 });
           break;
         }
+      }
+      if (this.lapDistance >= RUN_DISTANCE) {
+        this.lap++;
+        this.lapDistance -= RUN_DISTANCE;
+        this.stationIndex = 0;
+        this._showStationBanner({
+          name: `Runde ${this.lap} · ${STATIONS[0].name}`,
+          verse: "„Oifach weiterfahre – ’s Böckle hält durch!“"
+        });
       }
 
       // Ziege flüssig interpolieren & Galopp-Animation takten
       this.goat.laneX += (this.goat.lane - this.goat.laneX) * Math.min(1, dt * 14);
       this.goat.lean += (0 - this.goat.lean) * Math.min(1, dt * 9);
-      this.goat.runPhase += dt * (4.6 + progress * 2.4);
+      this.goat.runPhase += dt * (4.6 + Math.min(1.4, difficulty) * 2.2);
 
       if (this.goat.jumpTimer > 0) {
         this.goat.jumpTimer = Math.max(0, this.goat.jumpTimer - dt);
@@ -803,21 +1040,30 @@
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this._spawnObstacle();
-        const minGap = Math.max(0.76, 1.44 - progress * 0.55);
-        this.spawnTimer = minGap + Math.random() * 0.34;
+        const minGap = Math.max(0.72, 1.42 - Math.min(1.2, difficulty) * 0.52);
+        this.spawnTimer = minGap + Math.random() * 0.32;
       }
 
       this.collectTimer -= dt;
       if (this.collectTimer <= 0) {
         this._spawnCollectible();
-        this.collectTimer = 0.85 + Math.random() * 0.5;
+        this.collectTimer = 1.45 + Math.random() * 0.65;
+      }
+
+      // Strohballen (Kraft-Heilung): häufiger bei Kraft < 3, selten als +50 Bonus bei voller Kraft
+      this.hayTimer -= dt;
+      if (this.hayTimer <= 0) {
+        if (this.lives < 3 || Math.random() < 0.28) {
+          this._spawnHayBale();
+        }
+        this.hayTimer = this.lives < 3 ? 6.5 + Math.random() * 3.5 : 14 + Math.random() * 6;
       }
 
       // E-Bike-Opa auf den Seitenwegen (nur -1 / +1, nie in der Mitte)
       this.bikeTimer -= dt;
       if (this.bikeTimer <= 0) {
         this.spawnBicyclist();
-        this.bikeTimer = Math.max(8.5, 13.5 - progress * 4.5) + Math.random() * 3.5;
+        this.bikeTimer = Math.max(7.5, 13.5 - Math.min(1.3, difficulty) * 4.2) + Math.random() * 3.5;
       }
 
       // Entities bewegen & Kollision
@@ -831,7 +1077,7 @@
         if (e.bob !== undefined) e.bob += dt * 5;
         if (e.rot !== undefined) e.rot += dt * 16;
         if (e.pedalPhase !== undefined) {
-          e.pedalPhase += dt * (12.5 + progress * 3.5);
+          e.pedalPhase += dt * (12.5 + Math.min(1.4, difficulty) * 3.2);
           e.dustTimer -= dt;
           if (e.dustTimer <= 0 && e.z > 0.25 && e.z < 1.08) {
             e.dustTimer = 0.08;
@@ -855,9 +1101,11 @@
         if (e.type === "high_obstacle" && !e.hit && sameLane && dz < 0.072) {
           e.hit = true;
           if (this.goat.duckTimer > 0.05) {
-            this.score += 20;
+            const pts = 20 * this.multiplier;
+            this.score += pts;
+            this._addComboStep(2);
             this.sound.playCollect("pretzel");
-            this._addPopup(gp.x, gp.y - 96, "Duck! +20", "#2f5734");
+            this._addPopup(gp.x, gp.y - 96, `Duck! +${pts}`, "#2f5734");
             for (let i = 0; i < 6; i++) {
               this.particles.push({
                 x: gp.x + (Math.random() - 0.5) * 32,
@@ -874,6 +1122,7 @@
           }
           if (this.goat.invuln <= 0) {
             this.lives--;
+            this._resetCombo();
             this.goat.invuln = 1.25;
             this.goat.flash = 0.35;
             this.shake = 13;
@@ -887,25 +1136,45 @@
           }
         }
 
-        if (e.type === "collect" && !e.collected && sameLane && dz < 0.085) {
+        // Schwebende Brezeln in einem Sprungbogen erfordern einen Sprung!
+        const heightOk = !e.airHeight || e.airHeight <= 45 || this.goat.jumpTimer > 0.04;
+        if (e.type === "collect" && !e.collected && sameLane && dz < 0.085 && heightOk) {
           e.collected = true;
-          this.itemsCollected++;
-          const pts = e.kind === "bell" ? 30 : e.kind === "brezel" ? 25 : 10;
-          this.score += pts;
-          if (e.kind === "bell" && this.lives < 3) this.lives++;
-          this.sound.playCollect(e.kind === "brezel" ? "pretzel" : e.kind);
-          const q = COLLECT_QUOTES[e.kind];
-          this._addPopup(gp.x, gp.y - 108, q[Math.random() < 0.6 ? 0 : 1], e.kind === "bell" ? "#9b4333" : "#2f5734");
+          if (e.kind === "brezel") {
+            this.brezels++;
+            const pts = 10 * this.multiplier;
+            this.score += pts;
+            this.sound.playBrezel(this.brezelSoundStreak);
+            this.brezelSoundStreak = Math.min(7, this.brezelSoundStreak + 1);
+            this.brezelStreakTimer = 1.1;
+            this._addComboStep(1);
+            if (this.brezels % 2 === 1 || this.brezelSoundStreak >= 4) {
+              this._addPopup(gp.x, gp.y - 104, `+${pts}`, "#2f5734");
+            }
+          } else if (e.kind === "hay") {
+            if (this.lives < 3) {
+              this.lives++;
+              this.sound.playHeal();
+              const q = COLLECT_QUOTES.hayHeal[Math.floor(Math.random() * COLLECT_QUOTES.hayHeal.length)];
+              this._addPopup(gp.x, gp.y - 112, q, "#2f5734");
+            } else {
+              const pts = 50 * this.multiplier;
+              this.score += pts;
+              this._addComboStep(2);
+              this.sound.playCollect("hay");
+              this._addPopup(gp.x, gp.y - 112, `Fuader! +${pts}`, "#b57e1a");
+            }
+          }
           for (let i = 0; i < 6; i++) {
             this.particles.push({
               x: gp.x,
-              y: gp.y - 54,
+              y: gp.y - 54 - (e.airHeight ? 30 : 0),
               vx: (Math.random() - 0.5) * 140,
               vy: (Math.random() - 0.5) * 120 - 30,
               r: 3 + Math.random() * 3,
               life: 0.45,
               maxLife: 0.45,
-              color: "#c69a49"
+              color: e.kind === "hay" ? "#7ea85a" : "#c69a49"
             });
           }
         }
@@ -917,14 +1186,17 @@
 
           // Nur überspringbare Hindernisse (Fass, Koffer) lassen sich per Sprung überwinden
           if (isJumping && spec.jumpable) {
-            this.score += 15;
+            const pts = 15 * this.multiplier;
+            this.score += pts;
+            this._addComboStep(2);
             this.sound.playCollect("pretzel");
-            this._addPopup(gp.x, gp.y - 122, "Hopp! +15", "#2f5734");
+            this._addPopup(gp.x, gp.y - 122, `Hopp! +${pts}`, "#2f5734");
             continue;
           }
 
           if (this.goat.invuln <= 0) {
             this.lives--;
+            this._resetCombo();
             this.goat.invuln = 1.25;
             this.goat.flash = 0.35;
             this.shake = 12;
@@ -1042,7 +1314,7 @@
       this.grandma.timer = 0;
       this.grandma.dur = 2.25;
       this.grandma.thrown = false;
-      this.grandma.nextIn = 15;
+      this.grandma.nextIn = 50 + Math.random() * 14;
       this.sound.playGrandmaScold();
       const wp = this._project(0, WAGON_Z);
       const wh = this._wagonDrawHeight();
@@ -1157,7 +1429,7 @@
     }
 
     _wagonDrawHeight() {
-      return Math.min(this.h * 0.3, 196);
+      return Math.min(this.h * 0.255, 168);
     }
 
     _goatDrawHeight() {

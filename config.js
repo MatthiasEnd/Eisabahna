@@ -6,7 +6,7 @@
     STATIONS: [
       { name: "Stuegert", progress: 0.0, verse: "„Auf de schwäbsche Eisebahne geit es viele Statione!“" },
       { name: "Ulm", progress: 0.24, verse: "„Oi Billetle, send so guet!“ – ’s Bäurle bindet d’ Geiß na." },
-      { name: "Biberach", progress: 0.49, verse: "„Böckle, tue nor woidle springe, ’s Fueder will i der scho bringe!“" },
+      { name: "Biberach", progress: 0.49, verse: "„Böckle, tue nor woidle springe, ’s Fuader will i der scho bringe!“" },
       { name: "Meckebeure", progress: 0.74, verse: "„Setzt si zu seim Weible na ond brennt ’s stinket Pfeifle a!“" },
       { name: "Durlesbach", progress: 1.0, verse: "„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“" }
     ],
@@ -81,8 +81,11 @@
 
     HIGHSCORE_KEY: "eisebahne_runner_highscore_v3",
     RUN_DISTANCE: 18500,
-    PLAYER_Z: 0.91,
-    WAGON_Z: 0.36,
+    PLAYER_Z: 0.93,
+    WAGON_Z: 0.24,
+    NUM_TIES: 17,
+    TIE_Z_START: 0.06,
+    TIE_Z_SPAN: 1.12,
     JUMP_DURATION: 0.58,
     LANE_HOP_DURATION: 0.16,
     JUMP_BUFFER_WINDOW: 0.14,
@@ -94,9 +97,9 @@
     ROLLING_PIN_HIT_QUOTES: ["Duck di!", "Aua! Nudelholz!", "Bonk!"],
     BICYCLIST_HIT_QUOTES: ["Klingeling!", "Aufbasse!", "E-Bike-Turbo!"],
     COLLECT_QUOTES: {
-      hay: ["+10", "Fueder!"],
-      brezel: ["+25", "Brezel!"],
-      bell: ["+1 Kraft!", "Schelle!"]
+      hayHeal: ["+1 Kraft!", "Frisch Fuader!"],
+      hayBonus: ["Fuader!", "Satt!"],
+      brezel: ["Brezel!"]
     }
   };
 })();

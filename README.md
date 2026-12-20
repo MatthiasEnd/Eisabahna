@@ -8,9 +8,9 @@ Ein humorvoller **2D Third-Person Station-Runner** (Minion-Rush-Perspektive) im 
 
 Du spielst **’s Böckle**, das mit seinem roten Lederhalsband hinten an der schwäbischen Eisenbahn angebunden ist. Die Strecke rast dir über 3 Spuren entgegen:
 
-- **5 Stationen:** *Stuegert → Ulm → Biberach → Meckebeure → Durlesbach*
-- **Ausweichen & Springen:** Prellböcke, rollende Holzfässer und Reisekoffer auf und neben den Gleisen
-- **Sammeln:** Rollendes *Fueder* (+10), leuchtende *Brezeln* (+25), *Glücks-Schellen* (+1 Kraft) und **`Hopp! +15`** beim Drüberspringen
+- **5 Stationen im Endlos-Modus:** *Stuegert → Ulm → Biberach → Meckebeure → Durlesbach* (läuft in Runden weiter, solange die Kraft reicht)
+- **Ausweichen, Springen & Ducken:** Prellböcke, rollende Holzfässer, Reisekoffer, E-Bike-Opa auf den Seitenwegen und die wütende Oma mit fliegendem Nudelholz
+- **Sammeln (Subway-Surfers-Stil):** *Brezel*-Reihen, Diagonalen & Sprung-Bögen (inkl. ansteigender Tonleiter & Kombo-Multiplikator `×1`–`×4`) sowie *Fuader*-Strohballen für `+1 Kraft` (Heilung)
 - **Details:** Der *Bäurle* schaut bei jedem Zugpfiff wippend aus dem Waggonfenster und pafft Dampfwölkchen aus seiner Pfeife
 - **Durlesbach-Finale:** *„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“*
 

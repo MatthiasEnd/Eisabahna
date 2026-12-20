@@ -60,6 +60,8 @@
   ];
 
   const MUTE_STORAGE_KEY = "eisebahne_runner_muted_v1";
+  const MUSIC_VOL_KEY = "eisebahne_runner_music_vol_v1";
+  const SFX_VOL_KEY = "eisebahne_runner_sfx_vol_v1";
 
   class SoundEngine {
     constructor() {
@@ -70,6 +72,8 @@
       this.noiseBuffer = null;
 
       this.muted = this._loadMuted();
+      this.musicVolume = this._loadVolume(MUSIC_VOL_KEY, 0.75);
+      this.sfxVolume = this._loadVolume(SFX_VOL_KEY, 0.85);
       this.playing = false;
       this.paused = false;
       this.tempoFactor = 1.0;
@@ -85,6 +89,17 @@
         return localStorage.getItem(MUTE_STORAGE_KEY) === "1";
       } catch {
         return false;
+      }
+    }
+
+    _loadVolume(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw === null) return fallback;
+        const v = parseFloat(raw);
+        return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
+      } catch {
+        return fallback;
       }
     }
 
@@ -114,11 +129,11 @@
       this.musicFilter.connect(this.master);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.42;
+      this.musicGain.gain.value = 0.56 * this.musicVolume;
       this.musicGain.connect(this.musicFilter);
 
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = 0.75;
+      this.sfxGain.gain.value = 0.88 * this.sfxVolume;
       this.sfxGain.connect(this.master);
 
       this._lastShiftAt = 0;
@@ -153,6 +168,28 @@
 
     toggleMute() {
       return this.setMuted(!this.muted);
+    }
+
+    setMusicVolume(val) {
+      this.musicVolume = Math.max(0, Math.min(1, Number(val) || 0));
+      try {
+        localStorage.setItem(MUSIC_VOL_KEY, String(this.musicVolume));
+      } catch {}
+      if (this.musicGain && this.ctx) {
+        this.musicGain.gain.setTargetAtTime(0.56 * this.musicVolume, this.ctx.currentTime, 0.025);
+      }
+      return this.musicVolume;
+    }
+
+    setSfxVolume(val) {
+      this.sfxVolume = Math.max(0, Math.min(1, Number(val) || 0));
+      try {
+        localStorage.setItem(SFX_VOL_KEY, String(this.sfxVolume));
+      } catch {}
+      if (this.sfxGain && this.ctx) {
+        this.sfxGain.gain.setTargetAtTime(0.88 * this.sfxVolume, this.ctx.currentTime, 0.025);
+      }
+      return this.sfxVolume;
     }
 
     setTempoFactor(factor) {
@@ -443,20 +480,64 @@
       osc.stop(now + 0.28);
     }
 
+    playBrezel(streak = 0) {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      // Ansteigende G-Dur-Pentatonik-Tonleiter wie bei Subway-Surfers-Coins!
+      const scale = [587.33, 659.25, 783.99, 880.0, 987.77, 1174.66, 1318.51, 1567.98];
+      const freq = scale[Math.min(scale.length - 1, Math.max(0, streak))];
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.085);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.22, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+
+    playHeal() {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      // Warmer 3-Ton-Heil-Akkord fürs Strohballen-Fuader (+1 Kraft)
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const t = now + i * 0.05;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(f, t);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.22, t + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      });
+    }
+
     playCollect(kind = "hay") {
       this.unlock();
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
-      const notes =
-        kind === "bell" ? [784, 1046, 1318] :
-        kind === "pretzel" ? [659, 987] :
-        [523, 659];
+      const notes = kind === "pretzel" ? [659.25, 987.77] : [523.25, 659.25];
 
       notes.forEach((f, i) => {
         const t = now + i * 0.055;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
-        osc.type = kind === "bell" ? "sine" : "triangle";
+        osc.type = "triangle";
         osc.frequency.setValueAtTime(f, t);
 
         gain.gain.setValueAtTime(0.001, t);

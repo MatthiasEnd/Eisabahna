@@ -3,9 +3,9 @@
 Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebahne“**:
 
 ## 1. Kombo- & Serien-Multiplikator
-- [ ] **Sammel- & Sprung-Kombo (`×2`, `×3`, `×4`)**: Aufeinanderfolgende *Fueder*, *Brezeln* oder `Hopp!`-Sprünge ohne Treffer erhöhen einen Multiplikator.
-- [ ] **Kombo-Anzeige im HUD**: Dezente Kupferstich-Plakette neben dem Punktestand, die bei Treffer oder längerer Pause zurückgesetzt wird.
-- [ ] **Risiko-Belohnung**: Knappe Ausweichmanöver („Knapp!“) oder hohe Kombos lösen ein kurzes fröhliches *Määh!* und extra Gold-Funken aus.
+- [x] **Sammel- & Sprung-Kombo (`×1` – `×4`)**: Aufeinanderfolgende *Brezeln*, `Hopp!`- oder `Duck!`-Boni ohne Treffer steigern den Multiplikator.
+- [x] **Kombo-Anzeige im HUD**: Kupferstich-Plakette (`×2`–`×4`) neben dem Punktestand + eigener Brezel-Zähler (`🥨`).
+- [ ] **Risiko-Belohnung**: Knappe Ausweichmanöver („Knapp!“) lösen ein kurzes fröhliches *Määh!* und extra Gold-Funken aus.
 
 ## 2. Visuelle Abwechslung zwischen den 5 Stationen
 - [ ] **Tageszeit- & Lichtstimmung**: Sanfter Farbverlauf von *Stuegert* (heller Morgen) über *Ulm* & *Biberach* (Mittagssonne) bis *Meckebeure* & *Durlesbach* (warmes Abendrot).
@@ -15,6 +15,6 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [ ] **Spürbarere Beschleunigung**: Bei steigendem Tempo dichterer Dampf, leichte Funken aus dem Schornstein und dezentes Seil-Rucken bei Treffern.
 
 ## 3. Endlos-Modus & Highscore-Ausbau
-- [ ] **Endlos-Modus nach Durlesbach**: Nach dem regulären Finale optional „Weiterfahre (Endlos)“ bis an den Bodensee anbieten – mit weiter steigendem Tempo für reine Highscore-Runs.
-- [ ] **Lokale Top-5-Bestenliste**: Neben dem besten Punktestand auch die besten 5 Fahrten (Punkte, erreichte Station, Datum) in `localStorage` speichern.
-- [ ] **Optionales Kupferstich-Sprite für die Glücks-Schelle**: Falls gewünscht, die aktuell prozedural gezeichnete Kupferstich-Schelle später durch ein handgezeichnetes `assets/web/bell.webp` ersetzen und ungenutztes `assets/web/rails.webp` bei Bedarf aufräumen.
+- [x] **Endlos-Modus in Runden**: Die 5 Stationen wiederholen sich in Runden (*Runde 2: Stuegert…*) mit weiter steigendem Tempo bis `0 Kraft`.
+- [ ] **Lokale Top-5-Bestenliste**: Neben dem besten Punktestand auch die besten 5 Fahrten (Punkte, Brezeln, erreichte Station/Runde, Datum) in `localStorage` speichern.
+- [ ] **Ungenutztes `assets/web/rails.webp` bei Bedarf aufräumen.**
