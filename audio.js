@@ -94,7 +94,7 @@
     ["E4", "C3", 4], [null, null, 2]
   ];
 
-  const MUTE_STORAGE_KEY = "eisebahne_runner_muted_v1";
+  const MUTE_STORAGE_KEY = "eisebahne_runner_muted_v2";
   const MUSIC_VOL_KEY = "eisebahne_runner_music_vol_v1";
   const SFX_VOL_KEY = "eisebahne_runner_sfx_vol_v1";
 
@@ -108,6 +108,7 @@
 
       this.muted = this._loadMuted();
       this.unlocked = false;
+      this.onStateChange = null;
       this.musicVolume = this._loadVolume(MUSIC_VOL_KEY, 0.75);
       this.sfxVolume = this._loadVolume(SFX_VOL_KEY, 0.85);
       this.playing = false;
@@ -147,6 +148,12 @@
       if (!AudioCtx) return;
 
       this.ctx = new AudioCtx();
+      this.unlocked = this.ctx.state === "running";
+      this.ctx.onstatechange = () => {
+        if (!this.ctx) return;
+        this.unlocked = this.ctx.state === "running";
+        if (this.onStateChange) this.onStateChange();
+      };
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.72;
 
@@ -196,16 +203,25 @@
       if (this.ctx.state === "running") {
         this.unlocked = true;
         if (onUnlocked) onUnlocked();
+        if (this.onStateChange) this.onStateChange();
         return;
       }
-      if (this.ctx.state === "suspended") {
-        this.ctx.resume().then(() => {
-          if (this.ctx && this.ctx.state === "running") {
-            this.unlocked = true;
-            if (onUnlocked) onUnlocked();
-          }
-        }).catch(() => {});
-      }
+      // 1-Sample-Silent-Buffer weckt Safari/iOS AudioContext zuverlässig auf
+      try {
+        const silent = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+        const src = this.ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(this.ctx.destination);
+        src.start(0);
+      } catch {}
+
+      this.ctx.resume().then(() => {
+        if (this.ctx && this.ctx.state === "running") {
+          this.unlocked = true;
+          if (onUnlocked) onUnlocked();
+          if (this.onStateChange) this.onStateChange();
+        }
+      }).catch(() => {});
     }
 
     setMuted(flag) {
@@ -213,9 +229,15 @@
       try {
         localStorage.setItem(MUTE_STORAGE_KEY, this.muted ? "1" : "0");
       } catch {}
-      if (this.master && this.ctx) {
-        this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.03);
+      if (!this.muted) {
+        this.unlock();
       }
+      if (this.master && this.ctx) {
+        const now = this.ctx.currentTime;
+        this.master.gain.cancelScheduledValues(now);
+        this.master.gain.setValueAtTime(this.muted ? 0 : 0.72, now);
+      }
+      if (this.onStateChange) this.onStateChange();
       return this.muted;
     }
 

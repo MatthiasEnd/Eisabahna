@@ -33,6 +33,7 @@
       this.canvas = document.getElementById("game-canvas");
       this.ctx = this.canvas.getContext("2d");
       this.sound = new window.SoundEngine();
+      this.sound.onStateChange = () => this._syncMuteButtons();
       this.renderer = new window.EisebahneRenderer(this);
 
       // UI
@@ -316,23 +317,32 @@
 
       const toggleMute = (e) => {
         if (e && e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
+        const ensureMusicForMode = () => {
+          if (this.sound.muted) return;
+          if (this.mode === "playing" && (!this.sound.playing || this.sound.track !== "game")) {
+            this.sound.startMusic(0.06);
+          } else if (this.mode === "title") {
+            this.sound.startMenuMusic(0.68);
+          } else if (this.mode === "paused") {
+            this.sound.startMenuMusic(0.42);
+          } else if (this.mode === "ended") {
+            this.sound.startMenuMusic(0.62);
+          }
+        };
+
         // Solange der Browser noch per Autoplay sperrt, entsperrt ein Klick auf den Ton-Button den Ton (statt zu muten!)
         if (!this.sound.unlocked) {
           this.sound.setMuted(false);
           this.sound.unlock(() => {
+            ensureMusicForMode();
             this._syncMuteButtons();
-            if (this.mode === "title") this.sound.startMenuMusic(0.68);
-            else if (this.mode === "paused") this.sound.startMenuMusic(0.42);
-            else if (this.mode === "ended") this.sound.startMenuMusic(0.62);
           });
           this._syncMuteButtons();
           return;
         }
         this.sound.toggleMute();
-        if (!this.sound.muted && !this.sound.playing) {
-          if (this.mode === "title") this.sound.startMenuMusic(0.68);
-          else if (this.mode === "paused") this.sound.startMenuMusic(0.42);
-          else if (this.mode === "ended") this.sound.startMenuMusic(0.62);
+        if (!this.sound.muted) {
+          ensureMusicForMode();
         }
         this._syncMuteButtons();
       };
