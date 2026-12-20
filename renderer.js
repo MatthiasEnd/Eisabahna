@@ -1374,10 +1374,10 @@
         this._drawBicyclist(ctx, e, p);
       } else {
         const isCask = e.kind === "cask";
-        const shadowRx = (isCask ? 68 : e.kind === "buffer_stop" ? 72 : 58) * p.scale;
+        const shadowRx = (isCask ? 68 : e.kind === "buffer_stop" ? 88 : 58) * p.scale;
         ctx.fillStyle = "rgba(22,16,10,0.48)";
         ctx.beginPath();
-        ctx.ellipse(0, 4 * p.scale, shadowRx, (isCask ? 14 : 15) * p.scale, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 4 * p.scale, shadowRx, (isCask ? 14 : e.kind === "buffer_stop" ? 18 : 15) * p.scale, 0, 0, Math.PI * 2);
         ctx.fill();
 
         const img = g.images[e.kind];
@@ -1393,7 +1393,7 @@
             ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
             ctx.restore();
           } else {
-            const dh = (e.kind === "buffer_stop" ? 190 : 152) * p.scale;
+            const dh = (e.kind === "buffer_stop" ? 248 : 152) * p.scale;
             const dw = (img.width / img.height) * dh;
             // Transparente Unterkante ausgleichen (suitcase: 17.4%, buffer_stop: 14.3%) → fest am Boden!
             const groundSink = e.kind === "buffer_stop" ? dh * 0.165 : dh * 0.21;
