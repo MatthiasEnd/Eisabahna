@@ -143,7 +143,11 @@
     }
 
     init() {
-      if (this.ctx) return;
+      if (this.ctx && this.ctx.state !== "closed") return;
+      this._buildContext();
+    }
+
+    _buildContext() {
       // iOS Safari / Homescreen-PWA: Web Audio auch bei aktiviertem seitlichen iPhone-Stummschalter erlauben
       try {
         if (navigator.audioSession) {
@@ -158,6 +162,9 @@
       this.ctx.onstatechange = () => {
         if (!this.ctx) return;
         this.unlocked = this.ctx.state === "running";
+        if (this.unlocked && this.playing && !this.paused) {
+          this.nextTime = this.ctx.currentTime + 0.05;
+        }
         if (this.onStateChange) this.onStateChange();
       };
       this.master = this.ctx.createGain();
@@ -199,11 +206,54 @@
       }
     }
 
-    isAudible() {
-      return !this.muted && this.unlocked;
+    _rebuildContext() {
+      const old = this.ctx;
+      this.ctx = null;
+      this.master = null;
+      this.musicGain = null;
+      this.sfxGain = null;
+      this.musicFilter = null;
+      this.unlocked = false;
+      if (old) {
+        try {
+          old.onstatechange = null;
+          old.close().catch(() => {});
+        } catch {}
+      }
+      this._buildContext();
     }
 
-    unlock(onUnlocked = null) {
+    isAudible() {
+      return !this.muted && this.unlocked && this.ctx && this.ctx.state === "running";
+    }
+
+    handleVisibilityChange(hidden) {
+      if (hidden) {
+        this.paused = true;
+        // Vor dem iOS-Background-Interrupt sauber suspendieren, damit CoreAudio nicht hängen bleibt
+        if (this.ctx && this.ctx.state === "running") {
+          try {
+            this.ctx.suspend().catch(() => {});
+          } catch {}
+        }
+        return;
+      }
+
+      this.paused = false;
+      try {
+        if (navigator.audioSession) {
+          navigator.audioSession.type = "playback";
+        }
+      } catch {}
+      if (this.ctx) {
+        this.nextTime = this.ctx.currentTime + 0.06;
+        if (this.ctx.state !== "running") {
+          this.unlock();
+        }
+      }
+    }
+
+    unlock(onUnlocked = null, fromGesture = false) {
       try {
         if (navigator.audioSession) {
           navigator.audioSession.type = "playback";
@@ -211,28 +261,72 @@
       } catch {}
       this.init();
       if (!this.ctx) return;
+
+      // Falls iOS den AudioContext im Hintergrund dauerhaft in "interrupted" oder "closed" festhält,
+      // bei einer echten Nutzer-Geste sauber neu aufbauen
+      if (fromGesture && (this.ctx.state === "closed" || this.ctx.state === "interrupted")) {
+        this._rebuildContext();
+        if (!this.ctx) return;
+      }
+
       if (this.ctx.state === "running") {
         this.unlocked = true;
+        if (this.playing && !this.paused) {
+          this.nextTime = Math.max(this.nextTime, this.ctx.currentTime + 0.04);
+        }
         if (onUnlocked) onUnlocked();
         if (this.onStateChange) this.onStateChange();
         return;
       }
-      // 1-Sample-Silent-Buffer weckt Safari/iOS AudioContext zuverlässig auf
-      try {
-        const silent = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
-        const src = this.ctx.createBufferSource();
-        src.buffer = silent;
-        src.connect(this.ctx.destination);
-        src.start(0);
-      } catch {}
 
-      this.ctx.resume().then(() => {
-        if (this.ctx && this.ctx.state === "running") {
+      // 1-Sample-Silent-Buffer weckt Safari/iOS AudioContext zuverlässig auf
+      const wakeSilent = () => {
+        try {
+          const silent = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+          const src = this.ctx.createBufferSource();
+          src.buffer = silent;
+          src.connect(this.ctx.destination);
+          src.start(0);
+        } catch {}
+      };
+      wakeSilent();
+
+      const ctxRef = this.ctx;
+      ctxRef.resume().then(() => {
+        if (this.ctx !== ctxRef) return;
+        if (this.ctx.state === "running") {
           this.unlocked = true;
+          if (this.playing && !this.paused) {
+            this.nextTime = this.ctx.currentTime + 0.05;
+          }
           if (onUnlocked) onUnlocked();
           if (this.onStateChange) this.onStateChange();
+        } else if (fromGesture) {
+          // Letzter Ausweg für iOS-PWA: Context komplett neu anlegen & starten
+          this._rebuildContext();
+          if (this.ctx) {
+            wakeSilent();
+            this.ctx.resume().then(() => {
+              if (this.ctx && this.ctx.state === "running") {
+                this.unlocked = true;
+                if (this.playing && !this.paused) {
+                  this.nextTime = this.ctx.currentTime + 0.05;
+                }
+                if (onUnlocked) onUnlocked();
+                if (this.onStateChange) this.onStateChange();
+              }
+            }).catch(() => {});
+          }
         }
-      }).catch(() => {});
+      }).catch(() => {
+        if (fromGesture) {
+          this._rebuildContext();
+          if (this.ctx) {
+            wakeSilent();
+            this.ctx.resume().catch(() => {});
+          }
+        }
+      });
     }
 
     setMuted(flag) {
@@ -324,7 +418,7 @@
     }
 
     _scheduler() {
-      if (!this.ctx || !this.playing || this.paused) return;
+      if (!this.ctx || !this.playing || this.paused || this.ctx.state !== "running") return;
       const now = this.ctx.currentTime;
       // Schutz gegen Aufhol-Stau, falls der Main-Thread kurz blockiert war
       if (this.nextTime < now - 0.06) {

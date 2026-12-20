@@ -68,10 +68,11 @@
       } catch {}
     }
 
-    const [bannerImg, signImg, brezelImg] = await Promise.all([
+    const [bannerImg, signImg, brezelImg, qrImg] = await Promise.all([
       loadImage("assets/web/ui/share_banner.webp"),
       loadImage("assets/web/ui/station_sign.webp"),
-      loadImage("assets/web/brezel.webp")
+      loadImage("assets/web/brezel.webp"),
+      loadImage("assets/web/ui/share_qr.png")
     ]);
 
     // 1. Warmer Pergament-Hintergrund
@@ -206,8 +207,8 @@
     }
 
     // 7. Drei Statistik-Kacheln (Brezeln, Station & Runde, Rekord)
-    const boxY = 1244;
-    const boxH = 166;
+    const boxY = 1214;
+    const boxH = 158;
     const boxW = 286;
     const gap = 31;
     const startX = (W - (boxW * 3 + gap * 2)) * 0.5;
@@ -232,34 +233,68 @@
 
       ctx.fillStyle = "#4a3c2f";
       ctx.font = '700 22px "Cinzel", Georgia, serif';
-      ctx.fillText(tile.label, bx + boxW * 0.5, boxY + 42);
+      ctx.fillText(tile.label, bx + boxW * 0.5, boxY + 40);
 
       if (tile.icon) {
-        ctx.drawImage(tile.icon, bx + boxW * 0.5 - 74, boxY + 74, 54, 54);
+        ctx.drawImage(tile.icon, bx + boxW * 0.5 - 74, boxY + 70, 54, 54);
         ctx.fillStyle = "#241c15";
         ctx.font = '800 46px "Cinzel", Georgia, serif';
         ctx.textAlign = "left";
-        ctx.fillText(tile.value, bx + boxW * 0.5 - 8, boxY + 105);
+        ctx.fillText(tile.value, bx + boxW * 0.5 - 8, boxY + 101);
         ctx.textAlign = "center";
       } else {
         ctx.fillStyle = "#241c15";
         const fontSize = tile.value.length > 9 ? 32 : 42;
         ctx.font = `800 ${fontSize}px "Cinzel", Georgia, serif`;
-        ctx.fillText(tile.value, bx + boxW * 0.5, boxY + 106);
+        ctx.fillText(tile.value, bx + boxW * 0.5, boxY + 102);
       }
     });
 
-    // 8. Fahrkarten-Fußzeile mit Spiel-URL
-    const footerY = 1460;
+    // 8. Fahrkarten-Fußzeile mit Spiel-URL & Sepia-QR-Code (auf iOS direkt im Bild antippbar!)
+    const footerX = 80;
+    const footerY = 1402;
+    const footerW = W - 160;
+    const footerH = 134;
     ctx.fillStyle = "#2a3f4f";
     ctx.beginPath();
-    ctx.roundRect(80, footerY, W - 160, 74, 6);
+    ctx.roundRect(footerX, footerY, footerW, footerH, 8);
     ctx.fill();
 
     const displayUrl = getShareUrl().replace(/^https?:\/\//, "").replace(/\/$/, "");
-    ctx.fillStyle = "#f4edd9";
-    ctx.font = '700 26px "Cinzel", Georgia, serif';
-    ctx.fillText(`JETZT MITFAHRE · ${displayUrl}`, W * 0.5, footerY + 39);
+    if (qrImg) {
+      const qrSize = 112;
+      const qrX = footerX + footerW - qrSize - 14;
+      const qrY = footerY + (footerH - qrSize) * 0.5;
+
+      // Linker Textbereich zentriert im freien Raum neben dem QR-Code
+      const textCenterX = footerX + (qrX - footerX) * 0.5;
+      ctx.fillStyle = "#dfc27f";
+      ctx.font = '700 21px "Cinzel", Georgia, serif';
+      ctx.fillText("JETZT MITFAHRE · QR-CODE SCANNEN", textCenterX, footerY + 46);
+
+      ctx.fillStyle = "#f4edd9";
+      ctx.font = '700 28px "Cinzel", Georgia, serif';
+      ctx.fillText(displayUrl, textCenterX, footerY + 88);
+
+      // Gestochen scharfer Sepia-QR-Code rechts
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(qrX, qrY, qrSize, qrSize, 6);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+      ctx.restore();
+
+      ctx.strokeStyle = "#c69a49";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(qrX, qrY, qrSize, qrSize, 6);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#f4edd9";
+      ctx.font = '700 26px "Cinzel", Georgia, serif';
+      ctx.fillText(`JETZT MITFAHRE · ${displayUrl}`, W * 0.5, footerY + footerH * 0.5);
+    }
 
     return canvas;
   }
@@ -268,6 +303,18 @@
     return new Promise((resolve) => {
       canvas.toBlob((blob) => resolve(blob), "image/png");
     });
+  }
+
+  function isIOSDevice() {
+    const ua = navigator.userAgent || "";
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  function preload() {
+    loadImage("assets/web/ui/share_banner.webp");
+    loadImage("assets/web/ui/station_sign.webp");
+    loadImage("assets/web/brezel.webp");
+    loadImage("assets/web/ui/share_qr.png");
   }
 
   async function shareResult(stats) {
@@ -282,14 +329,15 @@
     const file = new File([blob], "eisebahne-ergebnis.png", { type: "image/png" });
 
     // 1. Nativer Share-Dialog mit Bild (iOS Safari, Homescreen-App, Android Chrome)
+    // Wichtig für iOS: WhatsApp, Threema & Signal blenden sich im iOS-Share-Sheet aus,
+    // wenn gleichzeitig `files` UND `text`/`title` übergeben werden → auf iOS NUR `{ files }` teilen!
     if (navigator.share) {
       try {
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            title: "Auf de schwäbsche Eisebahne",
-            text,
-            files: [file]
-          });
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          const sharePayload = isIOSDevice()
+            ? { files: [file] }
+            : { title: "Auf de schwäbsche Eisebahne", text, files: [file] };
+          await navigator.share(sharePayload);
           return { status: "shared" };
         }
       } catch (err) {
@@ -320,5 +368,5 @@
     return { status: copied ? "downloaded_copied" : "downloaded" };
   }
 
-  window.EisebahneShare = { shareResult, renderScoreCard };
+  window.EisebahneShare = { shareResult, renderScoreCard, preload };
 })();

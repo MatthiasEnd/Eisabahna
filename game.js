@@ -284,17 +284,29 @@
     }
 
     _bindEvents() {
-      // Menü-Musik („Muss i denn“) sanft starten, sobald der Browser Audio beim ersten Klick/Tap freigibt.
+      const ensureMusicForMode = () => {
+        if (this.sound.muted) return;
+        if (this.mode === "playing" && (!this.sound.playing || this.sound.track !== "game")) {
+          this.sound.startMusic(0.06);
+        } else if (this.mode === "title") {
+          this.sound.startMenuMusic(0.68);
+        } else if (this.mode === "paused") {
+          this.sound.startMenuMusic(0.42);
+        } else if (this.mode === "ended") {
+          this.sound.startMenuMusic(0.62);
+        }
+      };
+
+      // Menü-/Spiel-Musik wecken, sobald der Browser Audio freigibt oder nach iOS-App-Wechsel reaktiviert.
       // Klicks direkt auf #btn-mute überlassen wir dem Button-Handler (verhindert pointerdown→click Doppel-Toggle!).
       const unlockAudioOnGesture = (e) => {
         if (e && e.target && e.target.closest && e.target.closest("#btn-mute")) return;
-        if (this.sound.unlocked) return;
+        const needsWake = !this.sound.unlocked || (this.sound.ctx && this.sound.ctx.state !== "running");
+        if (!needsWake) return;
         this.sound.unlock(() => {
           this._syncMuteButtons();
-          if (!this.sound.muted && this.mode === "title") {
-            this.sound.startMenuMusic(0.68);
-          }
-        });
+          ensureMusicForMode();
+        }, true);
       };
       window.addEventListener("pointerdown", unlockAudioOnGesture);
       window.addEventListener("touchend", unlockAudioOnGesture, { passive: true });
@@ -305,9 +317,22 @@
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
           if (this.mode === "playing") this.togglePause();
-          this.sound.setPaused(true);
-        } else if (this.mode === "paused" || this.mode === "title" || this.mode === "ended") {
-          this.sound.setPaused(false);
+          this.sound.handleVisibilityChange(true);
+        } else {
+          this.sound.handleVisibilityChange(false);
+          this._syncMuteButtons();
+        }
+      });
+      window.addEventListener("pageshow", () => {
+        if (!document.hidden) {
+          this.sound.handleVisibilityChange(false);
+          this._syncMuteButtons();
+        }
+      });
+      window.addEventListener("focus", () => {
+        if (!document.hidden) {
+          this.sound.handleVisibilityChange(false);
+          this._syncMuteButtons();
         }
       });
       window.addEventListener("blur", () => {
@@ -323,26 +348,14 @@
 
       const toggleMute = (e) => {
         if (e && e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
-        const ensureMusicForMode = () => {
-          if (this.sound.muted) return;
-          if (this.mode === "playing" && (!this.sound.playing || this.sound.track !== "game")) {
-            this.sound.startMusic(0.06);
-          } else if (this.mode === "title") {
-            this.sound.startMenuMusic(0.68);
-          } else if (this.mode === "paused") {
-            this.sound.startMenuMusic(0.42);
-          } else if (this.mode === "ended") {
-            this.sound.startMenuMusic(0.62);
-          }
-        };
 
-        // Solange der Browser noch per Autoplay sperrt, entsperrt ein Klick auf den Ton-Button den Ton (statt zu muten!)
-        if (!this.sound.unlocked) {
+        // Solange der Browser noch per Autoplay sperrt oder iOS den Context pausiert hat, entsperren (statt zu muten!)
+        if (!this.sound.unlocked || (this.sound.ctx && this.sound.ctx.state !== "running")) {
           this.sound.setMuted(false);
           this.sound.unlock(() => {
             ensureMusicForMode();
             this._syncMuteButtons();
-          });
+          }, true);
           this._syncMuteButtons();
           return;
         }
@@ -789,6 +802,9 @@
       this.overlayEnd.classList.remove("hidden");
       this._updateHighscoreNote();
       this.sound.startMenuMusic(0.62);
+      if (window.EisebahneShare && window.EisebahneShare.preload) {
+        window.EisebahneShare.preload();
+      }
     }
 
     _updateHUD() {
