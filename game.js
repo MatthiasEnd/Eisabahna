@@ -67,8 +67,6 @@
       this.endBest = document.getElementById("end-best");
 
       this.btnStart = document.getElementById("btn-start");
-      this.btnStartMute = document.getElementById("btn-start-mute");
-      this.btnStartMuteImg = document.getElementById("btn-start-mute-img");
       this.btnMute = document.getElementById("btn-mute");
       this.btnMuteImg = document.getElementById("btn-mute-img");
       this.btnPause = document.getElementById("btn-pause");
@@ -316,7 +314,6 @@
         this._syncMuteButtons();
       };
       this.btnMute.addEventListener("click", toggleMute);
-      this.btnStartMute.addEventListener("click", toggleMute);
       if (this.btnSettingsMute) this.btnSettingsMute.addEventListener("click", toggleMute);
 
       // Steuerung-Untermenü
@@ -473,9 +470,7 @@
       const m = this.sound.muted;
       const iconSrc = m ? "assets/web/ui/btn_sound_off.webp" : "assets/web/ui/btn_sound_on.webp";
       if (this.btnMuteImg) this.btnMuteImg.src = iconSrc;
-      if (this.btnStartMuteImg) this.btnStartMuteImg.src = iconSrc;
       if (this.btnMute) this.btnMute.setAttribute("aria-label", m ? "Ton einschalten" : "Ton ausschalten");
-      if (this.btnStartMute) this.btnStartMute.setAttribute("aria-label", m ? "Ton einschalten" : "Ton ausschalten");
       if (this.btnSettingsMute) this.btnSettingsMute.textContent = m ? "Ton: Aus" : "Ton: An";
     }
 
@@ -972,7 +967,9 @@
           this._showStationBanner(STATIONS[i]);
           this.sound.playStation();
           this._triggerFarmerPeek(3.8);
-          this.props.push({ kind: "station_shed", side: i % 2 === 0 ? 1 : -1, z: 0.27 });
+          if (this.w >= 760) {
+            this.props.push({ kind: "station_shed", side: i % 2 === 0 ? 1 : -1, z: 0.27 });
+          }
           break;
         }
       }

@@ -93,9 +93,9 @@
     DUCK_BUFFER_WINDOW: 0.12,
 
     HIT_QUOTES: ["Määh!", "Autsch!", "Uff!", "Heilandzack!", "Hoppala!"],
-    GRANDMA_QUOTES: ["Du Lomp!", "Wart nor!", "Sapperlot!", "Hergottsack!"],
-    ROLLING_PIN_HIT_QUOTES: ["Duck di!", "Aua! Nudelholz!", "Bonk!"],
-    BICYCLIST_HIT_QUOTES: ["Klingeling!", "Aufbasse!", "E-Bike-Turbo!"],
+    GRANDMA_QUOTES: ["Du Lomp!", "Wart no!", "Sapperlot!", "Saga mol!"],
+    ROLLING_PIN_HIT_QUOTES: ["Duck di!", "Aua! Nudelholz!", "Heida Bimbam!"],
+    BICYCLIST_HIT_QUOTES: ["Klingeling!", "Aufbasse!", "E-Bike Opa!"],
     COLLECT_QUOTES: {
       hayHeal: ["+1 Kraft!", "Frisch Fuader!"],
       hayBonus: ["Fuader!", "Satt!"],

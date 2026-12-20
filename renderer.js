@@ -693,6 +693,7 @@
 
     _drawProp(ctx, prop) {
       const g = this.game;
+      if (prop.kind === "station_shed" && g.w < 760) return;
       const img = g.images[prop.kind];
       if (!img) return;
       const laneOff =

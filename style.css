@@ -101,7 +101,15 @@ body {
   align-items: center;
   justify-self: end;
   gap: 7px;
+  margin-right: 52px;
   pointer-events: auto;
+}
+
+.global-mute-btn {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 30;
 }
 
 /* Kompakte Pergament-/Messing-Plaketten links */
@@ -683,6 +691,9 @@ body {
   .round-img-btn {
     width: 36px;
     height: 36px;
+  }
+  .hud-right {
+    margin-right: 44px;
   }
   .hud-pill {
     padding: 3px 8px;

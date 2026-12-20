@@ -17,6 +17,11 @@
     <canvas id="game-canvas" aria-label="Auf de schwäbsche Eisebahne Station-Runner"></canvas>
     <div class="engraving-frame" aria-hidden="true"></div>
 
+    <!-- Immer sichtbarer Mute-Button über allen Spielzuständen & Overlays -->
+    <button id="btn-mute" class="round-img-btn global-mute-btn" type="button" aria-label="Ton an/aus" title="Ton an/aus (M)">
+      <img id="btn-mute-img" src="assets/web/ui/btn_sound_on.webp" alt="" />
+    </button>
+
     <!-- HUD (3-Spalten-Grid: Bahnhofsschild exakt mittig!) -->
     <div id="hud" class="hud hidden">
       <div class="hud-left">
@@ -47,9 +52,6 @@
       </div>
 
       <div class="hud-right">
-        <button id="btn-mute" class="round-img-btn" type="button" aria-label="Ton an/aus" title="Ton an/aus">
-          <img id="btn-mute-img" src="assets/web/ui/btn_sound_on.webp" alt="" />
-        </button>
         <button id="btn-pause" class="round-img-btn" type="button" aria-label="Pause" title="Pause">
           <img src="assets/web/ui/btn_pause.webp" alt="" />
         </button>
@@ -69,9 +71,6 @@
     <div id="overlay-start" class="overlay">
       <div class="card parchment-card">
         <div class="corner-actions">
-          <button id="btn-start-mute" class="round-img-btn small" type="button" aria-label="Ton an/aus" title="Ton an/aus">
-            <img id="btn-start-mute-img" src="assets/web/ui/btn_sound_on.webp" alt="" />
-          </button>
           <button id="btn-open-settings" class="round-img-btn small" type="button" aria-label="Einstellungen" title="Einstellungen">
             <img src="assets/web/ui/btn_settings.webp" alt="" />
           </button>
