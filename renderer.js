@@ -845,7 +845,7 @@
 
     _drawTunnelArch(ctx) {
       const g = this.game;
-      const p = g._project(0, 0.1);
+      const p = g._project(0, 0.20);
       const wh = g._wagonDrawHeight();
       const archW = wh * 1.88;
       const archH = wh * 1.12;
@@ -856,11 +856,13 @@
 
       if (img) {
         const dw = (img.width / img.height) * archH;
-        ctx.fillStyle = "rgba(30, 23, 16, 0.85)";
+        // Dunkles Tunnel-Innere exakt bündig mit der Unterkante der Öffnung in tunnel_arch.webp (0.903 * height)
+        const openingBottomY = -archH * 0.097 + 10;
+        ctx.fillStyle = "rgba(24, 18, 12, 0.94)";
         ctx.beginPath();
-        ctx.ellipse(0, -archH * 0.22, dw * 0.23, archH * 0.34, 0, Math.PI, 0);
-        ctx.lineTo(dw * 0.23, -archH * 0.02);
-        ctx.lineTo(-dw * 0.23, -archH * 0.02);
+        ctx.ellipse(0, -archH * 0.22, dw * 0.23, archH * 0.35, 0, Math.PI, 0);
+        ctx.lineTo(dw * 0.23, openingBottomY);
+        ctx.lineTo(-dw * 0.23, openingBottomY);
         ctx.closePath();
         ctx.fill();
 

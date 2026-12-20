@@ -126,7 +126,7 @@
     HIGHSCORE_KEY: "eisebahne_runner_highscore_v3",
     RUN_DISTANCE: 18500,
     PLAYER_Z: 0.93,
-    WAGON_Z: 0.24,
+    WAGON_Z: 0.27,
     NUM_TIES: 17,
     TIE_Z_START: 0.06,
     TIE_Z_SPAN: 1.12,

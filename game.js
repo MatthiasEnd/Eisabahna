@@ -369,47 +369,9 @@
     }
 
     _resize() {
-      const shell = document.getElementById("game-shell");
-      const isStandalone =
-        window.navigator.standalone === true ||
-        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
-
-      // iOS/iPadOS Standalone-PWA Bug mit black-translucent:
-      // WebKit verkürzt 100% / window.innerHeight um die Statusbar-Höhe (~20–24px) → grauer Balken unten.
-      // Nur wenn wir im Vollbild-Standalone-Modus sind und die Lücke exakt 1..80px beträgt, auf volle Screen-Höhe dehnen!
-      let forcedH = null;
-      if (isStandalone && window.screen && window.screen.width && window.screen.height) {
-        const isLandscape = window.innerWidth > window.innerHeight;
-        const screenH = isLandscape
-          ? Math.min(window.screen.width, window.screen.height)
-          : Math.max(window.screen.width, window.screen.height);
-        const gap = screenH - window.innerHeight;
-        if (gap > 0 && gap <= 80) {
-          forcedH = screenH;
-        }
-      }
-
-      if (shell) {
-        if (forcedH) {
-          document.documentElement.style.bottom = "auto";
-          document.documentElement.style.height = `${forcedH}px`;
-          document.body.style.bottom = "auto";
-          document.body.style.height = `${forcedH}px`;
-          shell.style.bottom = "auto";
-          shell.style.height = `${forcedH}px`;
-        } else {
-          document.documentElement.style.bottom = "";
-          document.documentElement.style.height = "";
-          document.body.style.bottom = "";
-          document.body.style.height = "";
-          shell.style.bottom = "";
-          shell.style.height = "";
-        }
-      }
-
       const rect = this.canvas.getBoundingClientRect();
       this.w = Math.max(300, rect.width || window.innerWidth);
-      this.h = Math.max(300, forcedH || rect.height || window.innerHeight);
+      this.h = Math.max(300, rect.height || window.innerHeight);
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.canvas.width = Math.round(this.w * this.dpr);
       this.canvas.height = Math.round(this.h * this.dpr);
@@ -732,8 +694,8 @@
       this.spawnTimer = 0.85;
       this.collectTimer = 0.55;
       this.hayTimer = 9.0;
-      this.bikeTimer = 8.5;
-      this.ravenTimer = 14.5 + Math.random() * 5.5;
+      this.bikeTimer = 14.0;
+      this.ravenTimer = 20.0 + Math.random() * 6.0;
       this.lastOpenLanes = [-1, 0, 1];
       this.shake = 0;
 
@@ -1018,7 +980,7 @@
 
     _spawnObstacle() {
       const difficulty = this._getDifficulty();
-      const doubleChance = difficulty > 0.16 ? Math.min(0.54, 0.16 + difficulty * 0.24) : 0.12;
+      const doubleChance = difficulty > 0.28 ? Math.min(0.46, 0.1 + (difficulty - 0.28) * 0.22) : 0.04;
       const count = Math.random() < doubleChance ? 2 : 1;
 
       const reachableOpen = [-1, 0, 1].filter((lane) =>
@@ -1408,14 +1370,14 @@
         return;
       }
 
-      // === Playing (Endlos-Runden, Geschwindigkeit steigt durchgehend ohne Reset!) ===
+      // === Playing (Endlos-Runden, Geschwindigkeit steigt sanft & durchgehend ohne Reset!) ===
       const lapProgress = Math.min(1, this.lapDistance / RUN_DISTANCE);
       const difficulty = this._getDifficulty();
-      this.speed = 260 + Math.min(420, Math.pow(difficulty, 1.05) * 185);
-      this.sound.setTempoFactor(1.0 + Math.min(0.45, difficulty * 0.22));
+      this.speed = 215 + Math.min(390, Math.pow(difficulty, 1.12) * 135);
+      this.sound.setTempoFactor(0.96 + Math.min(0.42, difficulty * 0.16));
 
-      // Ruhigeres Starttempo + längere Sichtstrecke -> wird über jede Runde hinweg kontinuierlich schneller
-      const zSpeed = 0.45 + Math.min(0.68, Math.pow(difficulty, 1.05) * 0.36);
+      // Kinderfreundlicher, ruhiger Start + sanfte Steigerung über alle Stationen & Runden
+      const zSpeed = 0.34 + Math.min(0.62, Math.pow(difficulty, 1.12) * 0.25);
       this.trackScroll += zSpeed * (NUM_TIES / TIE_Z_SPAN) * dt;
       const stepDist = this.speed * dt;
       this.distance += stepDist;
@@ -1469,7 +1431,7 @@
       // Ziege flüssig interpolieren & Galopp-Animation takten
       this.goat.laneX += (this.goat.lane - this.goat.laneX) * Math.min(1, dt * 14);
       this.goat.lean += (0 - this.goat.lean) * Math.min(1, dt * 9);
-      this.goat.runPhase += dt * (4.6 + Math.min(1.4, difficulty) * 2.2);
+      this.goat.runPhase += dt * (4.0 + Math.min(1.8, difficulty) * 1.8);
 
       if (this.goat.jumpTimer > 0) {
         this.goat.jumpTimer = Math.max(0, this.goat.jumpTimer - dt);
@@ -1536,8 +1498,8 @@
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this._spawnObstacle();
-        const minGap = Math.max(0.72, 1.42 - Math.min(1.2, difficulty) * 0.52);
-        this.spawnTimer = minGap + Math.random() * 0.32;
+        const minGap = Math.max(0.84, 1.78 - Math.min(1.4, difficulty) * 0.52);
+        this.spawnTimer = minGap + Math.random() * 0.38;
       }
 
       this.collectTimer -= dt;
@@ -1552,14 +1514,14 @@
         if (this.lives < 3 || Math.random() < 0.28) {
           this._spawnHayBale();
         }
-        this.hayTimer = this.lives < 3 ? 6.5 + Math.random() * 3.5 : 14 + Math.random() * 6;
+        this.hayTimer = this.lives < 3 ? 6.0 + Math.random() * 3.0 : 14 + Math.random() * 6;
       }
 
       // E-Bike-Opa auf den Seitenwegen (nur -1 / +1, nie in der Mitte)
       this.bikeTimer -= dt;
       if (this.bikeTimer <= 0) {
         this.spawnBicyclist();
-        this.bikeTimer = Math.max(7.5, 13.5 - Math.min(1.3, difficulty) * 4.2) + Math.random() * 3.5;
+        this.bikeTimer = Math.max(9.5, 16.5 - Math.min(1.4, difficulty) * 3.8) + Math.random() * 4.0;
       }
 
       // Sturzflug-Rabe auf eine einzelne Spur (Ziege muss sich ducken oder Spur wechseln)
@@ -1568,7 +1530,7 @@
         const hasHigh = this.entities.some((e) => e.type === "high_obstacle");
         if (!this.grandma.active && !hasHigh) {
           this.spawnAttackRaven();
-          this.ravenTimer = Math.max(11.5, 19.0 - Math.min(1.4, difficulty) * 4.5) + Math.random() * 5.0;
+          this.ravenTimer = Math.max(13.5, 22.0 - Math.min(1.4, difficulty) * 4.0) + Math.random() * 5.0;
         } else {
           this.ravenTimer = 1.6;
         }
@@ -1578,9 +1540,9 @@
       const gp = this._project(this.goat.laneX, PLAYER_Z);
       for (const e of this.entities) {
         const speedMult =
-          e.kind === "bicyclist" ? 1.38 :
-          e.kind === "raven" ? 1.02 :
-          e.type === "high_obstacle" ? 1.06 :
+          e.kind === "bicyclist" ? 1.26 :
+          e.kind === "raven" ? 0.98 :
+          e.type === "high_obstacle" ? 1.02 :
           1.0;
         e.z += zSpeed * speedMult * dt;
         if (e.bob !== undefined) e.bob += dt * 5;
@@ -1634,7 +1596,7 @@
           if (this.goat.invuln <= 0) {
             this.lives--;
             this._resetCombo();
-            this.goat.invuln = 1.25;
+            this.goat.invuln = 1.65;
             this.goat.flash = 0.35;
             this.shake = 13;
             if (isRaven) this.sound.playRavenCaw(false);
@@ -1710,7 +1672,7 @@
           if (this.goat.invuln <= 0) {
             this.lives--;
             this._resetCombo();
-            this.goat.invuln = 1.25;
+            this.goat.invuln = 1.65;
             this.goat.flash = 0.35;
             this.shake = 12;
             if (e.kind === "bicyclist") this.sound.playBikeBell();
