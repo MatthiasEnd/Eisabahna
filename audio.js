@@ -955,6 +955,66 @@
       this.playBleat(0.28);
     }
 
+    playRavenCaw(doubleCaw = true) {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const offsets = doubleCaw ? [0, 0.23] : [0];
+
+      for (let i = 0; i < offsets.length; i++) {
+        const t = now + offsets[i];
+        const dur = i === 0 ? 0.19 : 0.24;
+        const pitchScale = i === 0 ? 1.0 : 0.91;
+
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(1180 * pitchScale, t);
+        bp.frequency.exponentialRampToValueAtTime(760 * pitchScale, t + dur);
+        bp.Q.value = 2.8;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.28, t + 0.025);
+        gain.gain.setValueAtTime(0.24, t + dur * 0.65);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+        bp.connect(gain);
+        gain.connect(this.sfxGain);
+
+        // Krächzende Grundwelle + rasche FM-Modulation für authentisches Raben-„KRAAH!“
+        const osc = this.ctx.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(590 * pitchScale, t);
+        osc.frequency.exponentialRampToValueAtTime(380 * pitchScale, t + dur);
+
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        lfo.type = "sine";
+        lfo.frequency.setValueAtTime(54, t);
+        lfoGain.gain.setValueAtTime(48, t);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+
+        osc.connect(bp);
+        osc.start(t);
+        lfo.start(t);
+        osc.stop(t + dur + 0.02);
+        lfo.stop(t + dur + 0.02);
+
+        if (this.noiseBuffer) {
+          const nSrc = this.ctx.createBufferSource();
+          nSrc.buffer = this.noiseBuffer;
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.09, t);
+          nGain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          nSrc.connect(nGain);
+          nGain.connect(bp);
+          nSrc.start(t);
+          nSrc.stop(t + dur + 0.02);
+        }
+      }
+    }
+
     playBikeBell() {
       this.unlock();
       if (!this.ctx) return;

@@ -255,9 +255,9 @@
         ...g.entities.map((e) => ({ kind: "entity", z: e.z, data: e }))
       ].sort((a, b) => a.z - b.z);
 
-      // Alles hinter dem Waggon (z < WAGON_Z) vor Tunnel/Waggon rendern
+      // Alles hinter dem Waggon (z < WAGON_Z) vor Tunnel/Waggon rendern (außer Sturzflug-Raben, die ÜBER den Tunnel fliegen!)
       for (const r of renderables) {
-        if (r.z < WAGON_Z) {
+        if (r.z < WAGON_Z && !(r.kind === "entity" && r.data.kind === "raven")) {
           if (r.kind === "prop") this._drawProp(ctx, r.data);
           else this._drawEntity(ctx, r.data);
         }
@@ -267,9 +267,10 @@
       this._drawTunnelArch(ctx);
       this._drawWagon(ctx);
 
-      // Props & Entities zwischen Waggon und Ziege
+      // Props & Entities zwischen Waggon und Ziege (inkl. heranfliegende Raben im Sturzflug)
       for (const r of renderables) {
-        if (r.z >= WAGON_Z && r.z < PLAYER_Z) {
+        const isDivingRaven = r.kind === "entity" && r.data.kind === "raven" && r.z < PLAYER_Z;
+        if ((r.z >= WAGON_Z && r.z < PLAYER_Z) || isDivingRaven) {
           if (r.kind === "prop") this._drawProp(ctx, r.data);
           else this._drawEntity(ctx, r.data);
         }
@@ -333,6 +334,38 @@
       // Ulmer Münster VOR den fernen/mittleren Hügeln, aber HINTER dem Horizont-Gras-Saum zeichnen →
       // so ist die gesamte Kathedrale inkl. Kirchenschiff & Turm klar sichtbar!
       this._drawUlmLandmark(ctx, horizonY, parallax);
+
+      // Ruhige Raben gleiten & flattern regelmäßig am Himmel über der Alb
+      this._drawSkyRavens(ctx, horizonY, parallax);
+    }
+
+    _drawSkyRavens(ctx, horizonY, parallax) {
+      const g = this.game;
+      if (!g.skyRavens || !g.skyRavens.length) return;
+
+      // Von fern nach nah sortieren für saubere Tiefenstaffelung
+      const sorted = [...g.skyRavens].sort((a, b) => a.depth - b.depth);
+      for (const r of sorted) {
+        const frameIdx = r.state === "glide" ? r.glideFrame : Math.floor(r.flapPhase) % 4;
+        const img = g.images[`ravenSide${frameIdx}`] || g.images.ravenSide0 || g.images.raven0;
+        if (!img) continue;
+
+        const baseW = Math.min(g.w * 0.062, 54);
+        const scale = 0.34 + r.depth * 0.66;
+        const dw = baseW * scale;
+        const dh = (img.height / img.width) * dw;
+        const x = r.xNorm * g.w + parallax * (6 + r.depth * 18);
+        const y = horizonY * r.yNorm + r.yOffset * scale;
+
+        ctx.save();
+        // Atmosphärische Tiefe: ferne Raben weicher & blasser im Himmelsdunst, nahe Raben knackig dunkel
+        ctx.globalAlpha = 0.52 + r.depth * 0.46;
+        ctx.translate(x, y);
+        if (r.dir < 0) ctx.scale(-1, 1);
+        ctx.rotate(r.pitch);
+        ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+        ctx.restore();
+      }
     }
 
     _drawUlmLandmark(ctx, horizonY, parallax) {
@@ -914,8 +947,8 @@
         const gh = g._goatDrawHeight();
         const m = g._goatMotion();
 
-        // Verankerung sauber am Halsband unterhalb der Hörner
-        const localCollarY = -gh * 0.62 * m.scaleY;
+        // Verankerung sauber am roten Halsband unterhalb der Hörner (folgt auch Sprung & tiefem Slide!)
+        const localCollarY = -gh * (m.collarFactor || 0.675) * m.scaleY;
         goatCollarX = gp.x + Math.sin(m.rot) * (-localCollarY);
         goatCollarY = gp.y - m.totalY + localCollarY * Math.cos(m.rot);
 
@@ -976,8 +1009,8 @@
       ctx.ellipse(
         p.x,
         p.y + 4,
-        gh * 0.28 * shadowScale * m.scaleX,
-        gh * 0.068 * shadowScale,
+        gh * (0.28 + m.duckT * 0.14) * shadowScale * m.scaleX,
+        gh * (0.068 + m.duckT * 0.022) * shadowScale,
         0,
         0,
         Math.PI * 2
@@ -1008,10 +1041,11 @@
         ctx.globalAlpha = 0.55;
       }
 
-      const img = g.images[m.frameKey] || g.images.goat;
+      const isFinale = g.mode === "finale" || g.mode === "ended";
+      const img = isFinale ? g.images.goat : (g.images[m.frameKey] || g.images.goat);
       if (img) {
         const dw = (img.width / img.height) * gh;
-        if (g.mode !== "finale" && g.mode !== "ended") {
+        if (!isFinale) {
           ctx.drawImage(img, -dw * 0.5, -gh + 6, dw, gh);
         } else {
           const sy = img.height * 0.31;
@@ -1036,9 +1070,11 @@
       const { WAGON_Z } = window.EisebahneConfig;
       const p = g._project(e.lane, e.z);
 
-      // Auf der Mittelspur sanft unter dem Waggon hervorrollen lassen (außer fliegendes Nudelholz vom Fenster)
+      // Auf der Mittelspur sanft unter dem Waggon hervorrollen lassen (außer fliegendes Nudelholz & Sturzflug-Rabe)
       let fade;
-      if (e.type === "high_obstacle") {
+      if (e.kind === "raven") {
+        fade = Math.max(0, Math.min(1, (e.z - 0.04) / 0.08));
+      } else if (e.type === "high_obstacle") {
         fade = Math.max(0, Math.min(1, (e.z - WAGON_Z) / 0.06));
       } else if (e.lane === 0) {
         fade = Math.max(0, Math.min(1, (e.z - (WAGON_Z - 0.02)) / 0.09));
@@ -1050,6 +1086,90 @@
       ctx.save();
       ctx.globalAlpha = fade;
       ctx.translate(p.x, p.y);
+
+      if (e.type === "high_obstacle" && e.kind === "raven") {
+        const { PLAYER_Z } = window.EisebahneConfig;
+        const horizonY = g._horizonY();
+        const flightU = Math.max(0, Math.min(1.32, (e.z - 0.05) / (PLAYER_Z - 0.05)));
+        const clampedU = Math.min(1, flightU);
+        const laneBlend = 1 - Math.pow(1 - clampedU, 2.15);
+
+        // Startet exakt an der Position des abgedrehten Himmels-Raben und stürzt auf die Zielspur!
+        const parallax = -g.goat.laneX;
+        const startDepth = e.startDepth !== undefined ? e.startDepth : 0.65;
+        const startX = (e.startXNorm !== undefined ? e.startXNorm : 0.74) * g.w + parallax * (6 + startDepth * 18);
+        const startY = horizonY * (e.startYNorm !== undefined ? e.startYNorm : 0.28);
+        const targetX = p.x;
+        const targetY = p.y - 102 * p.scale;
+
+        const curX = startX + (targetX - startX) * laneBlend;
+        const diveCurve = Math.pow(clampedU, 1.32);
+        const wingBob = Math.sin((e.flapPhase / 4) * Math.PI * 2) * (6 + clampedU * 5);
+        const curY = startY + (targetY - startY) * diveCurve + wingBob - Math.max(0, flightU - 1) * 105;
+
+        ctx.translate(-p.x, -p.y);
+
+        // Deutlicher Bodenschatten direkt auf der Zielspur (zeigt dem Spieler klar, wo der Rabe einschlägt!)
+        const shadowAlpha = 0.08 + clampedU * 0.32;
+        ctx.fillStyle = `rgba(20, 14, 10, ${shadowAlpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(
+          curX,
+          p.y + 6 * p.scale,
+          (38 + clampedU * 42) * Math.max(0.45, p.scale),
+          (8 + clampedU * 8) * Math.max(0.45, p.scale),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+
+        // Kino-Übergang:
+        // 1) flightU < 0.10: Seitenansicht dreht ein (ravenSide)
+        // 2) flightU < 0.20: ruhige Frontalansicht fixiert die Ziege (raven0..3)
+        // 3) flightU >= 0.20: frecher Sturzflug mit Zwinker-/Schreigesicht (ravenAttack0..3)
+        ctx.save();
+        ctx.translate(curX, curY);
+
+        // Feine Kupferstich-Tempo-Striche beim schnellen Sturzflug
+        if (clampedU > 0.22) {
+          ctx.strokeStyle = `rgba(36, 28, 21, ${(0.28 * clampedU).toFixed(3)})`;
+          ctx.lineWidth = Math.max(1.2, 2.2 * p.scale);
+          ctx.lineCap = "round";
+          for (const ox of [-46, 0, 46]) {
+            ctx.beginPath();
+            ctx.moveTo(ox * p.scale, -24 * p.scale);
+            ctx.lineTo(ox * p.scale * 0.72, -58 * p.scale);
+            ctx.stroke();
+          }
+        }
+
+        const frameIdx = Math.floor(e.flapPhase) % 4;
+        const startBaseW = Math.min(g.w * 0.062, 54) * (0.34 + startDepth * 0.66);
+        let img;
+        let flipX = 1;
+        if (clampedU < 0.10) {
+          img = g.images[`ravenSide${frameIdx}`] || g.images.raven0;
+          flipX = (e.startDir || 1) < 0 ? -1 : 1;
+        } else if (clampedU < 0.20) {
+          img = g.images[`raven${frameIdx}`] || g.images.raven0;
+        } else {
+          img = g.images[`ravenAttack${frameIdx}`] || g.images.ravenAttack0 || g.images.raven0;
+        }
+
+        if (img) {
+          const endW = 265 * Math.max(0.58, p.scale);
+          const dw = startBaseW + (endW - startBaseW) * Math.pow(clampedU, 1.32);
+          const dh = (img.height / img.width) * dw;
+          const bank = (targetX - startX) * (1 - laneBlend) * 0.00055 + Math.sin(e.flapPhase * 1.6) * 0.04;
+          ctx.rotate(Math.max(-0.24, Math.min(0.24, bank)));
+          if (flipX < 0) ctx.scale(-1, 1);
+          ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+        }
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
 
       if (e.type === "high_obstacle") {
         // Echter Wurf direkt aus der erhobenen Hand der Oma am Waggonfenster auf die Zielspur!

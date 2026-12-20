@@ -24,6 +24,7 @@
     HIT_QUOTES,
     GRANDMA_QUOTES,
     ROLLING_PIN_HIT_QUOTES,
+    RAVEN_HIT_QUOTES,
     BICYCLIST_HIT_QUOTES,
     COLLECT_QUOTES
   } = CFG;
@@ -143,12 +144,14 @@
       this.shake = 0;
       this.entities = [];
       this.props = this._initProps();
+      this.skyRavens = this._initSkyRavens();
       this.particles = [];
       this.popups = [];
       this.spawnTimer = 0.9;
       this.collectTimer = 0.65;
       this.hayTimer = 9.0;
       this.bikeTimer = 8.5;
+      this.ravenTimer = 16.0;
       this.lastOpenLanes = [-1, 0, 1];
 
       // Finale
@@ -593,6 +596,7 @@
       this.collectTimer = 0.55;
       this.hayTimer = 9.0;
       this.bikeTimer = 8.5;
+      this.ravenTimer = 14.5 + Math.random() * 5.5;
       this.lastOpenLanes = [-1, 0, 1];
       this.shake = 0;
 
@@ -948,6 +952,217 @@
       this.spawnTimer = Math.max(this.spawnTimer, 0.72);
     }
 
+    _initSkyRavens() {
+      const ravens = [];
+      // Ein lockeres 2er-Grüppchen + 2 einzelne Raben in unterschiedlichen Tiefenebenen
+      const groupDir = Math.random() < 0.5 ? 1 : -1;
+      const groupY = 0.24 + Math.random() * 0.22;
+      const groupDepth = 0.55 + Math.random() * 0.22;
+      ravens.push(this._makeSkyRaven({ initial: true, xNorm: 0.22, yNorm: groupY, dir: groupDir, depth: groupDepth }));
+      ravens.push(this._makeSkyRaven({
+        initial: true,
+        xNorm: 0.22 - groupDir * 0.085,
+        yNorm: groupY + 0.065,
+        dir: groupDir,
+        depth: Math.max(0.32, groupDepth - 0.14)
+      }));
+      ravens.push(this._makeSkyRaven({ initial: true, xNorm: 0.68, yNorm: 0.18 + Math.random() * 0.18, depth: 0.34 + Math.random() * 0.16 }));
+      ravens.push(this._makeSkyRaven({ initial: true, xNorm: 0.84, yNorm: 0.36 + Math.random() * 0.18, depth: 0.72 + Math.random() * 0.22 }));
+      return ravens;
+    }
+
+    _makeSkyRaven(opts = {}) {
+      const dir = opts.dir !== undefined ? opts.dir : (Math.random() < 0.5 ? 1 : -1);
+      const depth = opts.depth !== undefined ? opts.depth : (0.28 + Math.random() * 0.68); // 0.28=fern, 0.96=nah
+      const xNorm = opts.xNorm !== undefined
+        ? opts.xNorm
+        : (dir > 0 ? -0.14 - Math.random() * 0.18 : 1.14 + Math.random() * 0.18);
+      const yNorm = opts.yNorm !== undefined ? opts.yNorm : (0.14 + Math.random() * 0.44);
+      const speed = (0.115 + Math.random() * 0.065) * (0.62 + depth * 0.78);
+      const ySlope = (Math.random() - 0.5) * 0.038; // sanfter Diagonalflug (leicht steigend/sinkend)
+      const depthVel = (Math.random() - 0.5) * 0.028; // leichte 3D-Tiefenbewegung Richtung Horizont oder näher ran
+      return {
+        xNorm,
+        yNorm,
+        baseYNorm: yNorm,
+        yOffset: 0,
+        vy: 0,
+        dir,
+        depth,
+        depthVel,
+        speed,
+        ySlope,
+        curvePhase: Math.random() * Math.PI * 2,
+        curveAmp: 0.012 + Math.random() * 0.018,
+        // Flap-Flap-Glide-Zustandsmaschine (2-4 kräftige Schläge, dann natürliches Gleiten)
+        state: Math.random() < 0.28 ? "glide" : "flap",
+        flapPhase: Math.random() * 4,
+        flapSpeed: 6.6 + Math.random() * 1.6,
+        flapsLeft: 2 + Math.floor(Math.random() * 3),
+        glideTimer: 0.55 + Math.random() * 0.65,
+        glideFrame: Math.random() < 0.72 ? 3 : 1,
+        pitch: 0
+      };
+    }
+
+    _spawnSkyFlock(idx) {
+      // Mit 45% Chance spawnt ein lockeres 2er-Paar, sonst ein einzelner Rabe
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const depth = 0.3 + Math.random() * 0.64;
+      const yNorm = 0.16 + Math.random() * 0.38;
+      this.skyRavens[idx] = this._makeSkyRaven({ dir, depth, yNorm });
+
+      if (this.skyRavens.length < 5 && Math.random() < 0.45) {
+        const wingman = this._makeSkyRaven({
+          dir,
+          depth: Math.max(0.26, Math.min(0.95, depth + (Math.random() - 0.5) * 0.16)),
+          yNorm: Math.max(0.12, Math.min(0.58, yNorm + (Math.random() - 0.5) * 0.11)),
+          xNorm: this.skyRavens[idx].xNorm - dir * (0.075 + Math.random() * 0.055)
+        });
+        // Gleiche Flugrichtung & leicht versetzter Flügelschlag-Takt
+        wingman.speed = this.skyRavens[idx].speed * (0.94 + Math.random() * 0.12);
+        wingman.ySlope = this.skyRavens[idx].ySlope;
+        this.skyRavens.push(wingman);
+      }
+    }
+
+    _updateSkyRavens(dt) {
+      if (!this.skyRavens) return;
+      for (let i = this.skyRavens.length - 1; i >= 0; i--) {
+        const r = this.skyRavens[i];
+        r.xNorm += r.dir * r.speed * dt;
+        r.baseYNorm += r.ySlope * dt;
+        r.curvePhase += dt * (0.85 + r.depth * 0.35);
+        r.depth = Math.max(0.24, Math.min(1.0, r.depth + r.depthVel * dt));
+
+        // Physikalischer Flap-Flap-Glide-Auftrieb
+        if (r.state === "glide") {
+          r.glideTimer -= dt;
+          // Sanftes Abwärtsgleiten (Nase minimal nach unten)
+          r.vy += 12 * dt;
+          r.vy = Math.max(-18, Math.min(16, r.vy));
+          r.yOffset += r.vy * dt;
+          if (r.glideTimer <= 0 || r.yOffset > 14) {
+            r.state = "flap";
+            r.flapPhase = 0;
+            r.flapsLeft = 2 + Math.floor(Math.random() * 3);
+          }
+        } else {
+          // Asymmetrischer Flügelschlag: kräftiger schneller Abschlag (0→2), etwas ruhigerer Aufschlag (2→4)
+          const prevPhase = r.flapPhase;
+          const phaseRate = r.flapPhase < 2.0 ? r.flapSpeed * 1.18 : r.flapSpeed * 0.86;
+          r.flapPhase += dt * phaseRate;
+
+          // Auftrieb während des kräftigen Abschlags (Phase 0.6..2.1), leichtes Absacken beim Aufschlag
+          if (r.flapPhase >= 0.6 && r.flapPhase <= 2.15) {
+            r.vy -= 42 * dt;
+          } else {
+            r.vy += 16 * dt;
+          }
+          // Sanfte Rückstellkraft zur Flughöhe
+          r.vy += (-r.yOffset * 1.4 - r.vy * 1.8) * dt;
+          r.vy = Math.max(-26, Math.min(22, r.vy));
+          r.yOffset += r.vy * dt;
+
+          if (r.flapPhase >= 4) {
+            r.flapPhase -= 4;
+            r.flapsLeft--;
+            if (r.flapsLeft <= 0) {
+              r.state = "glide";
+              r.glideTimer = 0.55 + Math.random() * 0.95;
+              r.glideFrame = Math.random() < 0.72 ? 3 : 1;
+            }
+          } else if (prevPhase < 3 && r.flapPhase >= 3 && r.flapsLeft <= 1 && Math.random() < 0.25) {
+            r.state = "glide";
+            r.glideTimer = 0.55 + Math.random() * 0.85;
+            r.glideFrame = 3;
+          }
+        }
+
+        // Neigung folgt der echten vertikalen Bewegungsrichtung
+        const targetPitch = Math.max(-0.18, Math.min(0.18, (r.vy * 0.0055 + r.ySlope * 2.2)));
+        r.pitch += (targetPitch - r.pitch) * Math.min(1, dt * 6);
+
+        const curveY = Math.sin(r.curvePhase) * r.curveAmp;
+        r.yNorm = Math.max(0.08, Math.min(0.68, r.baseYNorm + curveY));
+
+        if ((r.dir > 0 && r.xNorm > 1.24) || (r.dir < 0 && r.xNorm < -0.24)) {
+          if (this.skyRavens.length > 4) {
+            this.skyRavens.splice(i, 1);
+          } else {
+            this._spawnSkyFlock(i);
+          }
+        }
+      }
+    }
+
+    spawnAttackRaven(forcedLane = null) {
+      const lanes = [-1, 0, 1];
+      const busy = new Set(
+        this.entities.filter((e) => e.type === "obstacle" && e.z < 0.44).map((e) => e.lane)
+      );
+      const free = lanes.filter((l) => !busy.has(l));
+      let lane;
+      if (forcedLane === -1 || forcedLane === 0 || forcedLane === 1) {
+        lane = forcedLane;
+      } else if (free.includes(this.goat.lane) && Math.random() < 0.52) {
+        lane = this.goat.lane;
+      } else if (free.length) {
+        lane = free[Math.floor(Math.random() * free.length)];
+      } else {
+        lane = this.goat.lane;
+      }
+
+      // Kino-Übergang: wenn gerade ein Himmels-Rabe gut sichtbar im Bild fliegt, löst ER sich aus dem Schwarm!
+      let startXNorm = 0.5 + (Math.random() < 0.5 ? -0.24 : 0.24);
+      let startYNorm = 0.28;
+      let startDir = startXNorm < 0.5 ? 1 : -1;
+      let startDepth = 0.65;
+
+      if (this.skyRavens && this.skyRavens.length) {
+        let bestIdx = -1;
+        let bestScore = -Infinity;
+        for (let i = 0; i < this.skyRavens.length; i++) {
+          const r = this.skyRavens[i];
+          if (r.xNorm >= 0.14 && r.xNorm <= 0.86) {
+            // Bevorzuge mittelnahe, gut sichtbare Raben
+            const centerBonus = 1 - Math.abs(r.xNorm - 0.5) * 1.2;
+            const sc = r.depth * 1.1 + centerBonus;
+            if (sc > bestScore) {
+              bestScore = sc;
+              bestIdx = i;
+            }
+          }
+        }
+        if (bestIdx >= 0) {
+          const picked = this.skyRavens[bestIdx];
+          startXNorm = picked.xNorm;
+          startYNorm = picked.yNorm;
+          startDir = picked.dir;
+          startDepth = picked.depth;
+          // Durch neuen fernen Raben am Bildschirmrand ersetzen
+          this._spawnSkyFlock(bestIdx);
+        }
+      }
+
+      this.entities.push({
+        type: "high_obstacle",
+        kind: "raven",
+        lane,
+        z: 0.05,
+        startXNorm,
+        startYNorm,
+        startDir,
+        startDepth,
+        flapPhase: 0,
+        hit: false
+      });
+
+      this.sound.playRavenCaw(true);
+      // Kurz Luft lassen, damit kein Boden-Hindernis direkt unter dem Raben spawnt
+      this.spawnTimer = Math.max(this.spawnTimer, 0.78);
+    }
+
     _spawnCollectible() {
       // Subway-Surfers-Brezelmuster: gerade Reihen (4-6) oder Spurwechsel-Diagonalen (4-5)
       const busy = new Set(this.entities.filter((e) => e.type === "obstacle" && e.z < 0.46).map((e) => e.lane));
@@ -1019,6 +1234,7 @@
         this.trackScroll += titleZSpeed * (NUM_TIES / TIE_Z_SPAN) * dt;
         this.goat.runPhase += dt * 3.8;
         this._updateProps(titleZSpeed * dt);
+        this._updateSkyRavens(dt);
         this._spawnWagonSmoke(dt, 4.2);
         this._updateFarmer(dt);
         this._updateParticles(dt);
@@ -1082,6 +1298,7 @@
       }
 
       this._updateProps(zSpeed * dt);
+      this._updateSkyRavens(dt);
       this._spawnWagonSmoke(dt, 5.2);
       this._updateGrandma(dt);
       this._updateFarmer(dt);
@@ -1208,16 +1425,30 @@
         this.bikeTimer = Math.max(7.5, 13.5 - Math.min(1.3, difficulty) * 4.2) + Math.random() * 3.5;
       }
 
+      // Sturzflug-Rabe auf eine einzelne Spur (Ziege muss sich ducken oder Spur wechseln)
+      this.ravenTimer -= dt;
+      if (this.ravenTimer <= 0) {
+        const hasHigh = this.entities.some((e) => e.type === "high_obstacle");
+        if (!this.grandma.active && !hasHigh) {
+          this.spawnAttackRaven();
+          this.ravenTimer = Math.max(11.5, 19.0 - Math.min(1.4, difficulty) * 4.5) + Math.random() * 5.0;
+        } else {
+          this.ravenTimer = 1.6;
+        }
+      }
+
       // Entities bewegen & Kollision
       const gp = this._project(this.goat.laneX, PLAYER_Z);
       for (const e of this.entities) {
         const speedMult =
           e.kind === "bicyclist" ? 1.38 :
+          e.kind === "raven" ? 1.02 :
           e.type === "high_obstacle" ? 1.06 :
           1.0;
         e.z += zSpeed * speedMult * dt;
         if (e.bob !== undefined) e.bob += dt * 5;
         if (e.rot !== undefined) e.rot += dt * 16;
+        if (e.flapPhase !== undefined) e.flapPhase = (e.flapPhase + dt * 11.5) % 4;
         if (e.pedalPhase !== undefined) {
           e.pedalPhase += dt * (12.5 + Math.min(1.4, difficulty) * 3.2);
           e.dustTimer -= dt;
@@ -1242,22 +1473,23 @@
 
         if (e.type === "high_obstacle" && !e.hit && sameLane && dz < 0.072) {
           e.hit = true;
+          const isRaven = e.kind === "raven";
           if (this.goat.duckTimer > 0.05) {
-            const pts = 20 * this.multiplier;
+            const pts = (isRaven ? 25 : 20) * this.multiplier;
             this.score += pts;
             this._addComboStep(2);
             this.sound.playCollect("pretzel");
             this._addPopup(gp.x, gp.y - 96, `Duck! +${pts}`, "#2f5734");
-            for (let i = 0; i < 6; i++) {
+            for (let i = 0; i < (isRaven ? 9 : 6); i++) {
               this.particles.push({
-                x: gp.x + (Math.random() - 0.5) * 32,
-                y: gp.y - 46,
-                vx: (Math.random() - 0.5) * 120,
-                vy: -30 - Math.random() * 50,
-                r: 3 + Math.random() * 3,
-                life: 0.4,
-                maxLife: 0.4,
-                color: "#e8dec5"
+                x: gp.x + (Math.random() - 0.5) * 38,
+                y: gp.y - (isRaven ? 68 : 46),
+                vx: (Math.random() - 0.5) * 140,
+                vy: -35 - Math.random() * 55,
+                r: (isRaven ? 4 : 3) + Math.random() * 3,
+                life: 0.48,
+                maxLife: 0.48,
+                color: isRaven ? (i % 2 === 0 ? "#231e1b" : "#4b4034") : "#e8dec5"
               });
             }
             continue;
@@ -1268,8 +1500,10 @@
             this.goat.invuln = 1.25;
             this.goat.flash = 0.35;
             this.shake = 13;
+            if (isRaven) this.sound.playRavenCaw(false);
             this.sound.playBonk();
-            const q = ROLLING_PIN_HIT_QUOTES[Math.floor(Math.random() * ROLLING_PIN_HIT_QUOTES.length)];
+            const quotes = isRaven ? RAVEN_HIT_QUOTES : ROLLING_PIN_HIT_QUOTES;
+            const q = quotes[Math.floor(Math.random() * quotes.length)];
             this._addPopup(gp.x, gp.y - 118, q, "#9b4333");
             if (this.lives <= 0) {
               this._triggerFinale(false);
@@ -1584,8 +1818,11 @@
       const alt = Math.sin(p * 0.5);
       const dir = alt >= 0 ? 1 : -1;
 
+      const jumpProgress = this.goat.jumpTimer > 0
+        ? Math.max(0, Math.min(1, 1 - this.goat.jumpTimer / JUMP_DURATION))
+        : 0;
       const jumpT = this.goat.jumpTimer > 0
-        ? Math.sin(Math.min(1, this.goat.jumpTimer / JUMP_DURATION) * Math.PI)
+        ? Math.sin(jumpProgress * Math.PI)
         : 0;
       const laneHopT = this.goat.laneHopTimer > 0
         ? Math.sin(Math.min(1, this.goat.laneHopTimer / LANE_HOP_DURATION) * Math.PI)
@@ -1593,30 +1830,54 @@
 
       // Sanfte Trapez-Kurve fürs Ducken/Sliden: schnell abducken, flach bleiben, weich aufstehen
       let duckT = 0;
+      let duckProgress = 0;
       if (this.goat.duckTimer > 0) {
-        const u = 1 - this.goat.duckTimer / DUCK_DURATION;
-        if (u < 0.16) duckT = u / 0.16;
-        else if (u > 0.8) duckT = Math.max(0, (1 - u) / 0.2);
+        duckProgress = 1 - this.goat.duckTimer / DUCK_DURATION;
+        if (duckProgress < 0.14) duckT = duckProgress / 0.14;
+        else if (duckProgress > 0.84) duckT = Math.max(0, (1 - duckProgress) / 0.16);
         else duckT = 1;
       }
 
       const hopOffset = jumpT * 155 + laneHopT * 24;
-      const boundY = air * 22 * (1 - duckT * 0.85);
+      const boundY = air * 15 * (1 - duckT);
       const totalY = boundY + hopOffset;
 
-      const hitSquash = this.goat.flash > 0 ? 0.12 : 0;
-      const scaleY = (0.87 + air * 0.2 * (1 - duckT) + jumpT * 0.18 + laneHopT * 0.06 - hitSquash) * (1 - duckT * 0.46);
-      const scaleX = (1.13 - air * 0.19 * (1 - duckT) - jumpT * 0.12 - laneHopT * 0.04 + hitSquash) * (1 + duckT * 0.18);
+      // Echte handgezeichnete Lauf-, Sprung- und Slide-Frames – nur noch dezentes organisches Squash & Stretch!
+      const hitSquash = this.goat.flash > 0 ? 0.1 : 0;
+      const scaleY =
+        (0.95 + air * 0.07 * (1 - duckT) + jumpT * 0.07 + laneHopT * 0.04 - hitSquash) *
+        (1 - duckT * 0.04);
+      const scaleX =
+        (1.04 - air * 0.06 * (1 - duckT) - jumpT * 0.05 - laneHopT * 0.03 + hitSquash) *
+        (1 + duckT * 0.03);
 
-      const rock = alt * 0.125 * (1 - duckT * 0.7);
+      const rock = alt * 0.075 * (1 - duckT * 0.82);
       const rot = this.goat.lean + rock;
 
-      let frameKey = "goat";
-      if (duckT > 0.2) frameKey = "goat";
-      else if (jumpT > 0.15 || laneHopT > 0.2) frameKey = dir < 0 ? "goatLeft" : "goatRight";
-      else if (air > 0.38) frameKey = dir < 0 ? "goatLeft" : "goatRight";
+      let frameKey;
+      let collarFactor = 0.675;
+      if (duckT > 0.12) {
+        const slideIdx = Math.floor(duckProgress * 4.5) % 2;
+        frameKey = slideIdx === 0 ? "goatSlide0" : "goatSlide1";
+        collarFactor = 0.675 - duckT * (0.675 - 0.452);
+      } else if (jumpT > 0.06) {
+        if (jumpProgress < 0.56) {
+          frameKey = "goatJump0";
+          collarFactor = 0.72;
+        } else {
+          frameKey = "goatJump1";
+          collarFactor = 0.655;
+        }
+      } else if (laneHopT > 0.25) {
+        frameKey = "goatJump0";
+        collarFactor = 0.71;
+      } else {
+        const runIdx = Math.floor(this.goat.runPhase * 2) % 4;
+        frameKey = `goatRun${runIdx}`;
+        collarFactor = runIdx === 1 || runIdx === 3 ? 0.685 : 0.668;
+      }
 
-      return { air, alt, dir, hopT: jumpT, duckT, totalY, scaleX, scaleY, rot, frameKey };
+      return { air, alt, dir, hopT: jumpT, duckT, totalY, scaleX, scaleY, rot, frameKey, collarFactor };
     }
 
     _loop(ts) {
