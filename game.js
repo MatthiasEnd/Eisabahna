@@ -409,6 +409,12 @@
       window.addEventListener("keydown", unlockAudioOnGesture);
 
       window.addEventListener("resize", () => this._resize());
+      window.addEventListener("orientationchange", () => {
+        setTimeout(() => this._resize(), 120);
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", () => this._resize());
+      }
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
           if (this.mode === "playing") this.togglePause();
