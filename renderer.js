@@ -321,9 +321,6 @@
         ctx.drawImage(img, dx, dy, dw, dh);
       }
 
-      // Ulmer Münster am Horizont (blendet ab Station Ulm sanft hinter den Hügeln ein)
-      this._drawUlmLandmark(ctx, horizonY, parallax);
-
       if (g.images.hillsMid) {
         const img = g.images.hillsMid;
         const dw = Math.max(g.w * 1.18, 900);
@@ -332,6 +329,10 @@
         const dy = horizonY + dh * 0.16 - dh;
         ctx.drawImage(img, dx, dy, dw, dh);
       }
+
+      // Ulmer Münster VOR den fernen/mittleren Hügeln, aber HINTER dem Horizont-Gras-Saum zeichnen →
+      // so ist die gesamte Kathedrale inkl. Kirchenschiff & Turm klar sichtbar!
+      this._drawUlmLandmark(ctx, horizonY, parallax);
     }
 
     _drawUlmLandmark(ctx, horizonY, parallax) {
@@ -345,23 +346,22 @@
       const fade = Math.max(0, Math.min(1, (progress - 0.21) / 0.04));
       if (fade <= 0.005) return;
 
-      const isPortrait = g.w < 520;
+      const isCompact = g.w < 760;
       const ease = 1 - Math.pow(1 - fade, 3);
-      const dh = isPortrait
-        ? Math.max(150, Math.min(horizonY * 0.78, 210))
-        : Math.max(195, Math.min(horizonY * 0.88, 295));
+      const dh = isCompact
+        ? Math.max(155, Math.min(horizonY * 0.88, 225))
+        : Math.max(195, Math.min(horizonY * 0.96, 290));
       const dw = (img.width / img.height) * dh;
-      // Im Hochkant-Modus spiegeln & mittiger setzen, damit der Turm sichtbar bleibt;
-      // im Widescreen/Desktop bleibt die bewährte Original-Ausrichtung & Größe erhalten!
-      const anchorX = isPortrait ? g.w * 0.72 : g.w * 0.79;
-      const cx = anchorX + parallax * (isPortrait ? 10 : 21);
+      // Auf kleinen Bildschirmen/Hochkant spiegeln & mittiger setzen, damit Turm & Schiff voll im Bild bleiben
+      const anchorX = isCompact ? g.w * 0.7 : g.w * 0.78;
+      const cx = anchorX + parallax * (isCompact ? 12 : 28);
       const riseOffset = (1 - ease) * 26;
-      const dy = horizonY - dh * (isPortrait ? 0.94 : 0.88) + riseOffset;
+      const dy = horizonY - dh * (isCompact ? 0.95 : 0.96) + riseOffset;
 
       ctx.save();
-      ctx.globalAlpha = ease * 0.92;
+      ctx.globalAlpha = ease * 0.96;
       ctx.translate(cx, dy);
-      if (isPortrait) ctx.scale(-1, 1);
+      if (isCompact) ctx.scale(-1, 1);
       ctx.drawImage(img, -dw * 0.5, 0, dw, dh);
       ctx.restore();
     }

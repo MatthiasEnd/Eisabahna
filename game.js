@@ -282,10 +282,22 @@
     }
 
     _bindEvents() {
+      // Menü-Musik („Muss i denn“) sanft starten, sobald der Browser Audio beim ersten Klick/Tap freigibt
+      const unlockMenuAudio = () => {
+        if (this.mode === "title") {
+          this.sound.startMenuMusic(0.68);
+        }
+      };
+      window.addEventListener("pointerdown", unlockMenuAudio, { once: true });
+      window.addEventListener("keydown", unlockMenuAudio, { once: true });
+
       window.addEventListener("resize", () => this._resize());
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden && this.mode === "playing") {
-          this.togglePause();
+        if (document.hidden) {
+          if (this.mode === "playing") this.togglePause();
+          this.sound.setPaused(true);
+        } else if (this.mode === "paused" || this.mode === "title" || this.mode === "ended") {
+          this.sound.setPaused(false);
         }
       });
       window.addEventListener("blur", () => {
@@ -531,9 +543,9 @@
 
       this._updateHUD();
       this._showStationBanner(STATIONS[0]);
-      this.sound.playWhistle(false);
+      this.sound.playDepartureWhistle();
       this._triggerFarmerPeek(3.4);
-      this.sound.startMusic();
+      this.sound.startMusic(0.45);
       this.sound.setTempoFactor(1.0);
     }
 
@@ -541,11 +553,14 @@
       if (this.mode === "playing") {
         this.mode = "paused";
         this.overlayPause.classList.remove("hidden");
-        this.sound.setPaused(true);
+        // Im Pause-Menü dezentes, ruhiges „Muss i denn“ spielen
+        this.sound.startMenuMusic(0.42);
       } else if (this.mode === "paused") {
         this.mode = "playing";
         this.overlayPause.classList.add("hidden");
-        this.sound.setPaused(false);
+        if (this.overlaySettings) this.overlaySettings.classList.add("hidden");
+        this.sound.playDepartureWhistle();
+        this.sound.startMusic(0.45);
         this.lastTime = performance.now();
       }
     }
@@ -672,6 +687,7 @@
       this.stationBanner.classList.add("hidden");
       this.overlayEnd.classList.remove("hidden");
       this._updateHighscoreNote();
+      this.sound.startMenuMusic(0.62);
     }
 
     _updateHUD() {

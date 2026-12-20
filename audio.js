@@ -59,6 +59,41 @@
     ["G4", "B4", "G2", null, 2], ["G4", "B4", null, "G", 2], ["G4", "B4", "D3", "G", 4]
   ];
 
+  // Gemeinfreies schwäbisches Volkslied „Muss i denn, muss i denn zum Städtele hinaus“ (C-Dur, 4/4-Takt)
+  // Format: [Melodie | null, Bass | null, Dauer in Achteln]
+  const MENU_SONG_SEQUENCE = [
+    // A-Teil (1): Muss i denn, muss i denn zum Städtele hinaus, Städtele hinaus, und du mein Schatz bleibst hier.
+    ["C4", null, 1], ["D4", null, 1],
+    ["E4", "C3", 2], ["E4", null, 1], ["G4", null, 1], ["F4", "F3", 2], ["F4", null, 1], ["A4", null, 1],
+    ["G4", "C3", 2], ["G4", null, 1], ["F4", null, 1], ["E4", "C3", 4],
+    ["G4", "G2", 2], ["G4", null, 1], ["F4", null, 1], ["E4", "C3", 2], ["E4", null, 1], ["G4", null, 1],
+    ["F4", "F3", 2], ["F4", null, 2], ["D4", "G2", 2], ["G4", null, 2],
+    ["E4", "C3", 4], [null, null, 2],
+
+    // A-Teil (2): Wenn i komm, wenn i komm, wenn i wiederum komm…
+    ["C4", null, 1], ["D4", null, 1],
+    ["E4", "C3", 2], ["E4", null, 1], ["G4", null, 1], ["F4", "F3", 2], ["F4", null, 1], ["A4", null, 1],
+    ["G4", "C3", 2], ["G4", null, 1], ["F4", null, 1], ["E4", "C3", 4],
+    ["G4", "G2", 2], ["G4", null, 1], ["F4", null, 1], ["E4", "C3", 2], ["E4", null, 1], ["G4", null, 1],
+    ["F4", "F3", 2], ["F4", null, 2], ["D4", "G2", 2], ["G4", null, 2],
+    ["E4", "C3", 4], [null, null, 2],
+
+    // B-Teil: Kann i glei net allweil bei dir sein, han i doch mei Freud an dir!
+    ["C4", null, 1], ["E4", null, 1],
+    ["D4", "G2", 3], ["E4", null, 1], ["F4", "G2", 2], ["D4", null, 2],
+    ["E4", "C3", 3], ["F4", null, 1], ["G4", "C3", 2], ["G4", null, 1], ["G4", null, 1],
+    ["A4", "F3", 2], ["A4", null, 2], ["C5", "F3", 2], ["B4", null, 1], ["A4", null, 1],
+    ["G4", "G2", 4], [null, null, 2],
+
+    // Schluss: Wenn i komm, wenn i komm, wenn i wiederum komm, kehr i ein, mein Schatz, bei dir.
+    ["C4", null, 1], ["E4", null, 1],
+    ["G4", "C3", 2], ["G4", null, 1], ["A4", null, 1], ["G4", "C3", 2], ["G4", null, 1], ["C5", null, 1],
+    ["G4", "C3", 2], ["G4", null, 1], ["F4", null, 1], ["E4", "C3", 4],
+    ["G4", "G2", 2], ["G4", null, 1], ["F4", null, 1], ["E4", "C3", 2], ["E4", null, 1], ["G4", null, 1],
+    ["F4", "F3", 2], ["F4", null, 2], ["D4", "G2", 2], ["G4", null, 2],
+    ["E4", "C3", 4], [null, null, 2]
+  ];
+
   const MUTE_STORAGE_KEY = "eisebahne_runner_muted_v1";
   const MUSIC_VOL_KEY = "eisebahne_runner_music_vol_v1";
   const SFX_VOL_KEY = "eisebahne_runner_sfx_vol_v1";
@@ -76,6 +111,8 @@
       this.sfxVolume = this._loadVolume(SFX_VOL_KEY, 0.85);
       this.playing = false;
       this.paused = false;
+      this.track = "game"; // "game" | "menu"
+      this.menuGainScale = 0.68;
       this.tempoFactor = 1.0;
 
       this.stepIndex = 0;
@@ -196,13 +233,28 @@
       this.tempoFactor = Math.max(0.85, Math.min(1.45, factor));
     }
 
-    startMusic() {
+    startMusic(delay = 0.06) {
       this.unlock();
       if (!this.ctx) return;
+      this.track = "game";
       this.playing = true;
       this.paused = false;
       this.stepIndex = 0;
-      this.nextTime = this.ctx.currentTime + 0.06;
+      this.nextTime = this.ctx.currentTime + delay;
+      if (this.timerId) clearInterval(this.timerId);
+      this.timerId = setInterval(() => this._scheduler(), 60);
+    }
+
+    startMenuMusic(volumeScale = 0.68) {
+      this.unlock();
+      if (!this.ctx) return;
+      this.menuGainScale = Math.max(0.2, Math.min(1, volumeScale));
+      if (this.playing && this.track === "menu" && !this.paused) return;
+      this.track = "menu";
+      this.playing = true;
+      this.paused = false;
+      this.stepIndex = 0;
+      this.nextTime = this.ctx.currentTime + 0.08;
       if (this.timerId) clearInterval(this.timerId);
       this.timerId = setInterval(() => this._scheduler(), 60);
     }
@@ -229,6 +281,25 @@
       if (this.nextTime < now - 0.06) {
         this.nextTime = now + 0.03;
       }
+
+      if (this.track === "menu") {
+        const eighth = 0.255;
+        while (this.nextTime < now + 0.34) {
+          const [mel, bass, eighths] = MENU_SONG_SEQUENCE[this.stepIndex];
+          const dur = eighths * eighth;
+          const v = this.menuGainScale;
+          if (mel && NOTE_FREQ[mel]) {
+            this._playMenuNote(NOTE_FREQ[mel], this.nextTime, dur * 0.92, 0.28 * v);
+          }
+          if (bass && NOTE_FREQ[bass]) {
+            this._playMenuBass(NOTE_FREQ[bass], this.nextTime, dur * 0.85, 0.22 * v);
+          }
+          this.nextTime += dur;
+          this.stepIndex = (this.stepIndex + 1) % MENU_SONG_SEQUENCE.length;
+        }
+        return;
+      }
+
       const sixteenth = 0.118 / this.tempoFactor;
       while (this.nextTime < now + 0.34) {
         const [mel, harm, bass, chord, sixteenths] = SONG_SEQUENCE[this.stepIndex];
@@ -323,6 +394,51 @@
       osc.stop(time + dur + 0.02);
     }
 
+    _playMenuNote(freq, time, dur, peakVol) {
+      // Sanfte, warme Spieluhr-/Harmonika-Klangfarbe fürs Menü (ruhiger Kontrast zur Zug-Polka)
+      const osc = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const g2 = this.ctx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, time);
+      osc2.type = "triangle";
+      osc2.frequency.setValueAtTime(freq * 2, time);
+      g2.gain.value = 0.12;
+
+      const safeDur = Math.max(0.08, dur);
+      gain.gain.setValueAtTime(0.001, time);
+      gain.gain.linearRampToValueAtTime(peakVol, time + 0.025);
+      gain.gain.exponentialRampToValueAtTime(peakVol * 0.5, time + safeDur * 0.65);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + safeDur);
+
+      osc.connect(gain);
+      osc2.connect(g2);
+      g2.connect(gain);
+      gain.connect(this.musicGain);
+
+      osc.start(time);
+      osc2.start(time);
+      osc.stop(time + safeDur + 0.03);
+      osc2.stop(time + safeDur + 0.03);
+    }
+
+    _playMenuBass(freq, time, dur, peakVol) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, time);
+      const safeDur = Math.max(0.08, dur);
+      gain.gain.setValueAtTime(0.001, time);
+      gain.gain.linearRampToValueAtTime(peakVol, time + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + safeDur);
+      osc.connect(gain);
+      gain.connect(this.musicGain);
+      osc.start(time);
+      osc.stop(time + safeDur + 0.03);
+    }
+
     _playChug(time, vol) {
       if (!this.noiseBuffer) return;
       const src = this.ctx.createBufferSource();
@@ -346,10 +462,10 @@
     }
 
     // --- Soundeffekte ---
-    playWhistle(long = false) {
+    playWhistle(long = false, startOffset = 0) {
       this.unlock();
       if (!this.ctx) return;
-      const now = this.ctx.currentTime;
+      const now = this.ctx.currentTime + startOffset;
       const dur = long ? 0.58 : 0.34;
       const freqs = [587.33, 739.99, 880.0]; // Warmer Dampflok-Dreiklang
 
@@ -372,6 +488,12 @@
         osc.start(now);
         osc.stop(now + dur + 0.02);
       });
+    }
+
+    playDepartureWhistle() {
+      // Zweimal lang pfeifen als Übergang von Start/Pause ins Spiel
+      this.playWhistle(true, 0);
+      this.playWhistle(true, 0.72);
     }
 
     playShift() {
