@@ -369,9 +369,47 @@
     }
 
     _resize() {
+      const shell = document.getElementById("game-shell");
+      const isStandalone =
+        window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+
+      // iOS/iPadOS Standalone-PWA Bug mit black-translucent:
+      // WebKit verkürzt 100% / window.innerHeight um die Statusbar-Höhe (~20–24px) → grauer Balken unten.
+      // Nur wenn wir im Vollbild-Standalone-Modus sind und die Lücke exakt 1..80px beträgt, auf volle Screen-Höhe dehnen!
+      let forcedH = null;
+      if (isStandalone && window.screen && window.screen.width && window.screen.height) {
+        const isLandscape = window.innerWidth > window.innerHeight;
+        const screenH = isLandscape
+          ? Math.min(window.screen.width, window.screen.height)
+          : Math.max(window.screen.width, window.screen.height);
+        const gap = screenH - window.innerHeight;
+        if (gap > 0 && gap <= 80) {
+          forcedH = screenH;
+        }
+      }
+
+      if (shell) {
+        if (forcedH) {
+          document.documentElement.style.bottom = "auto";
+          document.documentElement.style.height = `${forcedH}px`;
+          document.body.style.bottom = "auto";
+          document.body.style.height = `${forcedH}px`;
+          shell.style.bottom = "auto";
+          shell.style.height = `${forcedH}px`;
+        } else {
+          document.documentElement.style.bottom = "";
+          document.documentElement.style.height = "";
+          document.body.style.bottom = "";
+          document.body.style.height = "";
+          shell.style.bottom = "";
+          shell.style.height = "";
+        }
+      }
+
       const rect = this.canvas.getBoundingClientRect();
       this.w = Math.max(300, rect.width || window.innerWidth);
-      this.h = Math.max(300, rect.height || window.innerHeight);
+      this.h = Math.max(300, forcedH || rect.height || window.innerHeight);
       this.dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.canvas.width = Math.round(this.w * this.dpr);
       this.canvas.height = Math.round(this.h * this.dpr);
@@ -425,6 +463,7 @@
         }
       });
       window.addEventListener("pageshow", () => {
+        this._resize();
         if (!document.hidden) {
           this.sound.handleVisibilityChange(false);
           this._syncMuteButtons();
