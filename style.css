@@ -686,7 +686,15 @@ body {
     padding: 9px 20px 8px;
   }
   .station-banner {
-    top: max(116px, calc(env(safe-area-inset-top) + 108px));
+    top: max(10px, env(safe-area-inset-top));
+    z-index: 15;
+    width: min(390px, 94vw);
+  }
+  .station-sign.enamel-banner {
+    padding: 12px 24px 11px;
+  }
+  .station-sign p {
+    font-size: 0.82rem;
   }
 }
 
