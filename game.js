@@ -280,14 +280,20 @@
     }
 
     _bindEvents() {
-      // Menü-Musik („Muss i denn“) sanft starten, sobald der Browser Audio beim ersten Klick/Tap freigibt
-      const unlockMenuAudio = () => {
-        if (this.mode === "title") {
-          this.sound.startMenuMusic(0.68);
-        }
+      // Menü-Musik („Muss i denn“) sanft starten, sobald der Browser Audio beim ersten Klick/Tap freigibt.
+      // Klicks direkt auf #btn-mute überlassen wir dem Button-Handler (verhindert pointerdown→click Doppel-Toggle!).
+      const unlockAudioOnGesture = (e) => {
+        if (e && e.target && e.target.closest && e.target.closest("#btn-mute")) return;
+        if (this.sound.unlocked) return;
+        this.sound.unlock(() => {
+          this._syncMuteButtons();
+          if (!this.sound.muted && this.mode === "title") {
+            this.sound.startMenuMusic(0.68);
+          }
+        });
       };
-      window.addEventListener("pointerdown", unlockMenuAudio, { once: true });
-      window.addEventListener("keydown", unlockMenuAudio, { once: true });
+      window.addEventListener("pointerdown", unlockAudioOnGesture);
+      window.addEventListener("keydown", unlockAudioOnGesture);
 
       window.addEventListener("resize", () => this._resize());
       document.addEventListener("visibilitychange", () => {
@@ -310,7 +316,24 @@
 
       const toggleMute = (e) => {
         if (e && e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
+        // Solange der Browser noch per Autoplay sperrt, entsperrt ein Klick auf den Ton-Button den Ton (statt zu muten!)
+        if (!this.sound.unlocked) {
+          this.sound.setMuted(false);
+          this.sound.unlock(() => {
+            this._syncMuteButtons();
+            if (this.mode === "title") this.sound.startMenuMusic(0.68);
+            else if (this.mode === "paused") this.sound.startMenuMusic(0.42);
+            else if (this.mode === "ended") this.sound.startMenuMusic(0.62);
+          });
+          this._syncMuteButtons();
+          return;
+        }
         this.sound.toggleMute();
+        if (!this.sound.muted && !this.sound.playing) {
+          if (this.mode === "title") this.sound.startMenuMusic(0.68);
+          else if (this.mode === "paused") this.sound.startMenuMusic(0.42);
+          else if (this.mode === "ended") this.sound.startMenuMusic(0.62);
+        }
         this._syncMuteButtons();
       };
       this.btnMute.addEventListener("click", toggleMute);
@@ -467,11 +490,21 @@
     }
 
     _syncMuteButtons() {
-      const m = this.sound.muted;
-      const iconSrc = m ? "assets/web/ui/btn_sound_off.webp" : "assets/web/ui/btn_sound_on.webp";
+      const audible = this.sound.isAudible();
+      const needsUnlock = !this.sound.muted && !this.sound.unlocked;
+      const iconSrc = audible ? "assets/web/ui/btn_sound_on.webp" : "assets/web/ui/btn_sound_off.webp";
       if (this.btnMuteImg) this.btnMuteImg.src = iconSrc;
-      if (this.btnMute) this.btnMute.setAttribute("aria-label", m ? "Ton einschalten" : "Ton ausschalten");
-      if (this.btnSettingsMute) this.btnSettingsMute.textContent = m ? "Ton: Aus" : "Ton: An";
+      if (this.btnMute) {
+        this.btnMute.classList.toggle("sound-needs-unlock", needsUnlock);
+        const label = needsUnlock
+          ? "Klicken für Ton"
+          : this.sound.muted
+            ? "Ton einschalten"
+            : "Ton ausschalten";
+        this.btnMute.setAttribute("aria-label", label);
+        this.btnMute.setAttribute("title", label);
+      }
+      if (this.btnSettingsMute) this.btnSettingsMute.textContent = this.sound.muted ? "Ton: Aus" : "Ton: An";
     }
 
     _syncVolumeUI() {
@@ -484,7 +517,7 @@
     }
 
     startGame() {
-      this.sound.unlock();
+      this.sound.unlock(() => this._syncMuteButtons());
       this.mode = "playing";
       this.distance = 0;
       this.lapDistance = 0;

@@ -112,6 +112,21 @@ body {
   z-index: 30;
 }
 
+.global-mute-btn.sound-needs-unlock {
+  animation: soundPulse 2.1s ease-in-out infinite;
+}
+
+@keyframes soundPulse {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 2px 5px rgba(24, 17, 10, 0.36));
+  }
+  50% {
+    transform: scale(1.09);
+    filter: drop-shadow(0 0 10px rgba(222, 192, 121, 0.85));
+  }
+}
+
 /* Kompakte Pergament-/Messing-Plaketten links */
 .hud-pill {
   background: linear-gradient(180deg, rgba(246, 240, 222, 0.96) 0%, rgba(226, 213, 182, 0.96) 100%);

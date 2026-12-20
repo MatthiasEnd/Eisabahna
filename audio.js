@@ -107,6 +107,7 @@
       this.noiseBuffer = null;
 
       this.muted = this._loadMuted();
+      this.unlocked = false;
       this.musicVolume = this._loadVolume(MUSIC_VOL_KEY, 0.75);
       this.sfxVolume = this._loadVolume(SFX_VOL_KEY, 0.85);
       this.playing = false;
@@ -185,10 +186,25 @@
       }
     }
 
-    unlock() {
+    isAudible() {
+      return !this.muted && this.unlocked;
+    }
+
+    unlock(onUnlocked = null) {
       this.init();
-      if (this.ctx && this.ctx.state === "suspended") {
-        this.ctx.resume().catch(() => {});
+      if (!this.ctx) return;
+      if (this.ctx.state === "running") {
+        this.unlocked = true;
+        if (onUnlocked) onUnlocked();
+        return;
+      }
+      if (this.ctx.state === "suspended") {
+        this.ctx.resume().then(() => {
+          if (this.ctx && this.ctx.state === "running") {
+            this.unlocked = true;
+            if (onUnlocked) onUnlocked();
+          }
+        }).catch(() => {});
       }
     }
 
