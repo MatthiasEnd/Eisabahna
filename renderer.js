@@ -1243,7 +1243,9 @@
         }
 
         if (img) {
-          const endW = 265 * Math.max(0.58, p.scale);
+          // Flügelspannweite am Ende = ca. 80% EINER Spurbreite, damit der Rabe nur eine der drei Bahnen abdeckt
+          const laneW = Math.abs(g._project(1, e.z).x - g._project(0, e.z).x);
+          const endW = Math.min(265 * Math.max(0.58, p.scale), laneW * 0.8);
           const dw = startBaseW + (endW - startBaseW) * Math.pow(clampedU, 1.32);
           const dh = (img.height / img.width) * dw;
           const bank = (targetX - startX) * (1 - laneBlend) * 0.00055 + Math.sin(e.flapPhase * 1.6) * 0.04;

@@ -605,7 +605,8 @@
           const rect = this.canvas.getBoundingClientRect();
           const relX = (e.clientX - rect.left) / rect.width;
           const targetLane = relX < 0.34 ? -1 : relX > 0.66 ? 1 : 0;
-          if (targetLane !== this.goat.lane) this.setLane(targetLane);
+          // Nie direkt von Bahn 1 auf Bahn 3 (oder umgekehrt) springen – immer nur eine Spur pro Tipp
+          if (targetLane !== this.goat.lane) this.shiftLane(targetLane > this.goat.lane ? 1 : -1);
           else this.hop();
         }
         this.touchStartX = null;
@@ -731,6 +732,8 @@
     }
 
     shiftLane(delta) {
+      // Im Sprung oder Slide ist kein zusätzlicher Spurwechsel möglich
+      if (this.goat.jumpTimer > 0.02 || this.goat.duckTimer > 0.04) return;
       const next = Math.max(-1, Math.min(1, this.goat.lane + delta));
       if (next !== this.goat.lane) this.setLane(next);
     }
@@ -761,6 +764,11 @@
     }
 
     hop() {
+      // Direkt im Spurwechsel kein Sprung – wird kurz vorgemerkt und direkt danach ausgeführt
+      if (this.goat.laneHopTimer > 0) {
+        this.goat.jumpBuffer = this.goat.laneHopTimer + JUMP_BUFFER_WINDOW;
+        return;
+      }
       if (this.goat.jumpTimer <= 0.02) {
         this._executeJump();
       } else {
@@ -778,6 +786,11 @@
     }
 
     duck() {
+      // Direkt im Spurwechsel kein Slide – wird kurz vorgemerkt und direkt danach ausgeführt
+      if (this.goat.laneHopTimer > 0) {
+        this.goat.duckBuffer = this.goat.laneHopTimer + DUCK_BUFFER_WINDOW;
+        return;
+      }
       // Fast-Fall: wenn man in der Luft runterdrückt, sofort abducken!
       if (this.goat.duckTimer <= 0.08 || this.goat.jumpTimer > 0) {
         this._executeDuck();
@@ -1461,13 +1474,13 @@
       }
       if (this.goat.jumpBuffer > 0) {
         this.goat.jumpBuffer = Math.max(0, this.goat.jumpBuffer - dt);
-        if (this.goat.jumpTimer <= 0.02) {
+        if (this.goat.jumpTimer <= 0.02 && this.goat.laneHopTimer <= 0) {
           this._executeJump();
         }
       }
       if (this.goat.duckBuffer > 0) {
         this.goat.duckBuffer = Math.max(0, this.goat.duckBuffer - dt);
-        if (this.goat.duckTimer <= 0.04) {
+        if (this.goat.duckTimer <= 0.04 && this.goat.laneHopTimer <= 0) {
           this._executeDuck();
         }
       }
@@ -1611,8 +1624,23 @@
           }
         }
 
-        // Schwebende Brezeln in einem Sprungbogen erfordern einen Sprung!
-        const heightOk = !e.airHeight || e.airHeight <= 45 || this.goat.jumpTimer > 0.04;
+        // Einsammeln nur auf der passenden Ebene:
+        // - Beim Ducken/Sliden wird nichts eingesammelt
+        // - Bodenobjekte (Brezeln/Heu) nur, solange der Bock nicht hoch in der Luft ist
+        // - Schwebende Brezeln nur, wenn der Bock beim Sprung auf deren Höhe ist
+        let heightOk = true;
+        if (e.type === "collect" && !e.collected) {
+          const gm = this._goatMotion();
+          const goatH = gm.totalY;
+          const itemH = e.airHeight || 0;
+          if (this.goat.duckTimer > 0.05 || gm.duckT > 0.3) {
+            heightOk = false;
+          } else if (itemH > 45) {
+            heightOk = this.goat.jumpTimer > 0.04 && goatH >= itemH - 45 && goatH <= itemH + 85;
+          } else {
+            heightOk = goatH <= itemH + 85;
+          }
+        }
         if (e.type === "collect" && !e.collected && sameLane && dz < 0.085 && heightOk) {
           e.collected = true;
           if (e.kind === "brezel") {
