@@ -70,6 +70,16 @@
       this.r = renderer;
     }
 
+    /** Namen aller Bilder, aus denen ein Körper besteht. */
+    imagesOf(item) {
+      const def = KINDS[item.prop];
+      if (!def.images) {
+        const parts = def.build ? def.build(this.r.game.world.view) : def.parts;
+        def.images = [...new Set(parts.flatMap((p) => [p.img, p.front, p.side, p.top, p.under]).filter(Boolean))];
+      }
+      return def.images;
+    }
+
     draw(ctx, item, dist, alpha) {
       const { r } = this;
       const { world, dpr, worldTime } = r.game;
@@ -78,6 +88,7 @@
       this.world = world;
       this.v = v;
       this.dpr = dpr;
+      this.detail = r.game.quality.detail; // unter 1: gröbere Streifen auf schwachen Geräten
       this.side = item.side;
       this.base = item.centered ? 0 : item.side * (v.edgeM + item.off * v.spread);
       this.fog = r.bank.fogAt(dist);
@@ -158,9 +169,10 @@
       // Schräg gesehen wird das Bild vor allem in der Breite kleiner: Auflösung danach wählen, sonst flimmert es
       const squeeze = width / tall / ((source.width * (d1 - near)) / (d1 - d0) / source.height);
       const img = this._tex(key, tall * clamp(squeeze * 1.5, 0.3, 1));
-      const n = clamp(Math.ceil(width / (fine ? 7 : 12)), 1, fine ? 96 : 64);
+      const n = clamp(Math.ceil((width * this.detail) / (fine ? 7 : 12)), 1, fine ? 96 : 64);
       const step = (i) => 1 / (1 / near + ((1 / d1 - 1 / near) * i) / n);
-      if (fine) this._outline(low, high, step, n);
+      const crisp = fine && this.detail === 1;
+      if (crisp) this._outline(low, high, step, n);
       let prevU = (near - d0) / (d1 - d0);
       for (let i = 1; i <= n; i++) {
         const d = step(i);
@@ -174,7 +186,7 @@
           const topX = highR[0] - highL[0];
           const topY = highR[1] - highL[1];
           const twist = Math.hypot(lowR[0] - lowL[0] - topX, lowR[1] - lowL[1] - topY);
-          const bands = clamp(Math.ceil(twist / (fine ? 1.2 : 3)), 1, 10);
+          const bands = clamp(Math.ceil((twist * this.detail) / (fine ? 1.2 : 3)), 1, 10);
           const sx = ul * img.width;
           const sw = Math.max(0.01, (ur - ul) * img.width);
           const sh = img.height / bands;
@@ -210,7 +222,7 @@
         b = e;
         prevU = u;
       }
-      if (fine) this.ctx.restore();
+      if (crisp) this.ctx.restore();
       this._reset();
     }
 
@@ -242,7 +254,7 @@
       if (!source) return;
       const wide = (x1 - x0) * a[2];
       const img = this._tex(key, (wide / source.width) * source.height * clamp((tall / wide) * (source.width / source.height) * 1.8, 0.3, 1));
-      const n = clamp(Math.ceil(tall / 4), 1, 48);
+      const n = clamp(Math.ceil((tall * this.detail) / 4), 1, 48);
       // Außen bilden die Zeilen kleine Stufen, der genaue Umriss schneidet sie ab
       const { ctx, side } = this;
       const crisp = wide > 60;
@@ -286,7 +298,7 @@
       if (!source) return;
       const wide = w * a[2];
       const img = this._tex(key, (wide / source.width) * source.height * clamp((tall / wide) * (source.width / source.height) * 1.6, 0.3, 1));
-      const n = clamp(Math.ceil(tall / 5), 1, 48);
+      const n = clamp(Math.ceil((tall * this.detail) / 5), 1, 48);
       let far = b;
       for (let i = 1; i <= n; i++) {
         const t = i / n; // 0 am First, 1 an der Traufe

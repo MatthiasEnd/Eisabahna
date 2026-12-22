@@ -46,12 +46,27 @@
   const Ulm = window.EisebahneUlm;
   // Alles, was fest zur Strecke gehört, in der Reihenfolge einer Runde
   const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
-  const MAX_DPR = 2; // mehr als doppelte Pixeldichte sieht man bei dem Tempo nicht
+  const MAX_PIXELS = 8e6; // Obergrenze der Bildfläche, nur für sehr große, hochauflösende Bildschirme
+  /**
+   * Qualitätsstufen, von schön bis sparsam. Jedes Gerät beginnt oben, _watchFrameRate steigt bei Bedarf ab.
+   * dpr: Bildpunkte je CSS-Pixel (mehr als 2 sieht man bei dem Tempo nicht), ground: dasselbe für den Boden, sharp: seine Schärfe in der Ferne,
+   * detail: Feinheit der räumlichen Bauten, simple: einfaches Licht, keine winzigen Pflanzen in der Ferne
+   */
+  const QUALITY = [
+    { dpr: 2, ground: 1.6, sharp: 8, detail: 1, simple: false },
+    { dpr: 1.5, ground: 1.2, sharp: 8, detail: 1, simple: false },
+    { dpr: 1.5, ground: 0.9, sharp: 2, detail: 0.5, simple: false },
+    { dpr: 1.2, ground: 0.75, sharp: 2, detail: 0.5, simple: true },
+    { dpr: 1, ground: 0.6, sharp: 1, detail: 0.35, simple: true },
+    { dpr: 0.75, ground: 0.5, sharp: 1, detail: 0.35, simple: true }
+  ];
+  const QUALITY_KEY = "eisebahne-quality";
+  const QUALITY_DAYS = 7; // danach bekommt das Gerät wieder die volle Qualität angeboten
 
   class EisebahneRunner {
     constructor() {
       this.canvas = document.getElementById("game-canvas");
-      this.ctx = this.canvas.getContext("2d");
+      this.ctx = this.canvas.getContext("2d", { alpha: false });
       this.sound = new window.SoundEngine();
       this.sound.onStateChange = () => this._syncMuteButtons();
       this.world = new window.EisebahneWorld();
@@ -129,7 +144,8 @@
       this.frameTime = 1 / 60;
       this.timeDebt = 0;
       this.slowFrames = 0;
-      this.maxDpr = MAX_DPR;
+      this.qualityLevel = this._loadQuality();
+      this.quality = QUALITY[this.qualityLevel];
       this.watchFrames = true;
       this.worldTime = 0;
       this.zSpeed = 0.28;
@@ -203,7 +219,7 @@
       this._updateHighscoreNote();
       this._setCalm(this._loadCalm(), true);
       this._bindEvents();
-      this._resize();
+      this._applyQuality();
       this._buildStartScene();
       this._syncMuteButtons();
 
@@ -302,7 +318,7 @@
       const rect = this.canvas.getBoundingClientRect();
       this.w = Math.max(300, rect.width || window.innerWidth);
       this.h = Math.max(300, rect.height || window.innerHeight);
-      this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
+      this.dpr = Math.min(window.devicePixelRatio || 1, this.quality.dpr, Math.sqrt(MAX_PIXELS / (this.w * this.h)));
       this.canvas.width = Math.round(this.w * this.dpr);
       this.canvas.height = Math.round(this.h * this.dpr);
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -1029,20 +1045,31 @@
     }
 
     _updateHUD() {
-      this.hudScore.textContent = String(this.score);
-      this.hudBrezels.textContent = String(this.brezels);
+      // Nur anfassen, was sich sichtbar ändert: Jede Zuweisung lässt den Browser die Anzeige neu zeichnen
+      const pct = Math.max(0, Math.min(1, this.lapDistance / LAP_DISTANCE));
+      const state = [this.score, this.brezels, this.multiplier, this.lives, this.stationIndex, this.lap, pct.toFixed(3)].join();
+      if (state === this.hudState) return;
+      this.hudState = state;
+      const write = (el, text) => {
+        if (el.textContent !== text) el.textContent = text;
+      };
+      write(this.hudScore, String(this.score));
+      write(this.hudBrezels, String(this.brezels));
       if (this.multiplier > 1) {
-        this.hudMult.textContent = `×${this.multiplier}`;
+        write(this.hudMult, `×${this.multiplier}`);
         this.hudMult.classList.remove("hidden");
       } else {
         this.hudMult.classList.add("hidden");
       }
-      this.hudLives.textContent = "♦".repeat(this.lives) + "◇".repeat(Math.max(0, 3 - this.lives));
-      const pct = Math.max(0, Math.min(1, this.lapDistance / LAP_DISTANCE));
-      this.routeFill.style.width = `${pct * 100}%`;
-      this.routeGoat.style.left = `${pct * 100}%`;
+      write(this.hudLives, "♦".repeat(this.lives) + "◇".repeat(Math.max(0, 3 - this.lives)));
+      const at = `${(pct * 100).toFixed(1)}%`;
+      if (at !== this.hudAt) {
+        this.hudAt = at;
+        this.routeFill.style.width = at;
+        this.routeGoat.style.left = at;
+      }
       const baseName = STATIONS[this.stationIndex].name;
-      this.hudStationName.textContent = this.lap > 1 ? `Runde ${this.lap} · ${baseName}` : baseName;
+      write(this.hudStationName, this.lap > 1 ? `Runde ${this.lap} · ${baseName}` : baseName);
       this.routeDots.forEach((dot, idx) => {
         dot.classList.toggle("reached", idx < STATIONS.length && pct >= STATIONS[idx].progress - 0.004);
       });
@@ -2248,11 +2275,12 @@
     _loop(ts) {
       requestAnimationFrame((next) => this._loop(next));
       if (!this.lastTime) this.lastTime = ts;
-      const raw = Math.min(0.05, Math.max(0.001, (ts - this.lastTime) / 1000));
+      const gap = (ts - this.lastTime) / 1000;
+      const raw = Math.min(0.05, Math.max(0.001, gap));
       this.lastTime = ts;
       this._update(this._steadyStep(raw));
       this.renderer.render(this.ctx);
-      this._watchFrameRate(raw);
+      this._watchFrameRate(gap);
     }
 
     /**
@@ -2268,24 +2296,75 @@
       return dt + fix;
     }
 
-    /** Schafft das Gerät keine flüssigen Bilder, lieber etwas weniger Auflösung als Ruckeln. */
-    _watchFrameRate(raw) {
-      if (!this.watchFrames || this.mode !== "playing" || document.hidden) return;
-      if (raw > 1 / 45) this.slowFrames += raw > 1 / 24 ? 3 : 1;
+    // --- Qualitätsstufen ----------------------------------------------------------------------
+    _loadQuality() {
+      try {
+        const { level, at } = JSON.parse(localStorage.getItem(QUALITY_KEY)) || {};
+        if (Number.isInteger(level) && QUALITY[level] && Date.now() - at < QUALITY_DAYS * 864e5) return level;
+      } catch {}
+      return 0;
+    }
+
+    _saveQuality() {
+      try {
+        if (this.qualityLevel === 0) localStorage.removeItem(QUALITY_KEY);
+        else localStorage.setItem(QUALITY_KEY, JSON.stringify({ level: this.qualityLevel, at: Date.now() }));
+      } catch {}
+    }
+
+    _applyQuality() {
+      this.quality = QUALITY[this.qualityLevel];
+      this.renderer.ground.maxScale = this.quality.ground;
+      this.renderer.ground.sharpness = this.quality.sharp;
+      document.body.classList.toggle("plain", this.quality.simple);
+      this._resize();
+      this.settling = 30; // die Umstellung selbst kostet ein paar Bilder, die nicht zählen
+    }
+
+    /** Nächste Stufe, die auf diesem Bildschirm wirklich etwas ändert, oder -1. */
+    _nextQuality() {
+      const screen = window.devicePixelRatio || 1;
+      const look = ({ dpr, ground, sharp, detail, simple }) => [Math.min(screen, dpr), Math.min(screen, dpr, ground), sharp, detail, simple].join();
+      const now = look(this.quality);
+      for (let i = this.qualityLevel + 1; i < QUALITY.length; i++) if (look(QUALITY[i]) !== now) return i;
+      return -1;
+    }
+
+    /** Schafft das Gerät keine flüssigen Bilder, lieber etwas weniger Feinheit als Ruckeln. gap: Sekunden seit dem letzten Bild. */
+    _watchFrameRate(gap) {
+      if (!this.watchFrames || this.mode !== "playing" || document.hidden || gap > 1) return;
+      if (this.settling > 0) {
+        this.settling -= Math.max(1, gap * 30); // höchstens eine Sekunde
+        this.slowSum = this.slowCount = 0;
+        return;
+      }
+      this.slowSum += gap;
+      this.slowCount++;
+      if (gap > 1 / 45) this.slowFrames += gap > 1 / 9 ? 12 : gap > 1 / 24 ? 3 : 1;
       else this.slowFrames = Math.max(0, this.slowFrames - 0.5);
-      if (this.slowFrames < 80) return;
+      if (this.slowFrames < 60) return;
+      const pace = this.slowSum / this.slowCount; // mittlerer Bildabstand auf dieser Stufe
       this.slowFrames = 0;
-      if (this.dpr > 1) {
-        this.slowSince = this.slowSince || this.frameTime;
-        this.maxDpr = Math.max(1, this.dpr - 0.5);
-        this._resize();
-      } else if (this.slowSince && this.frameTime > this.slowSince * 0.9 && this.frameTime < 1 / 24) {
-        // Weniger Auflösung hat nichts gebracht: Das Gerät drosselt selbst (Stromsparmodus) → volle Schärfe
-        this.maxDpr = MAX_DPR;
-        this.watchFrames = false;
-        this._resize();
+      this.firstPace = this.firstPace || pace;
+
+      const { ground } = this.renderer;
+      const next = this._nextQuality();
+      if (pace > 1 / 9 && !ground.failed) {
+        // So langsam ist nur ein Gerät, das den Boden ohne Grafikkarte rechnet: Dort ist der gezeichnete Boden schneller
+        ground.failed = true;
+        this.settling = 30;
+      } else if (next >= 0) {
+        this.qualityLevel = next;
+        this._applyQuality();
+        this._saveQuality();
       } else {
-        this.renderer.ground.simplify(this.frameTime);
+        this.watchFrames = false;
+        // Hat keine Stufe geholfen, drosselt das Gerät selbst (Stromsparmodus mit 30 Bildern) → wieder volle Schärfe
+        if (this.qualityLevel > 0 && pace > this.firstPace * 0.9 && pace < 1 / 24) {
+          this.qualityLevel = 0;
+          this._applyQuality();
+          this._saveQuality();
+        }
       }
     }
   }

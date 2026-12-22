@@ -382,6 +382,11 @@ body {
   z-index: 20;
 }
 
+/* Schwache Geräte: Weichzeichnen über dem laufenden Bild ist teuer */
+.plain .overlay {
+  backdrop-filter: none;
+}
+
 .parchment-card {
   position: relative;
   width: min(560px, 100%);
