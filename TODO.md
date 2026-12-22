@@ -3,8 +3,8 @@
 Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebahne“**:
 
 ## 1. Kombo- & Serien-Multiplikator
-- [x] **Sammel- & Sprung-Kombo (`×1` – `×4`)**: Aufeinanderfolgende *Brezeln*, `Hopp!`- oder `Duck!`-Boni ohne Treffer steigern den Multiplikator.
-- [x] **Kombo-Anzeige im HUD**: Kupferstich-Plakette (`×2`–`×4`) neben dem Punktestand + eigener Brezel-Zähler (`🥨`).
+- [x] **Sammel- & Sprung-Kombo (`×1` – `×8`)**: Aufeinanderfolgende *Brezeln*, `Hopp!`- oder `Duck!`-Boni ohne Treffer steigern den Multiplikator.
+- [x] **Kombo-Anzeige im HUD**: Kupferstich-Plakette (`×2`–`×8`) neben dem Punktestand + eigener Brezel-Zähler (`🥨`).
 - [ ] **Risiko-Belohnung**: Knappe Ausweichmanöver („Knapp!“) lösen ein kurzes fröhliches *Määh!* und extra Gold-Funken aus.
 
 ## 2. Visuelle Abwechslung zwischen den 5 Stationen

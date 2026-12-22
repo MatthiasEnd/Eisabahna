@@ -11,6 +11,9 @@
   const CASK_IMG_H = 162;
   const CASK_LEN = CASK_IMG_H * 0.82;
   const CASK_RADIUS = CASK_IMG_H * 0.3;
+  // Das große Fass: so viel größer steht es auf dem Gleis und hält es das Bäurle
+  const BARREL_SIZE = 1.85;
+  const BARREL_HELD = 1.4;
   const { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TURN_ANGLE, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
   const Site = window.EisebahneSite;
   const Sheep = window.EisebahneSheep;
@@ -824,8 +827,9 @@
       ctx.drawImage(img, -fw * 0.5, bodyY - fh * 0.9, fw, fh);
 
       // Fass in den Händen, solange es noch nicht fliegt
-      const scale = this._caskScale(WAGON_Z);
-      const held = this._tossHold(m);
+      const size = cask.kind === "barrel" ? BARREL_HELD : 1;
+      const scale = this._caskScale(WAGON_Z) * size;
+      const held = this._tossHold(m) + CASK_RADIUS * scale * (1 - 1 / size);
       const caskW = CASK_LEN * scale;
       const caskR = CASK_RADIUS * scale;
       const caskY = lerp(sill + caskR * 1.2, -held, lift) - back * 3 * u;
@@ -1073,7 +1077,7 @@
         fade = clamp((e.z - 0.04) / 0.08, 0, 1);
       } else if (e.type === "high_obstacle") {
         fade = clamp((e.z - WAGON_Z) / 0.06, 0, 1);
-      } else if (e.lane === 0 && e.kind === "cask") {
+      } else if (e.lane === 0 && (e.kind === "cask" || e.kind === "barrel")) {
         fade = e.flight ? 1 : 0; // bis zum Abwurf hält es das Bäurle
       } else if (e.lane === 0) {
         fade = clamp((e.z - (WAGON_Z - 0.01)) / 0.08, 0, 1);
@@ -1109,6 +1113,10 @@
         this._drawCask(ctx, e, s, dist);
         return;
       }
+      if (e.kind === "barrel") {
+        this._drawBarrel(ctx, e, s, dist);
+        return;
+      }
       this._groundShadow(ctx, s, e.kind === "buffer_stop" ? 96 : 76, dist, 1);
       const img = g.images[e.kind];
       if (!img) return;
@@ -1142,6 +1150,30 @@
       ctx.translate(0, -(CASK_RADIUS * 0.96 + up) * s);
       ctx.rotate(Math.PI * 0.5 + turn);
       this._caskAt(ctx, s, dist);
+    }
+
+    /** Großes Fass: überschlägt sich im Flug, kommt hochkant auf und wackelt kurz nach. */
+    _drawBarrel(ctx, e, s, dist) {
+      const g = this.game;
+      if (!g.images.cask || !e.flight) return;
+      const { phase, u } = g._caskFlight(e);
+      const hop = u * (1 - u) * 4;
+      let size = BARREL_SIZE;
+      let turn = 0;
+      let up = 0;
+      if (phase === 0) {
+        size = lerp(BARREL_HELD, BARREL_SIZE, smooth(0, 0.8, u));
+        turn = -Math.PI * 1.5 * (1 - u); // von quer über dem Kopf bis aufrecht
+        up = (this._tossHold(g._wagonMetrics()) / this._caskScale(WAGON_Z) - CASK_RADIUS) * (1 - u * u) + hop * 26;
+      } else if (phase < 3) {
+        up = hop * (phase === 1 ? 26 : 8);
+        turn = hop * (phase === 1 ? 0.09 : -0.04);
+      }
+      const high = clamp(up / 220, 0, 1);
+      this._groundShadow(ctx, s, 96 * (1 - high * 0.3), dist, 1 - high * 0.6);
+      ctx.translate(0, -(CASK_LEN * 0.5 * size * 0.97 + up) * s);
+      ctx.rotate(turn);
+      this._caskAt(ctx, s * size, dist);
     }
 
     _drawCollectible(ctx, e, s, dist) {

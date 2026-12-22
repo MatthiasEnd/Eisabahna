@@ -9,8 +9,8 @@ Ein humorvoller **2D Third-Person Station-Runner** (Minion-Rush-Perspektive) im 
 Du spielst **’s Böckle**, das mit seinem roten Lederhalsband hinten an der schwäbischen Eisenbahn angebunden ist. Die Strecke rast dir über 3 Spuren entgegen:
 
 - **5 Stationen im Endlos-Modus:** *Stuegert → Ulm → Biberach → Durlesbach → Meckebeure*, wie auf der echten Strecke (läuft in Runden weiter, solange die Kraft reicht)
-- **Ausweichen, Springen & Ducken:** Prellböcke auf den Seitenspuren, liegende Holzfässer, Fässer, die das Bäurle aus dem letzten Waggon aufs Gleis wirft, Reisekoffer, E-Bike-Opa auf den Seitenwegen und die wütende Oma mit fliegendem Nudelholz
-- **Sammeln (Subway-Surfers-Stil):** *Brezel*-Reihen, Diagonalen & Sprung-Bögen (inkl. ansteigender Tonleiter & Kombo-Multiplikator `×1`–`×4`) sowie *Fuader*-Strohballen für `+1 Kraft` (Heilung)
+- **Ausweichen, Springen & Ducken:** Prellböcke auf den Seitenspuren, liegende Holzfässer, Fässer, die das Bäurle aus dem letzten Waggon aufs Gleis wirft, das große, hochkant stehende Fass in der Mitte (zu hoch zum Springen), Reisekoffer, E-Bike-Opa auf den Seitenwegen und die wütende Oma mit fliegendem Nudelholz
+- **Sammeln (Subway-Surfers-Stil):** *Brezel*-Reihen, Diagonalen & Sprung-Bögen (inkl. ansteigender Tonleiter & Kombo-Multiplikator `×1`–`×8`) sowie *Fuader*-Strohballen für `+1 Kraft` (Heilung)
 - **Details:** Der *Bäurle* schaut bei jedem Zugpfiff wippend aus dem Waggonfenster und pafft Dampfwölkchen aus seiner Pfeife
 - **Finale:** *„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“*
 

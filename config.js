@@ -364,6 +364,7 @@
     OBSTACLE_SPECS: {
       buffer_stop: { jumpable: false, dzHit: 0.068 },
       cask: { jumpable: true, dzHit: 0.068 },
+      barrel: { jumpable: false, dzHit: 0.068 },
       suitcase: { jumpable: true, dzHit: 0.068 },
       bicyclist: { jumpable: false, dzHit: 0.072 }
     },
@@ -372,7 +373,7 @@
     CALM_KEY: "eisebahne_calm_camera",
     // Eine Runde von Schtuegert bis Schtuegert. Größer heißt: mehr Landschaft zwischen den Bahnhöfen
     LAP_DISTANCE: 130000,
-    // Nach dieser Strecke ist das volle Anfangstempo erreicht, danach steigt es nur noch langsam
+    // Nach dieser Strecke ist die Grundschwierigkeit erreicht, danach steigt sie langsamer, aber ohne Ende
     RAMP_DISTANCE: 19000,
     // Spiel-Tiefe z: wächst mit konstantem Tempo auf die Kamera zu (Ziege bei PLAYER_Z)
     PLAYER_Z: 0.93,
@@ -396,10 +397,14 @@
     DUCK_DURATION: 0.64,
     DUCK_BUFFER_WINDOW: 0.12,
 
+    // Kombo-Punkte, ab denen der Faktor auf 2, 3, 4 … steigt
+    COMBO_STEPS: [10, 24, 42, 65, 95, 130, 175],
+
     // Fasswurf des Bäurles: Ausholen vor dem Abwurf, Nachschwung danach (Sekunden)
     TOSS_WINDUP: 0.8,
     TOSS_FOLLOW: 0.6,
 
+    BARREL_QUOTES: ["Obacht, groß’s Fass!", "Obacht! Uf d’ Seit!"],
     TOSS_QUOTES: ["Obacht!", "Hoppla!", "Vorsicht, Fass!", "Weg do!"],
     HIT_QUOTES: ["Määh!", "Autsch!", "Uff!", "Heilandzack!", "Hoppala!"],
     GRANDMA_QUOTES: ["Du Lomp!", "Wart no!", "Sapperlot!", "Saga mol!"],

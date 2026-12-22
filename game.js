@@ -30,6 +30,8 @@
     TOSS_WINDUP,
     TOSS_FOLLOW,
     TOSS_QUOTES,
+    BARREL_QUOTES,
+    COMBO_STEPS,
     HIT_QUOTES,
     GRANDMA_QUOTES,
     ROLLING_PIN_HIT_QUOTES,
@@ -46,6 +48,10 @@
   const Ulm = window.EisebahneUlm;
   // Alles, was fest zur Strecke gehört, in der Reihenfolge einer Runde
   const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
+  /** Fallende oder steigende Kurve von `from` (Anfang) gegen `to`, ohne es je zu erreichen: So wird es immer schwerer. */
+  const ease = (from, to, difficulty, rate) => to + (from - to) * Math.exp(-difficulty * rate);
+  /** Fässer auf dem mittleren Gleis kommen immer aus dem Waggonfenster. */
+  const isTossed = (e) => e.lane === 0 && (e.kind === "cask" || e.kind === "barrel");
   const MAX_PIXELS = 8e6; // Obergrenze der Bildfläche, nur für sehr große, hochauflösende Bildschirme
   /**
    * Qualitätsstufen, von schön bis sparsam. Jedes Gerät beginnt oben, _watchFrameRate steigt bei Bedarf ab.
@@ -197,6 +203,7 @@
       this.hayTimer = 9.0;
       this.bikeTimer = 8.5;
       this.ravenTimer = 16.0;
+      this.barrelTimer = 9.0;
       this.lastOpenLanes = [-1, 0, 1];
 
       // Finale
@@ -789,6 +796,7 @@
       this.hayTimer = 6.5;
       this.bikeTimer = 11.0;
       this.ravenTimer = 20.0 + Math.random() * 6.0;
+      this.barrelTimer = 7.0 + Math.random() * 4.0;
       this.lastOpenLanes = [-1, 0, 1];
       this.bump = 0;
       this._buildStartScene();
@@ -1077,7 +1085,7 @@
 
     _addComboStep(amount = 1) {
       this.comboStreak += amount;
-      const nextMult = Math.min(4, 1 + Math.floor(this.comboStreak / 10));
+      const nextMult = 1 + COMBO_STEPS.filter((at) => this.comboStreak >= at).length;
       if (nextMult > this.multiplier) {
         this.multiplier = nextMult;
         const gp = this._project(this.goat.laneX, PLAYER_Z);
@@ -1118,18 +1126,19 @@
 
     /** Punkte-Tempo (Streckeneinheiten pro Sekunde). */
     _speedAt(difficulty) {
-      return 275 + Math.min(440, Math.pow(difficulty, 1.12) * 172);
+      return this._zSpeedAt(difficulty) * 630;
     }
 
-    /** Fahrtempo in Spiel-Tiefe pro Sekunde: kinderfreundlicher Start, sanfte Steigerung über alle Runden. */
+    /** Fahrtempo in Spiel-Tiefe pro Sekunde: kinderfreundlicher Start, stete Steigerung über alle Runden. */
     _zSpeedAt(difficulty) {
-      return 0.435 + Math.min(0.7, Math.pow(difficulty, 1.12) * 0.32);
+      return ease(0.435, 1.42, difficulty, 0.55);
     }
 
     _spawnObstacle() {
       const difficulty = this._getDifficulty();
-      const doubleChance = difficulty > 0.28 ? Math.min(0.46, 0.1 + (difficulty - 0.28) * 0.22) : 0.04;
-      const count = Math.random() < doubleChance ? 2 : 1;
+      if (this.barrelTimer <= 0 && this._spawnBarrel(difficulty)) return;
+      if (difficulty > 1.5 && Math.random() < ease(0, 0.18, difficulty - 1.5, 0.3) && this._spawnWall()) return;
+      const count = Math.random() < ease(0.04, 0.66, difficulty, 0.35) ? 2 : 1;
 
       const reachableOpen = [-1, 0, 1].filter((lane) =>
         this.lastOpenLanes.some((prevOpen) => Math.abs(lane - prevOpen) <= 1)
@@ -1163,11 +1172,43 @@
         this.entities.push({ type: "obstacle", kind, lane, z: SPAWN_Z, hit: false });
 
         // Bei einzelnem überspringbarem Hindernis oft einen einladenden Brezel-Sprungbogen darüber setzen!
-        if (chosen.length === 1 && (kind === "cask" || kind === "suitcase") && Math.random() < 0.45) {
+        if (chosen.length === 1 && (kind === "cask" || kind === "suitcase") && Math.random() < (lane === 0 ? 0.15 : 0.6)) {
           this._spawnBrezelArcOver(lane, SPAWN_Z);
           this.collectTimer = Math.max(this.collectTimer, 1.0);
         }
       }
+    }
+
+    /** Ist weit vorne auf dieser Spur gerade noch etwas anderes unterwegs? */
+    _isLaneBusy(lane, reach) {
+      return this.entities.some((e) => e.lane === lane && e.z < SPAWN_Z + reach);
+    }
+
+    /** Das große Fass steht hochkant mitten im Gleis und ist zu hoch zum Springen: Wer in der Mitte läuft, muss zur Seite. */
+    _spawnBarrel(difficulty) {
+      if (this._isLaneBusy(0, 0.24)) return false;
+      const lanes = [0];
+      // Später steht manchmal auch noch eine Seite voll
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const reachable = this.lastOpenLanes.includes(-side) || this.lastOpenLanes.includes(0);
+      if (reachable && !this._isLaneBusy(side, 0.24) && Math.random() < ease(0, 0.5, difficulty, 0.3)) {
+        lanes.push(side);
+        this.entities.push({ type: "obstacle", kind: Math.random() < 0.5 ? "cask" : "suitcase", lane: side, z: SPAWN_Z, hit: false });
+      }
+      this.entities.push({ type: "obstacle", kind: "barrel", lane: 0, z: SPAWN_Z, hit: false });
+      this.lastOpenLanes = [-1, 0, 1].filter((l) => !lanes.includes(l));
+      this.barrelTimer = ease(12, 5, difficulty, 0.3) + Math.random() * 4;
+      return true;
+    }
+
+    /** Quer über alle Spuren liegt etwas: Ausweichen hilft nicht, aber jedes Stück lässt sich überspringen. */
+    _spawnWall() {
+      const lanes = [-1, 0, 1];
+      if (lanes.some((lane) => this._isLaneBusy(lane, 0.3))) return false;
+      for (const lane of lanes) this.entities.push({ type: "obstacle", kind: Math.random() < 0.5 ? "cask" : "suitcase", lane, z: SPAWN_Z, hit: false });
+      this.lastOpenLanes = lanes;
+      this.collectTimer = Math.max(this.collectTimer, 0.6);
+      return true;
     }
 
     /** z-Wert, den ein normal schnelles Objekt hätte, das gleichzeitig mit e bei der Ziege ankommt. */
@@ -1430,13 +1471,16 @@
       // Subway-Surfers-Brezelmuster: gerade Reihen (4-6) oder Spurwechsel-Diagonalen (4-5)
       const busy = new Set(this.entities.filter((e) => e.type === "obstacle" && e.z < SPAWN_Z + 0.36).map((e) => e.lane));
       const free = [-1, 0, 1].filter((l) => !busy.has(l));
-      if (free.length === 0) return;
+      // Das meiste liegt außen, wer nur in der Mitte läuft, geht fast leer aus
+      const outer = free.filter((l) => l !== 0);
+      if (free.length === 0 || (outer.length === 0 && Math.random() > 0.3)) return;
 
-      const startLane = free[Math.floor(Math.random() * free.length)];
+      const pool = outer.length && Math.random() < 0.88 ? outer : free;
+      const startLane = pool[Math.floor(Math.random() * pool.length)];
       const spacing = 0.085;
 
-      // 35% Spurwechsel-Diagonale, 65% gerade Coin-Reihe
-      if (Math.random() < 0.35 && free.length >= 2) {
+      // 25% Spurwechsel-Diagonale, sonst gerade Coin-Reihe
+      if (Math.random() < 0.25 && free.length >= 2) {
         const adj = free.filter((l) => Math.abs(l - startLane) === 1);
         const endLane = adj.length ? adj[Math.floor(Math.random() * adj.length)] : startLane;
         const count = 4 + (Math.random() < 0.5 ? 1 : 0);
@@ -1490,11 +1534,11 @@
 
     /** Hindernisse und Brezelreihen, die weit vorne auf die Strecke kommen. */
     _runTrackSpawns(dt, difficulty) {
+      this.barrelTimer -= dt;
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this._spawnObstacle();
-        const minGap = Math.max(0.84, 1.78 - Math.min(1.4, difficulty) * 0.52);
-        this.spawnTimer = minGap + Math.random() * 0.38;
+        this.spawnTimer = ease(1.7, 0.8, difficulty, 0.55) + Math.random() * 0.34;
       }
 
       this.collectTimer -= dt;
@@ -1687,19 +1731,19 @@
       // Spawns
       this._runTrackSpawns(dt, difficulty);
 
-      // Strohballen (Kraft-Heilung): häufiger bei Kraft < 3, selten als +50 Bonus bei voller Kraft
+      // Strohballen (Kraft-Heilung): anfangs häufig bei Kraft < 3 und mit der Zeit rarer, selten als +50 Bonus bei voller Kraft
       this.hayTimer -= dt;
       if (this.hayTimer <= 0) {
         const wanted = this.lives < 3 || Math.random() < 0.28;
         if (wanted && !this._spawnHayBale()) this.hayTimer = 0.2;
-        else this.hayTimer = this.lives < 3 ? 6.0 + Math.random() * 3.0 : 14 + Math.random() * 6;
+        else this.hayTimer = this.lives < 3 ? ease(8, 34, difficulty, 0.25) + Math.random() * 4.0 : 14 + Math.random() * 6;
       }
 
       // E-Bike-Opa auf den Seitenwegen (nur -1 / +1, nie in der Mitte)
       this.bikeTimer -= dt;
       if (this.bikeTimer <= 0) {
         this.bikeTimer = this.spawnBicyclist()
-          ? Math.max(9.5, 16.5 - Math.min(1.4, difficulty) * 3.8) + Math.random() * 4.0
+          ? ease(16.5, 7, difficulty, 0.3) + Math.random() * 4.0
           : 0.1;
       }
 
@@ -1712,7 +1756,7 @@
           this.ravenTimer = 0.08;
         } else if (!this.grandma.active && !hasHigh) {
           this.spawnAttackRaven();
-          this.ravenTimer = Math.max(13.5, 22.0 - Math.min(1.4, difficulty) * 4.0) + Math.random() * 5.0;
+          this.ravenTimer = ease(21, 9, difficulty, 0.25) + Math.random() * 5.0;
         } else {
           this.ravenTimer = 1.6;
         }
@@ -1762,7 +1806,7 @@
           if (this.goat.duckTimer > 0.05) {
             const pts = (isRaven ? 25 : 20) * this.multiplier;
             this.score += pts;
-            this._addComboStep(2);
+            this._addComboStep(e.lane === 0 ? 1 : 2);
             this.sound.playCollect("pretzel");
             this._addPopup(gp.x, gp.y - 96 * this.world.view.unit, `Duck! +${pts}`, "#2f5734");
             for (let i = 0; i < (isRaven ? 9 : 6); i++) {
@@ -1861,7 +1905,7 @@
           if (isJumping && spec.jumpable) {
             const pts = 15 * this.multiplier;
             this.score += pts;
-            this._addComboStep(2);
+            this._addComboStep(e.lane === 0 ? 1 : 2);
             this.sound.playCollect("pretzel");
             this._addPopup(gp.x, gp.y - 122 * this.world.view.unit, `Hopp! +${pts}`, "#2f5734");
             continue;
@@ -1996,7 +2040,7 @@
     _tossWithin(seconds) {
       if (this.toss) return true;
       const from = WAGON_Z - this.zSpeed * (seconds + TOSS_WINDUP);
-      return this.entities.some((e) => e.kind === "cask" && e.lane === 0 && e.z > from && e.z < WAGON_Z);
+      return this.entities.some((e) => isTossed(e) && e.z > from && e.z < WAGON_Z);
     }
 
     /**
@@ -2006,7 +2050,7 @@
     _updateToss(dt) {
       if (!this.toss) {
         const start = WAGON_Z - this.zSpeed * TOSS_WINDUP;
-        const cask = this.entities.find((e) => e.kind === "cask" && e.lane === 0 && e.z >= start && e.z < WAGON_Z);
+        const cask = this.entities.find((e) => isTossed(e) && e.z >= start && e.z < WAGON_Z);
         if (!cask) return;
         if (this.grandma.active) {
           // Das Fenster ist besetzt: dann liegt eben ein Koffer auf dem Gleis
@@ -2016,6 +2060,11 @@
         this.toss = { cask, t: -TOSS_WINDUP, fromPeek: this.farmer.active };
         this.farmer.active = false;
         this.farmer.nextIn = Math.max(this.farmer.nextIn, 2.5);
+        if (cask.kind === "barrel") {
+          // Vor dem großen Fass wird schon beim Ausholen gewarnt
+          this.sound.playWhistle(true);
+          this._tossShout(BARREL_QUOTES, "#9b4333");
+        }
         return;
       }
 
@@ -2026,13 +2075,14 @@
         // Fliegt rund eine halbe Sekunde und hüpft danach noch zweimal
         cask.flight = { landZ: WAGON_Z + Math.min(0.42, this.zSpeed * 0.55), bounces: 0 };
         this.sound.playRollingPinThrow();
-        if (Math.random() < 0.5) {
-          const wp = this._project(0, WAGON_Z);
-          const q = TOSS_QUOTES[Math.floor(Math.random() * TOSS_QUOTES.length)];
-          this._addPopup(wp.x, wp.y - this._wagonDrawHeight() * 1.12, q, "#7a5426");
-        }
+        if (cask.kind === "cask" && Math.random() < 0.5) this._tossShout(TOSS_QUOTES, "#7a5426");
       }
       if (this.toss.t >= TOSS_FOLLOW) this.toss = null;
+    }
+
+    _tossShout(quotes, color) {
+      const wp = this._project(0, WAGON_Z);
+      this._addPopup(wp.x, wp.y - this._wagonDrawHeight() * 1.12, quotes[Math.floor(Math.random() * quotes.length)], color);
     }
 
     /** Höhe eines geworfenen Fasses über den Schwellen: 1 = Hand des Bäurles, dazu Fortschritt der Flugphase. */
