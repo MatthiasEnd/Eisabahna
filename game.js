@@ -342,10 +342,10 @@
         world.place({ kind: "ulmChurch", side: 1, S: S + 118, off: 30, size: 1.5, far: 420, reach: 90, clear: 150, wideOnly: true });
         return;
       }
-      world.place({ kind: "station_shed", side, S, off: 3.4, size: 1, far: 260, reach: 15, clear: 30, flip: side > 0 ? -1 : 1 });
+      if (index > 0) world.place({ kind: "station_shed", side, S, off: 3.4, size: 1, far: 260, reach: 15, clear: 30, flip: side > 0 ? -1 : 1 });
       // Ortsschild immer rechts, links stehen die Telegrafenmasten davor
       world.place({ kind: "sign", side: 1, S: S - 9, off: 0.25, far: 200, reach: 5, clear: 14, name: STATIONS[index].name });
-      // Rund um Schtuegert wird gebaut: Großbaustelle „Stuttgart 21“
+      // In Schtuegert steht der Hauptbahnhof, davor die Großbaustelle „Stuttgart 21“
       if (index === 0) {
         const S0 = S - 17;
         world.placeSite({ from: S0 + Site.FROM, to: S0 + Site.TO, reach: Site.REACH, parts: Site.layout(S0, world.view.spread < 0.7) });

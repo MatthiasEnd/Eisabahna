@@ -30,8 +30,9 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Eine Kamera für alles ([world.js](world.js)):** Boden, Schienen, Bäume, Dörfer, Albberge und Hindernisse werden in Metern gerechnet und durch dieselbe Lochkamera gezeichnet. Alles läuft auf einen gemeinsamen Fluchtpunkt zu, Nahes zieht schnell vorbei, Fernes langsam, und der Himmel schwenkt in Kurven mit
 - **Ruhig fürs Auge:** Die Landschaft taucht weit vorne aus dem Dunst auf, statt neben dem Waggon aufzuploppen. Die Kamera wackelt nie, bei Treffern schüttelt es nur ’s Böckle. Wer empfindlich ist, schaltet unter *Einschdellunga* die **Ruhige Kamera** ein (bei „Bewegung reduzieren“ im Betriebssystem automatisch an)
 - **Bodenebene per Shader ([ground.js](ground.js)):** Wiesen, Felder, Schotter und Schwellen mit Mipmaps und leichter Bewegungsunschärfe gegen Flimmern. Ohne WebGL oder auf schwachen Geräten springt ein einfacher gezeichneter 2D-Boden ein
-- **Großbaustelle Stuttgart 21 ([site.js](site.js)):** Jede Runde beginnt mitten auf der Baustelle. Dampfkran, Dampframme, Gerüstturm, Bauleitung und Materiallager stehen als einzelne Bauteile in echter Tiefe an der Strecke. Der Rammbär schlägt, die Kranlast pendelt, die Fahnen wehen und aus den Schloten steigt Kohlenrauch
-- **Räumliche Körper ([props.js](props.js)):** Kisten, Balkenstapel, Stahlträger, Absperrungen und der ganze Ulmer Bahnhof sind keine flachen Bilder, sondern Quader und Flächen, die Punkt für Punkt durch die Kamera gerechnet werden. Deshalb stehen sie aus jeder Entfernung fest auf dem Boden und drehen beim Vorbeifahren ihre Seite ins Bild
+- **Hauptbahnhof Stuttgart ([station.js](station.js)):** Links neben der Abfahrt steht der Bau von Paul Bonatz mit Bogenhalle, Seitenbau und Uhrturm, auf dem sich der Stern dreht. Die Fassaden sind aus zwei schrägen Zeichnungen gerade gerechnet und als räumlicher Bau wieder aufgestellt, deshalb stimmt die Perspektive während der ganzen Vorbeifahrt
+- **Großbaustelle Stuttgart 21 ([site.js](site.js)):** Vor dem Hauptbahnhof liegt die Baugrube, jede Runde beginnt mitten darin. Dampfkran, Dampframme, Gerüstturm, Bauleitung und Materiallager stehen als einzelne Bauteile in echter Tiefe an der Strecke. Der Rammbär schlägt, die Kranlast pendelt, die Fahnen wehen und aus den Schloten steigt Kohlenrauch
+- **Räumliche Körper ([props.js](props.js)):** Kisten, Balkenstapel, Stahlträger, Absperrungen und die Bahnhöfe von Stuttgart und Ulm sind keine flachen Bilder, sondern Quader und Flächen, die Punkt für Punkt durch die Kamera gerechnet werden. Deshalb stehen sie aus jeder Entfernung fest auf dem Boden und drehen beim Vorbeifahren ihre Seite ins Bild
 - **Hauptbahnhof Ulm ([station.js](station.js)):** Empfangsgebäude aus Sandstein, zwei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster
 - **Biberach und das Jordanbad ([spa.js](spa.js)):** Hinter dem Bahnhof *Biberach* ragt die Stadtpfarrkirche St. Martin auf. Gut zehn Sekunden später fährt der Zug mitten durch die Saunalandschaft des Jordanbads, mit Saunahäusern, dampfenden Becken, Badegästen auf dem Holzdeck und einem Bademeister, der sein Handtuch schwingt
 - **Weite Fahrt über die Schwäbische Alb:** Am Horizont steht durchgehend der Albtrauf mit seinen weißen Felsen. Davor liegen weite Felder, Wacholderheiden mit Schafherden und Kalkfelsen, Streuobstwiesen und einzelne Waldstücke. Zwischen zwei Bahnhöfen fährt man fast 600 m, am Anfang gut eine Minute lang. Was wie oft an der Strecke steht, regeln die `REGIONS` in [world.js](world.js), die Länge einer Runde `LAP_DISTANCE` in [config.js](config.js)
@@ -65,6 +66,12 @@ Die Bauteile der Baustelle in `assets/web/site/` schneidet ein zweites Skript au
 python3 scripts/build_site.py
 ```
 
+Die Fassaden des Stuttgarter Hauptbahnhofs entzerrt `scripts/build_hauptbahnhof.py` aus `stuttgart_station.png` und `stuttgart_station_2.png`:
+
+```bash
+python3 scripts/build_hauptbahnhof.py
+```
+
 Turm, Flügel und Nabe des Windrads entstehen genauso aus `windmill_tower.png` und `windmill_rotor.png`:
 
 ```bash
@@ -95,7 +102,7 @@ python3 scripts/build_alb.py
 ├── world.js         # Kamera, Kurven & Landschaft entlang der Strecke
 ├── site-parts.js    # Maße der Baustellenteile (erzeugt)
 ├── props.js         # Räumliche Körper: Kisten, Balken, Absperrungen, Hausflächen
-├── station.js       # Hauptbahnhof Ulm: Gebäude, Bahnsteige & Halle
+├── station.js       # Hauptbahnhöfe Stuttgart & Ulm
 ├── site.js          # Großbaustelle Stuttgart 21: Aufstellplan & bewegte Teile
 ├── spa-parts.js     # Maße von Kirche, Saunahäusern & Badegästen (erzeugt)
 ├── spa.js           # Jordanbad: Aufstellplan, wedelnder Bademeister & Dampf

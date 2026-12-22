@@ -12,7 +12,7 @@
   const { clamp } = window.EisebahneWorldSpecs;
   const NEAR = 1.7;
 
-  /** Quader mit den Bildern front, side und top (jedes darf fehlen). */
+  /** Quader mit den Bildern front, side und top (jedes darf fehlen). fine: true zeichnet hohe Wände mit strengen Linien feiner. */
   const box = (x, y, z, w, h, l, front, side, top) => ({ type: "box", x, y, z, w, h, l, front, side, top });
   /** Schräge Fläche längs der Strecke zwischen den Kanten low und high, je [x, y]. */
   const sheet = (img, low, high, z, l) => ({ type: "sheet", img, low, high, z, l });
@@ -123,7 +123,7 @@
       const top = p.y + p.h;
       if (p.top && top < this.v.camH) this._flat(p.top, p.x, p.x + p.w, top, d0, d1);
       if (p.under) this._flat(p.under, p.x, p.x + p.w, p.y, d0, d1);
-      if (p.side) this._sheet(p.side, [p.x, p.y], [p.x, top], d0, d1);
+      if (p.side) this._sheet(p.side, [p.x, p.y], [p.x, top], d0, d1, p.fine);
       if (p.front && d0 > NEAR) {
         const a = this._at(p.x, top, d0);
         const b = this._at(p.x + p.w, p.y, d0);
@@ -136,8 +136,9 @@
      * Fläche längs der Strecke: Wand, Dachschräge oder Glasdach. low und high sind Unter- und Oberkante als [x, y].
      * Streifen quer zur Strecke geben die Perspektive, jeder ist noch einmal so oft unterteilt, dass die
      * Parallelogramme höchstens einen Punkt neben der wahren Fläche liegen. Sonst bekämen schräge Linien Treppen.
+     * fine: doppelt so genau, dazu schneidet der wahre Umriss Traufe und Sockel sauber ab.
      */
-    _sheet(key, low, high, d0, d1) {
+    _sheet(key, low, high, d0, d1, fine = false) {
       const near = Math.max(NEAR, d0);
       const source = this.r.game.images[key];
       if (!source || d1 <= near) return;
@@ -153,10 +154,12 @@
       // Schräg gesehen wird das Bild vor allem in der Breite kleiner: Auflösung danach wählen, sonst flimmert es
       const squeeze = width / tall / ((source.width * (d1 - near)) / (d1 - d0) / source.height);
       const img = this._tex(key, tall * clamp(squeeze * 1.5, 0.3, 1));
-      const n = clamp(Math.ceil(width / 12), 1, 64);
+      const n = clamp(Math.ceil(width / (fine ? 7 : 12)), 1, fine ? 96 : 64);
+      const step = (i) => 1 / (1 / near + ((1 / d1 - 1 / near) * i) / n);
+      if (fine) this._outline(low, high, step, n);
       let prevU = (near - d0) / (d1 - d0);
       for (let i = 1; i <= n; i++) {
-        const d = 1 / (1 / near + ((1 / d1 - 1 / near) * i) / n);
+        const d = step(i);
         const c = this._at(low[0], low[1], d);
         const e = this._at(high[0], high[1], d);
         const u = (d - d0) / (d1 - d0);
@@ -167,7 +170,7 @@
           const topX = highR[0] - highL[0];
           const topY = highR[1] - highL[1];
           const twist = Math.hypot(lowR[0] - lowL[0] - topX, lowR[1] - lowL[1] - topY);
-          const bands = clamp(Math.ceil(twist / 3), 1, 10);
+          const bands = clamp(Math.ceil(twist / (fine ? 1.2 : 3)), 1, 10);
           const sx = ul * img.width;
           const sw = Math.max(0.01, (ur - ul) * img.width);
           const sh = img.height / bands;
@@ -203,7 +206,25 @@
         b = e;
         prevU = u;
       }
+      if (fine) this.ctx.restore();
       this._reset();
+    }
+
+    /** Beschneidet auf den genauen Umriss einer Wand. Ober- und Unterkante folgen der Gleiskurve. */
+    _outline(low, high, step, n) {
+      const { ctx } = this;
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const [x, y] = this._at(high[0], high[1], step(i));
+        ctx.lineTo(x, y);
+      }
+      for (let i = n; i >= 0; i--) {
+        const [x, y] = this._at(low[0], low[1], step(i));
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.clip();
     }
 
     /** Waagrechte Fläche aus flachen Zeilen. Der linke Bildrand ist immer die Kante zum Gleis. */
@@ -273,7 +294,9 @@
       const h = p.h * px;
       const img = this._tex(p.img, h);
       if (!img) return;
-      const w = p.w ? p.w * px : (img.width / img.height) * h;
+      // spin: dreht sich um die Hochachse, von der Seite bleibt die Dicke des Rahmens sichtbar
+      const turn = p.spin ? Math.max(0.09, Math.abs(Math.cos(time * p.spin))) : 1;
+      const w = (p.w ? p.w * px : (img.width / img.height) * h) * turn;
       if (x + w < 0 || x - w > this.v.w) return;
       this.ctx.drawImage(img, x - w * 0.5, y - h, w, h);
       for (const [gx, gy, gr] of p.glow || []) this.r._lampGlow(this.ctx, x + gx * h, y - gy * h, gr * h, time);
