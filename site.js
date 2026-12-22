@@ -33,7 +33,7 @@
       load: { img: "siteCraneLoad", px: DATA.siteCraneLoad.px, at: DATA.siteCrane.pivot, pivot: DATA.siteCraneLoad.pivot },
       smoke: smoke("siteCrane", 0.05, 0.8)
     },
-    siteRam: { bear: { img: "siteRamBear", box: [...DATA.siteRam.bear, ...DATA.siteRam.bearEnd], stroke: 0.095 }, smoke: smoke("siteRam", 0.03, 0.6) },
+    siteRam: { bear: { img: "siteRamBear", box: [...DATA.siteRam.bear, ...DATA.siteRam.bearEnd], stroke: DATA.siteRam.stroke, rope: DATA.siteRam.rope }, smoke: smoke("siteRam", 0.03, 0.6) },
     siteTower: { smoke: smoke("siteTower", 0.024, 0.55) },
     siteHut: { smoke: smoke("siteHut", 0.05, 0.5) },
     siteLamp: { lamps: [lamp("siteLamp", "lamp", 0.1)] }
@@ -47,20 +47,22 @@
   // Namen ohne „site“ sind räumliche Körper aus props.js: Dort zählt die nahe Ecke, und Größe und Spiegelung entfallen.
   const L = -1;
   const R = 1;
+  // Auf schmalen Bildschirmen rücken die Abstände zusammen. Räumliche Körper enden deshalb vor dem nächsten Bild auf ihrer
+  // Seite, sonst liegt etwa ein Kieshaufen oben auf den Trägern.
   // Links vor dem Hauptbahnhof liegt nur Niedriges, damit er vom Start weg frei zu sehen ist. Schweres Gerät steht rechts.
   const PLAN = [
     // Einfahrt, sichtbar ab der zweiten Runde
     ["siteWarn", -13, R, 1.6],
     ["barrierPair", -12, L, 0.9],
-    ["siteGravel", -8, L, 3.4, 1.3],
+    ["siteGravel", -8, L, 1.2, 1.2],
     ["timber", -6, R, 2.6],
     // Rechts: Einfahrt, Bauleitung und Lager
     ["drums", 4.5, R, 4.4],
-    ["siteLamp", 11.5, R, 1.0],
+    ["siteLamp", 21, R, 1.0],
     ["siteGate", 16.5, R, 2.9],
     ["barrierLantern", 22.2, R, 0.9],
     ["crates", 24.2, R, 1.5],
-    ["girders", 27.5, R, 1.9],
+    ["girders", 25.7, R, 1.9],
     ["siteHut", 31, R, 6.2],
     ["siteBench", 37, R, 2.4],
     ["siteStores", 42, R, 5.2],
@@ -71,27 +73,32 @@
     ["crates", 5.2, L, 1.3],
     ["siteBarrow", 15, L, 2.2],
     ["barrierPair", 25.4, L, 0.9],
-    ["siteGravel", 30, L, 9, 1.7],
+    ["siteGravel", 30, L, 10.5, 1.7],
     ["siteLamp", 31.5, L, 1.1, 1, true],
     ["ties", 34.6, L, 1.5],
     ["tiesLow", 37.7, L, 1.7],
     ["barrierPair", 42.4, L, 0.9],
     ["timberCrate", 47, L, 2.4],
-    ["drums", 53, L, 2.4],
+    ["drums", 53, L, 1.4],
     ["crates", 58, L, 1.8],
-    ["siteShed", 63, L, 5.5],
+    ["siteShed", 63, L, 10.3],
+    ["siteGravel", 62.4, L, 10, 0.8],
+    ["siteGravel", 62.5, L, 16, 0.75, true],
     ["barrierLantern", 66, L, 0.9],
     ["girders", 71, L, 2.2],
-    ["siteGravel", 80, L, 7, 1.7],
+    ["siteGravel", 80, L, 10.5, 1.7],
     ["barrierPair", 86, L, 0.9],
     ["timber", 91, L, 2.4],
-    ["siteRam", 101, L, 7],
-    ["siteLamp", 105, L, 1.1, 1, true],
+    ["siteRam", 101, L, 10.5],
     ["siteBarrow", 110, L, 1.8],
     // Schweres Gerät
-    ["siteCrane", 60, R, 6.5],
-    ["girders", 63, R, 2.0],
+    ["siteCrane", 60, R, 4.5],
+    ["siteGravel", 59.4, R, 4.2, 0.8],
+    ["siteGravel", 59.3, R, 19.5, 1.1, true],
+    ["girders", 61.8, R, 2.0],
     ["siteShed", 68, R, 5.5, 1, true],
+    ["siteGravel", 67.4, R, 5.3, 0.75, true],
+    ["siteGravel", 67.5, R, 11.4, 0.8],
     ["siteBarrow", 73, R, 1.5, 1.05, true],
     ["siteTower", 80, R, 8, 1, true],
     ["ties", 84, R, 1.8],
@@ -103,13 +110,25 @@
     ["siteTower", 50, R, 24, 1, true],
     ["siteCrane", 88, R, 30, 1.05],
     ["siteRam", 120, R, 28],
-    ["siteCrane", 129, L, 12, 1, true],
+    ["siteCrane", 122, L, 11, 1, true],
+    // Die Laterne steht hinter dem Kran, sonst sähe es aus, als trüge sie die Last am Haken
+    ["siteLamp", 124.5, L, 1.1, 1, true],
     // Ortsende: Danach beginnt wieder die Landschaft
     ["siteExit", 119, R, 0.8]
   ];
 
   // Im Hochformat ist das Bild schmal: Das große Schild rückt weiter nach hinten, damit man es beim Start ganz lesen kann
   const NARROW_PLAN = PLAN.map((entry) => (entry[0] === "siteGate" ? ["siteGate", 21, R, 1.0, 0.8] : entry));
+
+  // Links der Strecke liegen zwei Gleise zwischen dem Kleinkram am Damm und dem Baufeld, im Hochformat ist nur für eines Platz
+  const SIDINGS = [5.2, 8.3];
+  const CARS = [[96, 0], [104.2, 0], [112.4, 0], [66, 1], [74.2, 1]]; // abgestellte Wagen: [Streckenmeter, Gleis]
+
+  /** Gleise neben der Strecke: Beide Laufspuren zweigen zuerst ab, dann die Nebengleise links. */
+  function tracks(S0, narrow) {
+    const lanes = [L, R].map((side) => ({ side, from: S0 - 120, to: S0 + 190 }));
+    return [...lanes, ...SIDINGS.slice(0, narrow ? 1 : 2).map((off, i) => ({ side: L, off, from: S0 - 86 + i * 8, to: S0 + 158 - i * 4 }))];
+  }
 
   /** Hauptbahnhof und alle Bauteile der Baustelle, deren Startpunkt bei Streckenmeter S0 liegt. */
   function layout(S0, narrow) {
@@ -118,7 +137,9 @@
       const big = SPECS[kind].h * size > 4;
       return { kind, S: S0 + at, side, off, size, flip: mirrored ? -1 : 1, far: big ? 290 : 190, phase: i * 1.7 };
     });
-    return [...Station.layout(S0 + STATION_AT), ...works];
+    // Auf schmalen Bildschirmen stünden die Wagen vor dem Baufeld im Weg
+    const cars = narrow ? [] : CARS.map(([at, track]) => Props.make("parkedCar", S0 + at, L, SIDINGS[track]));
+    return [...Station.layout(S0 + STATION_AT), ...works, ...cars];
   }
 
   // --- Bewegte Teile --------------------------------------------------------------------------------
@@ -186,8 +207,20 @@
     if (spec.bear) {
       const [x0, y0, x1, y1] = spec.bear.box;
       const img = part(spec.bear.img, (y1 - y0) * h);
-      const lift = ramLift(time + item.phase) * spec.bear.stroke * h;
-      if (img) ctx.drawImage(img, X(x0), Y(y0) - lift, (x1 - x0) * w, (y1 - y0) * h);
+      // Gezeichnet ist der Bär ganz oben. Fällt er auf den Pfahl, kommt das Seil von der Rolle nach
+      const drop = (1 - ramLift(time + item.phase)) * spec.bear.stroke * h;
+      const [ropeX, ropeY] = spec.bear.rope;
+      if (drop > 1) {
+        ctx.strokeStyle = "rgba(92, 74, 54, 0.95)";
+        ctx.lineWidth = Math.max(0.7, 0.0045 * h);
+        ctx.beginPath();
+        for (const side of [-1, 1]) {
+          ctx.moveTo(X(ropeX) + side * 0.008 * h, Y(ropeY) - 0.01 * h);
+          ctx.lineTo(X(ropeX), Y(ropeY) + drop);
+        }
+        ctx.stroke();
+      }
+      if (img) ctx.drawImage(img, X(x0), Y(y0) + drop, (x1 - x0) * w, (y1 - y0) * h);
     }
 
     // Fahnen in senkrechten Streifen: am Mast fest, zum freien Ende hin immer mehr Welle
@@ -234,5 +267,5 @@
     }
   }
 
-  window.EisebahneSite = { FROM, TO, REACH, layout, drawBehind, drawFront, lampGlow };
+  window.EisebahneSite = { FROM, TO, REACH, layout, tracks, drawBehind, drawFront, lampGlow };
 })();

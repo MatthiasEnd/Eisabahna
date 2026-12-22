@@ -1,5 +1,5 @@
 """
-Hauptbahnhof Ulm: Flächen für das Empfangsgebäude, die Bahnsteige und die Halle aus Eisen und Glas.
+Hauptbahnhof Ulm: Flächen für die Bahnsteige und die Halle aus Eisen und Glas. Das Empfangsgebäude kommt aus build_ulm.py.
 
     python3 scripts/build_station.py    (braucht Pillow und numpy, rechnet auf allen Kernen)
 
@@ -18,13 +18,7 @@ from ink import Sheet
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "web" / "station"
 BAY = 8
-STONE = (208, 184, 142)
-TRIM = (224, 206, 168)
-PLINTH = (164, 146, 116)
-GLASS = (84, 98, 100)
-WOOD = (112, 74, 48)
 IRON = (62, 88, 80)
-SLATE = (112, 114, 112)
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 
 
@@ -53,108 +47,6 @@ def ashlar(s, x, y, w, h, color, row=0.42):
             at += 0.9 * (0.8 + 0.4 * s.rnd.random())
 
 
-def arched(s, cx, foot, w, spring, door=False):
-    """Rundbogenfenster oder Tür. foot: Unterkante, spring: Höhe bis zum Bogenansatz."""
-    r = w / 2
-    top = foot - spring
-    band = 0.17
-    outer = [(cx - r - band, foot), *arc(cx, top, r + band, r + band), (cx + r + band, foot)]
-    s.wash(outer, TRIM, spots=0.08)
-    s.line(outer, 1.2)
-    for i in range(1, 9):  # Keilsteine
-        a = math.radians(180 + 180 * i / 9)
-        s.line([(cx + r * math.cos(a), top + r * math.sin(a)), (cx + (r + band) * math.cos(a), top + (r + band) * math.sin(a))], 0.8, alpha=170)
-    inner = [(cx - r, foot), *arc(cx, top, r, r), (cx + r, foot)]
-    s.wash(inner, GLASS, spots=0.3, cell=0.7, shade=(0.8, 1.15))
-    # Himmel spiegelt sich schräg in den Scheiben
-    s.wash([(cx - r * 0.9, top + spring * 0.55), (cx - r * 0.1, top - r * 0.75), (cx + r * 0.25, top - r * 0.7), (cx - r * 0.55, top + spring * 0.75)], (128, 144, 142), spots=0.1)
-    if door:
-        leaf = foot - min(2.3, spring)
-        for side in (-1, 1):
-            x = cx - r if side < 0 else cx
-            s.box(x, leaf, r, foot - leaf, WOOD, cell=0.3)
-            s.grain(x, leaf, r, foot - leaf, 14, True)
-            s.box(x + r * 0.22, leaf + 0.18, r * 0.56, (foot - leaf) * 0.42, (92, 104, 104))
-            s.frame(x + r * 0.22, leaf + 0.18, r * 0.56, (foot - leaf) * 0.42, 0.9)
-            s.frame(x + r * 0.2, leaf + (foot - leaf) * 0.56, r * 0.6, (foot - leaf) * 0.34, 0.9)
-            s.frame(x, leaf, r, foot - leaf, 1.2)
-    else:
-        s.line([(cx, top - r), (cx, foot)], 2.6, (228, 218, 190))
-        for k in range(1, 4):
-            s.line([(cx - r, foot - spring * k / 3.0), (cx + r, foot - spring * k / 3.0)], 2.0 if k < 3 else 2.6, (228, 218, 190))
-        s.box(cx - r - 0.24, foot, w + 0.48, 0.14, TRIM)
-        s.frame(cx - r - 0.24, foot, w + 0.48, 0.14, 1.0)
-    s.line([*inner, inner[0]], 1.4)
-
-
-def cornice(s, y, w, h=0.34, teeth=True):
-    s.box(0, y, w, h, TRIM, spots=0.08)
-    s.line([(0, y), (w, y)], 1.4)
-    s.line([(0, y + h * 0.4), (w, y + h * 0.4)], 0.8, alpha=170)
-    s.line([(0, y + h), (w, y + h)], 1.4)
-    if teeth:
-        for i in range(round(w / 0.32)):
-            s.box(i * 0.32 + 0.08, y + h, 0.16, 0.16, TRIM)
-            s.frame(i * 0.32 + 0.08, y + h, 0.16, 0.16, 0.7)
-    s.hatch(0, y + h + 0.02, w, 0.3, 0.09, 0.6, 80)
-
-
-def pilaster(s, x, y0, y1, w=0.42):
-    s.box(x - w / 2, y0, w, y1 - y0, TRIM, spots=0.08)
-    s.line([(x - w / 2, y0), (x - w / 2, y1)], 1.0)
-    s.line([(x + w / 2, y0), (x + w / 2, y1)], 1.3)
-    s.hatch(x + w * 0.18, y0, w * 0.3, y1 - y0, 0.05, 0.5, 70)
-
-
-def wing():
-    """Seitenflügel: unten Arkaden mit Türen, oben Zwillingsfenster."""
-    H = 8.6
-    s = Sheet(BAY, H, 84, 21)
-    ashlar(s, 0, 0, BAY, H, STONE)
-    for bay in range(2):
-        cx = 2 + bay * 4
-        arched(s, cx, H - 0.05 if bay else H - 0.95, 1.9, 2.35 if bay else 1.5, door=bool(bay))
-        for dx in (-0.62, 0.62):
-            arched(s, cx + dx, 3.55, 0.86, 1.45)
-        s.box(cx - 0.42, 0.98, 0.84, 0.5, TRIM)
-        s.frame(cx - 0.42, 0.98, 0.84, 0.5, 0.8)
-    s.box(0, H - 0.5, 0.82, 0.5, PLINTH)
-    s.box(3.1, H - 0.5, 1.72, 0.5, PLINTH)
-    s.box(7.2, H - 0.5, 0.8, 0.5, PLINTH)
-    cornice(s, 4.25, BAY, 0.26, False)
-    for x in (0, 4, 8):
-        pilaster(s, x, 0.3, H)
-    cornice(s, 0.0, BAY, 0.42)
-    return save("wing", s.done())
-
-
-def pavilion():
-    """Mittelbau: drei Geschosse mit hohen Saalfenstern."""
-    H = 12
-    s = Sheet(BAY, H, 80, 22)
-    ashlar(s, 0, 0, BAY, H, (214, 190, 148))
-    for bay in range(2):
-        cx = 2 + bay * 4
-        arched(s, cx, H - 0.05, 2.3, 2.35, door=True)
-        arched(s, cx, 7.15, 2.2, 2.3)
-        for dx in (-0.95, 0, 0.95):
-            s.box(cx + dx - 0.3, 1.35, 0.6, 1.25, GLASS, shade=(0.8, 1.2))
-            s.line([(cx + dx, 1.35), (cx + dx, 2.6)], 2.0, (228, 218, 190))
-            s.line([(cx + dx - 0.3, 1.9), (cx + dx + 0.3, 1.9)], 1.8, (228, 218, 190))
-            s.frame(cx + dx - 0.36, 1.29, 0.72, 1.37, 1.6)
-        # Balkonbrüstung
-        s.box(cx - 1.5, 7.25, 3.0, 0.62, TRIM)
-        for i in range(12):
-            s.box(cx - 1.42 + i * 0.245, 7.34, 0.12, 0.44, (120, 104, 80))
-        s.frame(cx - 1.5, 7.25, 3.0, 0.62, 1.3)
-    cornice(s, 8.0, BAY, 0.28, False)
-    cornice(s, 3.0, BAY, 0.26, False)
-    for x in (0, 4, 8):
-        pilaster(s, x, 0.4, H, 0.56)
-    cornice(s, 0.0, BAY, 0.5)
-    return save("pavilion", s.done())
-
-
 def lettering(s, x, y, w, h, text, plate=(44, 66, 88)):
     """Emailletafel mit Schrift."""
     s.box(x, y, w, h, plate, spots=0.06)
@@ -177,70 +69,6 @@ def dial(s, cx, cy, r):
     for hour, length, width in ((10.42 / 12, 0.52, 4.0), (25 / 60, 0.8, 2.6)):
         a = math.radians(hour * 360 - 90)
         s.line([(cx, cy), (cx + r * length * math.cos(a), cy + r * length * math.sin(a))], width, wobble=0.2)
-
-
-def end_wall():
-    """Giebelseite, auf die man zufährt: Uhr und Stationsname."""
-    return gable("end_wall", 23, True)
-
-
-def pavilion_end():
-    """Giebel des Mittelbaus, er schaut über das Dach des Seitenflügels."""
-    return gable("pavilion_end", 36, False)
-
-
-def gable(name, seed, front):
-    W, H, eave = 9, 11.6, 3.0
-    s = Sheet(W, H, 84 if front else 60, seed)
-    ashlar(s, 0, eave, W, H - eave, STONE)
-    s.wash([(0, eave), (W / 2, 0.1), (W, eave)], STONE, spots=0.12, cell=0.8)
-    for x in (1.7, 4.5, 7.3):
-        arched(s, x, eave + 3.55, 1.15, 1.5)
-        arched(s, x, H - (0.05 if x == 4.5 else 0.95), 1.7, 2.3 if x == 4.5 else 1.45, door=x == 4.5)
-    s.box(0, H - 0.5, 3.45, 0.5, PLINTH)
-    s.box(5.55, H - 0.5, 3.45, 0.5, PLINTH)
-    cornice(s, eave + 4.25, W, 0.26, False)
-    for x in (0.2, 3.1, 5.9, W - 0.2):
-        pilaster(s, x, eave + 0.3, H, 0.4)
-    if front:
-        lettering(s, 2.55, eave + 0.42, 3.9, 0.98, "ULM")
-        dial(s, W / 2, eave - 0.95, 0.72)
-    else:
-        arched(s, W / 2, eave - 0.2, 1.0, 0.9)
-    for (ax, ay), (bx, by) in (((0, eave), (W / 2, 0.1)), ((W / 2, 0.1), (W, eave))):  # Giebelgesims
-        s.wash([(ax, ay), (bx, by), (bx, by + 0.36), (ax, ay + 0.36)], TRIM)
-        s.line([(ax, ay), (bx, by)], 2.2)
-        s.line([(ax, ay + 0.36), (bx, by + 0.36)], 1.2)
-    s.line([(0, eave), (0, H)], 2)
-    s.line([(W, eave), (W, H)], 2)
-    return save(name, s.done())
-
-
-def roof():
-    """Schieferdach, oben die Firstseite."""
-    H = 5.4
-    s = Sheet(BAY, H, 70, 24)
-    s.box(0, 0, BAY, H, SLATE, spots=0.16, cell=1.2, shade=(1.12, 0.92))
-    rows = 18
-    for r in range(rows):
-        y = H * r / rows
-        s.line([(0, y), (BAY, y)], 0.8, alpha=130)
-        x = (0.2 if r % 2 else 0.0) + 0.05 * s.rnd.random()
-        while x < BAY:
-            s.line([(x, y), (x, y + H / rows)], 0.6, alpha=105)
-            if s.rnd.random() < 0.08:
-                s.box(x, y, 0.4, H / rows, (134, 128, 116) if s.rnd.random() < 0.5 else (92, 98, 102))
-            x += 0.4
-    for x in (2, 6):  # Gauben
-        s.wash([(x - 0.55, 3.6), (x - 0.55, 2.5), (x, 1.9), (x + 0.55, 2.5), (x + 0.55, 3.6)], TRIM)
-        s.wash([(x - 0.32, 3.5), (x - 0.32, 2.75), (x, 2.45), (x + 0.32, 2.75), (x + 0.32, 3.5)], (70, 80, 82))
-        s.line([(x - 0.7, 2.62), (x, 1.84), (x + 0.7, 2.62)], 3.4, (70, 62, 52))
-        s.line([(x - 0.55, 2.5), (x - 0.55, 3.6), (x + 0.55, 3.6), (x + 0.55, 2.5)], 1.3)
-    s.box(0, 0, BAY, 0.16, (84, 84, 82))
-    s.line([(0, 0.16), (BAY, 0.16)], 1.2)
-    s.box(0, H - 0.18, BAY, 0.18, (96, 108, 100))
-    s.line([(0, H - 0.18), (BAY, H - 0.18)], 1.2)
-    return save("roof", s.done(), 82)
 
 
 def platform():
@@ -428,5 +256,5 @@ def lamp():
 
 if __name__ == "__main__":
     with ProcessPoolExecutor() as pool:
-        for job in [pool.submit(f) for f in (end_wall, pavilion_end, wing, pavilion, hall_front, hall_rib, roof, platform, canopy, hall_glass, lamp)]:
+        for job in [pool.submit(f) for f in (hall_front, hall_rib, platform, canopy, hall_glass, lamp)]:
             print(job.result())

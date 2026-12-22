@@ -37,6 +37,9 @@
 
   const Site = window.EisebahneSite;
   const Spa = window.EisebahneSpa;
+  const Durlesbach = window.EisebahneDurlesbach;
+  const Meckenbeuren = window.EisebahneMeckenbeuren;
+  const Biberach = window.EisebahneBiberach;
   const Ulm = window.EisebahneUlm;
   // Alles, was fest zur Strecke gehört, in der Reihenfolge einer Runde
   const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
@@ -333,35 +336,52 @@
       this._planRoute();
     }
 
-    _placeStation(index, S) {
-      const side = index % 2 === 0 ? 1 : -1;
+    _placeStation(index, S, lap = 0) {
       const world = this.world;
       if (index === 1) {
         // Ulm hat einen großen Bahnhof. Das Münster steht dahinter und wächst während der ganzen Anfahrt.
-        world.placeYard({ stop: S, from: S + Ulm.FROM, to: S + Ulm.TO, reach: Ulm.REACH, parts: Ulm.layout(S) });
-        world.place({ kind: "ulmChurch", side: 1, S: S + 118, off: 30, size: 1.5, far: 420, reach: 90, clear: 150, wideOnly: true });
+        world.placeYard({ stop: S, from: S + Ulm.FROM, to: S + Ulm.TO, reach: Ulm.REACH, plots: Ulm.PLOTS, tracks: Ulm.TRACKS.map((t) => ({ ...t, from: S + t.from, to: S + t.to })), parts: Ulm.layout(S) });
         return;
       }
-      if (index > 0) world.place({ kind: "station_shed", side, S, off: 3.4, size: 1, far: 260, reach: 15, clear: 30, flip: side > 0 ? -1 : 1 });
+      if (index === 2) this._placeBiberach(S);
+      else if (index === 3) this._placeDurlesbach(S);
+      else if (index === 4) this._placeMeckenbeuren(S, lap);
       // Ortsschild immer rechts, links stehen die Telegrafenmasten davor
-      world.place({ kind: "sign", side: 1, S: S - 9, off: 0.25, far: 200, reach: 5, clear: 14, name: STATIONS[index].name });
+      // In Schtuegert steht es weiter hinten vor dem Baufeld, sonst verdeckte es das Tor der Baustelle, in Biberach vor dem Bahnsteig
+      const signAt = [-3, 0, -19, -9, -9][index];
+      world.place({ kind: "sign", side: index === 0 ? -1 : 1, S: S + signAt, off: index === 0 ? 0.5 : 0.25, far: 200, reach: 5, clear: 14, name: STATIONS[index].name });
       // In Schtuegert steht der Hauptbahnhof, davor die Großbaustelle „Stuttgart 21“
       if (index === 0) {
         const S0 = S - 17;
-        world.placeSite({ from: S0 + Site.FROM, to: S0 + Site.TO, reach: Site.REACH, parts: Site.layout(S0, world.view.spread < 0.7) });
+        const narrow = world.view.spread < 0.7;
+        const tracks = Site.tracks(S0, narrow);
+        world.placeSite({ from: S0 + Site.FROM, to: S0 + Site.TO, reach: Site.REACH, tracks, before: 105, after: 60, end: S0 + 195, parts: Site.layout(S0, narrow) });
       }
-      // Hinter den übrigen Stationen liegt jeweils der passende Ort
-      if (index === 2) this._placeBiberach(S);
-      const town = { 3: "farm", 4: "villageSpire" }[index];
-      if (town) world.place({ kind: town, side: -side, S: S + 34, off: town === "farm" ? 14 : 24, size: 1.05, far: 290, reach: 60, clear: 40, wideOnly: true });
     }
 
-    /** Biberach: Die Stadtpfarrkirche St. Martin ragt über die Dächer und wächst während der ganzen Anfahrt. */
+    /** Biberach: Der Bahnhof steht rechts am Gleis. Die Stadtpfarrkirche St. Martin ragt über die Dächer und wächst während der ganzen Anfahrt. */
     _placeBiberach(S) {
       const { world } = this;
+      world.placeSite({ kind: "town", stop: S, plots: Biberach.PLOTS, from: S - 30, to: S + 60, reach: 0, parts: Biberach.layout(S) });
       world.place({ kind: "biberachChurch", side: -1, S: S + 72, off: 15, size: 1, far: 420, reach: 60, clear: 120, wideOnly: true });
       world.place({ kind: "villageOnion", side: -1, S: S + 104, off: 34, size: 1.05, far: 400, reach: 60, clear: 20, wideOnly: true });
       world.place({ kind: "villageSpire", side: 1, S: S + 60, off: 30, size: 0.95, far: 330, reach: 50, clear: 40, wideOnly: true });
+    }
+
+    /** Durlesbach: der kleine Bahnhof links, dahinter in der Ferne das Kloster Reute auf seinem Hügel. */
+    _placeDurlesbach(S) {
+      const { world } = this;
+      world.placeSite({ kind: "valley", stop: S, plots: Durlesbach.PLOTS, keepPoles: true, from: S + Durlesbach.FROM, to: S + Durlesbach.TO, reach: 0, parts: Durlesbach.layout(S, world.view) });
+    }
+
+    /** Meckebeure: Bahnhof links, Bahnsteigdach rechts. Dahinter liegt der Bodensee, dann führt die große Kurve zurück nach Schtuegert. */
+    _placeMeckenbeuren(S, lap) {
+      const { world } = this;
+      const rest = this._metersUntil((lap + 1) * LAP_DISTANCE) - this._metersUntil((lap + STATIONS[4].progress) * LAP_DISTANCE);
+      const from = S + rest * 0.21;
+      const to = S + rest * 0.73;
+      world.placeTurn({ stop: S, from, to });
+      world.placeSite({ kind: "shore", stop: S, plots: Meckenbeuren.PLOTS, from: S - 60, to: S + rest, reach: 0, parts: Meckenbeuren.layout(S) });
     }
 
     /** Jordanbad: Saunahäuser, Becken und Badegäste auf beiden Seiten des Gleises. */
@@ -385,7 +405,7 @@
         if (ahead > 520) return;
         if (turbines) this._placeTurbines(turbines, this.world.S + ahead);
         else if (spa) this._placeSpa(this.world.S + ahead);
-        else this._placeStation(station, this.world.S + ahead);
+        else this._placeStation(station, this.world.S + ahead, lap);
         this.nextStop = index + 1 < ROUTE.length ? { lap, index: index + 1 } : { lap: lap + 1, index: 0 };
       }
     }
@@ -1741,17 +1761,14 @@
         }
 
         // Einsammeln nur auf der passenden Ebene:
-        // - Beim Ducken/Sliden wird nichts eingesammelt
-        // - Bodenobjekte (Brezeln/Heu) nur, solange der Bock nicht hoch in der Luft ist
+        // - Bodenobjekte (Brezeln/Heu) auch beim Ducken/Sliden, aber nur, solange der Bock nicht hoch in der Luft ist
         // - Schwebende Brezeln nur, wenn der Bock beim Sprung auf deren Höhe ist
         let heightOk = true;
         if (e.type === "collect" && !e.collected) {
           const gm = this._goatMotion();
           const goatH = gm.totalY;
           const itemH = e.airHeight || 0;
-          if (this.goat.duckTimer > 0.05 || gm.duckT > 0.3) {
-            heightOk = false;
-          } else if (itemH > 45) {
+          if (itemH > 45) {
             heightOk = this.goat.jumpTimer > 0.04 && goatH >= itemH - 45 && goatH <= itemH + 85;
           } else {
             heightOk = goatH <= itemH + 85;

@@ -33,11 +33,16 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Hauptbahnhof Stuttgart ([station.js](station.js)):** Links neben der Abfahrt steht der Bau von Paul Bonatz mit Bogenhalle, Seitenbau und Uhrturm, auf dem sich der Stern dreht. Die Fassaden sind aus zwei schrägen Zeichnungen gerade gerechnet und als räumlicher Bau wieder aufgestellt, deshalb stimmt die Perspektive während der ganzen Vorbeifahrt
 - **Großbaustelle Stuttgart 21 ([site.js](site.js)):** Vor dem Hauptbahnhof liegt die Baugrube, jede Runde beginnt mitten darin. Dampfkran, Dampframme, Gerüstturm, Bauleitung und Materiallager stehen als einzelne Bauteile in echter Tiefe an der Strecke. Der Rammbär schlägt, die Kranlast pendelt, die Fahnen wehen und aus den Schloten steigt Kohlenrauch
 - **Räumliche Körper ([props.js](props.js)):** Kisten, Balkenstapel, Stahlträger, Absperrungen und die Bahnhöfe von Stuttgart und Ulm sind keine flachen Bilder, sondern Quader und Flächen, die Punkt für Punkt durch die Kamera gerechnet werden. Deshalb stehen sie aus jeder Entfernung fest auf dem Boden und drehen beim Vorbeifahren ihre Seite ins Bild
-- **Hauptbahnhof Ulm ([station.js](station.js)):** Empfangsgebäude aus Sandstein, zwei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster
-- **Biberach und das Jordanbad ([spa.js](spa.js)):** Hinter dem Bahnhof *Biberach* ragt die Stadtpfarrkirche St. Martin auf. Gut zehn Sekunden später fährt der Zug mitten durch die Saunalandschaft des Jordanbads, mit Saunahäusern, dampfenden Becken, Badegästen auf dem Holzdeck und einem Bademeister, der sein Handtuch schwingt
+- **Hauptbahnhof Ulm ([station.js](station.js)):** Vor dem Bahnhof ragt das Stellwerk „UHF“ aus dem Nebel. Es folgen das Empfangsgebäude aus Sandstein, drei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster, das auf einem gepflasterten Platz mit einer Zeile alter Giebelhäuser steht
+- **Nebengleise:** In *Stuegert* und *Ulm* werden aus den Seitenwegen Gleise, daneben liegen weitere mit abgestellten Wagen. Alle zweigen über Weichen ab. Die Gleispläne stehen als `TRACKS` in [station.js](station.js) und `tracks` in [site.js](site.js), gezeichnet werden sie in [ground.js](ground.js)
+- **Bahnhof Biberach ([biberach.js](biberach.js)):** Das große mintgrüne Empfangsgebäude mit seinen roten Läden, dem Walmdach und dem langen Vordach auf gusseisernen Säulen steht rechts am Gleis
+- **Biberach und das Jordanbad ([spa.js](spa.js)):** Links gegenüber ragt die Stadtpfarrkirche St. Martin auf. Gut zehn Sekunden später fährt der Zug mitten durch die Saunalandschaft des Jordanbads, mit Saunahäusern, dampfenden Becken, Badegästen, die sich unterhalten, umschauen und nicken, und einem Bademeister, der sein Handtuch schwingt
+- **Durlesbach und das Kloster Reute ([durlesbach.js](durlesbach.js)):** Der kleine Bahnhof steht als räumlicher Bau links am Gleis, mit Laubengang, Schindelgiebel und rauchendem Schornstein. Schon lange vorher liegt das Kloster Reute auf seinem Hügel in der Ferne und wächst während der Anfahrt
+- **Bahnhof Meckenbeuren ([meckenbeuren.js](meckenbeuren.js)):** Das rosa verputzte Stationsgebäude mit seinen Ziegeldächern, dem Vorbau und der Bahnhofsuhr steht links am Gleis, gegenüber das Bahnsteigdach auf seinen schrägen Stahlstützen. Beides sind räumliche Bauten mit eigenen Bahnsteigen
+- **Bodensee und große Kurve ([bodensee.js](bodensee.js)):** Ab *Meckebeure* liegt weit hinten der Bodensee mit Lädinen, Raddampfer und Friedrichshafen, dahinter stehen die Alpen mit dem Säntis im Abendrot. Danach biegt die Strecke in einer langen Rechtskurve um gut 100 Grad ab. See und Abendsonne wandern links aus dem Bild, voraus geht die Morgensonne über der Alb auf, und die nächste Runde beginnt wieder in *Stuegert*. Mit **Ruhiger Kamera** bleibt es bei einem leichten Bogen, und der See verschwindet im Dunst
 - **Weite Fahrt über die Schwäbische Alb:** Am Horizont steht durchgehend der Albtrauf mit seinen weißen Felsen. Davor liegen weite Felder, Wacholderheiden mit Schafherden und Kalkfelsen, Streuobstwiesen und einzelne Waldstücke. Zwischen zwei Bahnhöfen fährt man fast 600 m, am Anfang gut eine Minute lang. Was wie oft an der Strecke steht, regeln die `REGIONS` in [world.js](world.js), die Länge einer Runde `LAP_DISTANCE` in [config.js](config.js)
 - **Nebel vor Ulm ([mist.js](mist.js)):** Kurz vor *Ulm* zieht Nebel über den Wiesen auf, nur das Münster ragt als Schatten heraus, und direkt vor dem Bahnhof lichtet er sich wieder. Er liegt in echten Bänken auf der Strecke und lässt die Hindernisse nahe am Zug immer frei
-- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Meckebeure*, Dämmerung auf dem Rückweg
+- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Meckebeure*, Dämmerung in der großen Kurve
 - **Optimierte Kupferstich-Assets (`assets/web/`):** Himmel, Alb, Dörfer, Brücke, Hindernisse, Sammelobjekte, Dampf, Bauer und Böckle-Galopp als schlanke WebP-Grafiken
 
 ## 🚀 Lokal starten
@@ -60,10 +65,11 @@ Die Landschaftsbilder in `assets/web/scenery/` baut ein eigenes Skript aus den v
 python3 scripts/build_scenery.py
 ```
 
-Die Bauteile der Baustelle in `assets/web/site/` schneidet ein zweites Skript aus den Originalen `construction_small.png`, `construction_mid.png`, `construction_big.png` und `stuttgart_21.png` aus. Es braucht diese Dateien in `assets/sprites/background/`, also nur auf einem Rechner mit den Originalen. Maße und Ankerpunkte schreibt es nach `site-parts.js`:
+Die Bauteile der Baustelle in `assets/web/site/` schneidet ein zweites Skript aus den Originalen `construction_small.png`, `construction_mid.png`, `construction_big.png`, `stuttgart_21.png`, `crane.png` (Kran) und `steam_pile.png` (Dampframme) aus. Es braucht diese Dateien in `assets/sprites/background/`, also nur auf einem Rechner mit den Originalen. Maße und Ankerpunkte schreibt es nach `site-parts.js`:
 
 ```bash
-python3 scripts/build_site.py
+python3 scripts/build_site.py            # alles
+python3 scripts/build_site.py ram crane  # nur einzelne Teile
 ```
 
 Die Fassaden des Stuttgarter Hauptbahnhofs entzerrt `scripts/build_hauptbahnhof.py` aus `stuttgart_station.png` und `stuttgart_station_2.png`:
@@ -78,10 +84,36 @@ Turm, Flügel und Nabe des Windrads entstehen genauso aus `windmill_tower.png` u
 python3 scripts/build_windmill.py
 ```
 
-Die Biberacher Kirche, die Saunahäuser, die Badegäste und das Zubehör des Jordanbads baut `scripts/build_spa.py` aus `biberach_church.png`, `biberach_sauna.png`, `biberach_sauna_humans.png` und `biberach_sauna_master.png`. Maße und Ankerpunkte landen in `spa-parts.js`:
+Die Biberacher Kirche, die Saunahäuser, die Badegäste und das Zubehör des Jordanbads baut `scripts/build_spa.py` aus `biberach_church.png`, `biberach_sauna.png`, `biberach_sauna_animation_1.png` bis `biberach_sauna_animation_4.png` (Badegäste) und `biberach_sauna_master.png`. Maße und Ankerpunkte landen in `spa-parts.js`:
 
 ```bash
 python3 scripts/build_spa.py
+```
+
+Münster, Empfangsgebäude, Altstadt und das Stellwerk „UHF“ in Ulm kommen mit `scripts/build_ulm.py` aus `ulm_minster.png`, `ulm_station_old.png`, `ulm_station_old_2.png`, `ulm_old_town.png` und `ulm_uhf.png`, der Bahnhof Biberach mit `scripts/build_biberach.py` aus `biberach_station.png`. Dessen Giebelwand ist aus der Längsseite abgeleitet, weil es nur diese eine Ansicht gibt:
+
+```bash
+python3 scripts/build_ulm.py
+python3 scripts/build_biberach.py
+```
+
+Wände und Dächer des Bahnhofs Durlesbach und die Gebäudegruppen des Klosters Reute entstehen mit `scripts/build_durlesbach.py` aus `durlesbach_station.png` und `durlesbach_church.png`. Die Maße des Klosters landen in `durlesbach-parts.js`:
+
+```bash
+python3 scripts/build_durlesbach.py
+```
+
+Wände, Dächer und Bahnhofsuhr von Meckenbeuren kommen mit `scripts/build_meckenbeuren.py` aus `meckenbeuren_station.png` und `meckenbeuren_station_2.png`. Alpen, Wasser, Friedrichshafen, Lädine und Raddampfer des Bodensees setzt `scripts/build_bodensee.py` aus `bodensee_alps.png`, `bodensee_lakeside.png`, `bodensee_water.jpeg`, `bodensee_sail_boat.png` und `bodensee_big_boat.png` zum Panorama zusammen:
+
+```bash
+python3 scripts/build_meckenbeuren.py
+python3 scripts/build_bodensee.py
+```
+
+Die Animation der Schafe rechnet `scripts/build_sheep.py` aus den fünf Zeichnungen `sheep_0.png` (Kopf oben) bis `sheep_4.png` (Maul am Gras) samt Zwischenbildern. Bildgröße und Spaltenzahl stehen in `sheep.js`:
+
+```bash
+python3 scripts/build_sheep.py
 ```
 
 Die Flächen der räumlichen Körper, der Ulmer Bahnhof und die Alb kommen ohne Vorlagen aus. Sie werden mit dem kleinen Zeichenkasten `scripts/ink.py` gezeichnet oder aus vorhandenen Bildern zusammengesetzt:
@@ -100,12 +132,18 @@ python3 scripts/build_alb.py
 ├── config.js        # Stationen, Asset-Manifest & Spielkonstanten
 ├── audio.js         # Web-Audio-Melodie & Soundeffekte
 ├── world.js         # Kamera, Kurven & Landschaft entlang der Strecke
+├── sheep.js         # Schafe: Grasen & Kopfheben
 ├── site-parts.js    # Maße der Baustellenteile (erzeugt)
 ├── props.js         # Räumliche Körper: Kisten, Balken, Absperrungen, Hausflächen
 ├── station.js       # Hauptbahnhöfe Stuttgart & Ulm
 ├── site.js          # Großbaustelle Stuttgart 21: Aufstellplan & bewegte Teile
 ├── spa-parts.js     # Maße von Kirche, Saunahäusern & Badegästen (erzeugt)
 ├── spa.js           # Jordanbad: Aufstellplan, wedelnder Bademeister & Dampf
+├── biberach.js      # Bahnhof Biberach
+├── durlesbach-parts.js # Maße der Klostergebäude (erzeugt)
+├── durlesbach.js    # Bahnhof Durlesbach & Kloster Reute auf seinem Hügel
+├── meckenbeuren.js  # Bahnhof Meckenbeuren & Bahnsteigdach
+├── bodensee.js      # Bodensee & Alpen in der Ferne
 ├── mist.js          # Nebelbänke vor Ulm
 ├── ground.js        # Bodenebene (WebGL-Shader mit 2D-Ersatz)
 ├── sprites.js       # Verkleinerte, dunstige Fassungen der Sprites

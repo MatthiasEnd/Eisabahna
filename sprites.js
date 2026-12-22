@@ -45,7 +45,7 @@
       const level = Math.max(0, Math.min(14, Math.floor(Math.log2(sh / Math.max(2, pxH)) * 2)));
       const mist = Math.round(Math.min(1, fog) * FOG_STEPS);
       if (level === 0 && mist === 0 && !src) return img;
-      const name = src ? `${key}#` : key; // Ausschnitt und ganzes Bild getrennt halten
+      const name = src ? `${key}#${src[0]},${src[1]}` : key; // Ausschnitte und ganzes Bild getrennt halten
       const id = `${name}|${level}|${mist}`;
       let hit = this.cache.get(id);
       if (!hit) {
