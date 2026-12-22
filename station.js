@@ -1,9 +1,9 @@
 /**
- * Hauptbahnhof Ulm: Empfangsgebäude, zwei Bahnsteige und eine Halle aus Eisen und Glas über dem Gleis.
- *
- * Alles besteht aus räumlichen Körpern (props.js) in Feldern von BAY Metern Länge. Jedes Feld steht einzeln in der
- * Zeichenliste, so liegt es richtig zwischen Zug, Hindernissen und Landschaft. Bilder: scripts/build_station.py.
+ * Die großen Bahnhöfe Stuttgart und Ulm. Alles besteht aus räumlichen Körpern (props.js), die einzeln in der
+ * Zeichenliste stehen. So liegt jedes Teil richtig zwischen Zug, Hindernissen und Landschaft.
  */
+
+/** Hauptbahnhof Ulm: Empfangsgebäude, zwei Bahnsteige und eine Halle aus Eisen und Glas über dem Gleis. Bilder: scripts/build_station.py. */
 (function () {
   const { KINDS, box, sheet, sprite, make } = window.EisebahneProps;
   const { clamp, lerp } = window.EisebahneWorldSpecs;
@@ -91,4 +91,49 @@
   }
 
   window.EisebahneUlm = { FROM, TO, REACH, layout };
+})();
+
+/**
+ * Hauptbahnhof Stuttgart: der Bau von Paul Bonatz links der Strecke, mit Schalterhalle, Seitenbau und Uhrturm.
+ *
+ * Die Fassaden stammen aus zwei schrägen Zeichnungen und sind einzeln gerade gerechnet (scripts/build_hauptbahnhof.py).
+ * Maße in Metern: x vom gleisnahen Rand nach außen, at vom Hallenbogen aus in Fahrtrichtung.
+ */
+(function () {
+  const { KINDS, box, sprite, make } = window.EisebahneProps;
+
+  const OFF = 22; // Abstand vom Bahndamm, davor liegt das Baufeld
+  const WING = 10.4; // Traufhöhe von Seitenbau und Eckbau
+  const TOWER = 25;
+
+  const block = (...args) => ({ ...box(...args), fine: true });
+  const canopy = (x, y, z, w, l) => ({ ...box(x, y, z, w, 0.42, l, "hbfCanopy", "hbfCanopy", null), under: "hbfCanopyUnder" });
+
+  Object.assign(KINDS, {
+    hbfHall: { parts: [block(11.8, 0, 0, 11, 14.5, 26, "hbfHall", "hbfHallSide", null), canopy(13.1, 1.96, -2.4, 7.8, 2.4)] },
+    hbfCorner: { parts: [block(8.4, 0, 0, 3.4, WING, 5, "hbfCorner", "hbfCornerSide", null)] },
+    hbfWing: { parts: [block(0, 0, 0, 8.4, WING, 24, "hbfWing", "hbfWingSide", null)] },
+    hbfTower: {
+      parts: [
+        block(-0.6, 0, 0, 6.5, TOWER, 6.5, "hbfTower", "hbfTowerSide", null),
+        canopy(-2.6, 1.86, 1.1, 2, 5.3),
+        box(0, TOWER, 0.6, 5.3, 0.9, 5.3, "hbfParapet", "hbfParapet", null),
+        sprite("hbfStar", 2.65, TOWER + 0.95, 3.2, 3.1, { spin: 0.4 }),
+        sprite("hbfRail", 2.65, TOWER + 0.9, 0.6, 0.8)
+      ]
+    },
+    hbfLink: { parts: [block(1.4, 0, 0, 8, 7, 9, null, "hbfLinkSide", null)] },
+    hbfEnd: { parts: [block(-0.4, 0, 0, 6, 7, 10, "hbfEnd", "hbfEndSide", null)] },
+    hbfNorth: { parts: [block(22.8, 0, 0, 18, 7, 8, "hbfNorth", null, null)] }
+  });
+
+  // [Meter hinter dem Hallenbogen, Bauteil, Zeichentiefe]. Die Halle ragt hinter den Seitenbau und muss trotzdem vor ihm gezeichnet werden.
+  const PARTS = [[0, "hbfHall", 31.2], [1.5, "hbfCorner"], [6.5, "hbfWing"], [30.5, "hbfTower"], [37, "hbfLink"], [46, "hbfEnd"], [3.5, "hbfNorth", 31.4]];
+
+  /** Alle Bauteile mit dem Hallenbogen bei Streckenmeter S. */
+  function layout(S) {
+    return PARTS.map(([at, kind, depth]) => make(kind, S + at, -1, OFF, depth ? { far: 420, to: S + depth } : { far: 420 }));
+  }
+
+  window.EisebahneStuttgart = { layout };
 })();

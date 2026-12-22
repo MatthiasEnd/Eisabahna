@@ -11,6 +11,7 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [x] **Tageszeit- & Lichtstimmung**: Sanfter Farbverlauf von *Stuegert* (heller Morgen) über *Ulm* & *Biberach* (Mittagssonne) bis *Meckebeure* & *Durlesbach* (warmes Abendrot).
 - [x] **Ulmer Münster am Horizont**: Steht hinter der Station *Ulm* und wächst während der Anfahrt (`assets/web/ulm_church.webp`).
 - [x] **Landschaft mit echter Tiefe**: Albberge, Weinberge, Dörfer, Wälder, Felder und Brücken entlang der Strecke, je nach Station verschieden.
+- [x] **Hauptbahnhof Stuttgart**: Bogenhalle, Seitenbau und Uhrturm mit drehendem Stern als räumlicher Bau hinter der Baugrube (`station.js`).
 - [x] **Großbaustelle Stuttgart 21**: Kräne, Ramme, Gerüst, Bauleitung und Material rund um *Stuegert*, mit Lehmboden, Rauch, bewegten Teilen (`site.js`) und räumlichen Kisten, Balken und Absperrungen (`props.js`).
 - [x] **Mehr Landschaft zwischen den Bahnhöfen**: Lange Abschnitte mit wechselndem Charakter und Windrädern mit drehendem Rotor (`LANDMARKS` in `config.js`).
 - [x] **Weite Alb**: Durchgehender Albtrauf am Horizont, Wacholderheide mit Schafen und Kalkfelsen, viel freier Blick (`REGIONS` in `world.js`).
