@@ -218,7 +218,8 @@
       this.tracks = new Float32Array(MAX_TRACKS * 4);
       this.canvas = document.createElement("canvas");
       this.failed = false;
-      this.maxScale = 1.6; // höchste Auflösung des Bodens in Bildpunkten je CSS-Pixel
+      this.maxScale = 1.6; // höchste Auflösung des Bodens in Bildpunkten je CSS-Pixel, siehe QUALITY in game.js
+      this.sharpness = 8; // höchstens so viele Abtastungen gegen Unschärfe bei flachem Blick, der größte Posten im Shader
       this.canvas.addEventListener("webglcontextlost", (e) => {
         e.preventDefault();
         this.gl = null;
@@ -238,6 +239,13 @@
         return;
       }
       const gl = this.gl;
+      // Manche Browser melden trotzdem kein Hindernis, wenn der Prozessor die Grafikkarte nur nachahmt
+      const info = gl.getExtension("WEBGL_debug_renderer_info");
+      const card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(card)) {
+        this.failed = true;
+        return;
+      }
       const compile = (type, src) => {
         const sh = gl.createShader(type);
         gl.shaderSource(sh, src);
@@ -289,7 +297,7 @@
       this.textures.fields = tex;
     }
 
-    _uploadImage(key, source, clampX, sharpness = 8) {
+    _uploadImage(key, source, clampX) {
       const gl = this.gl;
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -301,11 +309,22 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.generateMipmap(gl.TEXTURE_2D);
-      if (this.aniso) {
-        const max = gl.getParameter(this.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
-        gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(sharpness, max));
-      }
       this.textures[key] = tex;
+      this.sharpened = 0; // _sharpen stellt auch die neue Textur ein
+    }
+
+    _sharpen() {
+      if (this.sharpened === this.sharpness) return;
+      this.sharpened = this.sharpness;
+      const { gl, aniso } = this;
+      if (!aniso) return;
+      const max = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
+      for (const [key, tex] of Object.entries(this.textures)) {
+        if (key === "fields") continue;
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        // Die verwischten Fassungen (…Soft) brauchen keine hohe Schärfe
+        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(this.sharpness, max, key.endsWith("Soft") ? 2 : 16));
+      }
     }
 
     /** Kachel aus einer Schwelle mit Schlagschatten, deckt genau einen Schwellenabstand ab. */
@@ -365,12 +384,12 @@
           pot.width = pot.height = 512;
           pot.getContext("2d").drawImage(images[key], 0, 0, 512, 512);
           this._uploadImage(key, pot, false);
-          this._uploadImage(`${key}Soft`, this._smear(pot, BLUR_M / meters), false, 2);
+          this._uploadImage(`${key}Soft`, this._smear(pot, BLUR_M / meters), false);
         }
         if (!this.textures.ties && images.sleeper) {
           const tile = this._tieTile(images.sleeper);
           this._uploadImage("ties", tile, true);
-          this._uploadImage("tiesSoft", this._smear(tile, BLUR_M / TIE_M), true, 2);
+          this._uploadImage("tiesSoft", this._smear(tile, BLUR_M / TIE_M), true);
         }
       } catch {
         // Nur möglich, wenn der Browser die Bilder sperrt → vereinfachter 2D-Boden
@@ -382,6 +401,7 @@
     /** Zeichnet den Boden in this.canvas. Liefert false, wenn der 2D-Ersatz gebraucht wird. */
     render(world, images, dpr, time) {
       if (this.failed || !this.gl || !this._ensureTextures(images)) return false;
+      this._sharpen();
       const gl = this.gl;
       const v = world.view;
       const height = v.h - v.horizonY;
@@ -440,13 +460,6 @@
       return true;
     }
 
-    /** Spart Rechenzeit, wenn das Gerät nicht mitkommt: erst gröberer Boden, im Notfall der 2D-Ersatz. */
-    simplify(frameTime) {
-      if (this.failed) return;
-      if (this.maxScale > 0.75) this.maxScale = 0.75;
-      else if (frameTime > 1 / 24) this.failed = true;
-    }
-
     /** Lehmboden der Baustelle oder Rasen des Badegartens für den 2D-Ersatz: mehrere Lagen ergeben weiche Ränder. */
     _area2D(ctx, world, edges, site, color, reach) {
       const v = world.view;
@@ -477,7 +490,7 @@
     }
 
     /** Ersatz ohne WebGL: dieselbe Perspektive aus Farbflächen, Schwellenbildern und Schienenlinien. */
-    draw2D(ctx, world, images) {
+    draw2D(ctx, world, images, bank, quality) {
       const v = world.view;
       const [hr, hg, hb] = HAZE;
       const height = v.h - v.horizonY;
@@ -500,9 +513,9 @@
       // Weg und Schotterbett: mehrere Lagen übereinander ergeben weiche Ränder
       const bands = [];
       for (const [half, color] of [[v.edgeM, "#b9a985"], [v.sleeperM + 0.25, "#94866a"]]) {
-        for (const grow of [0.24, 0.16, 0.08, 0, -0.08, -0.16]) bands.push([half + grow, color]);
+        for (const grow of quality.detail < 1 ? [0.16, -0.08] : [0.24, 0.16, 0.08, 0, -0.08, -0.16]) bands.push([half + grow, color]);
       }
-      ctx.globalAlpha = 0.34;
+      ctx.globalAlpha = quality.detail < 1 ? 0.7 : 0.34;
       for (const [half, color] of bands) {
         ctx.fillStyle = color;
         ctx.beginPath();
@@ -522,7 +535,7 @@
 
       // Nebengleise zuerst, das eigene Gleis liegt obenauf
       const lines = [...world.tracks.filter((t) => t.to > cam && t.from < cam + 150), null];
-      for (const line of lines) this._rails2D(ctx, world, images, line, strips, height);
+      for (const line of lines) this._rails2D(ctx, world, bank, quality.dpr, line, strips, height);
       const fog = ctx.createLinearGradient(0, v.horizonY, 0, v.horizonY + height * 0.14);
       fog.addColorStop(0, `rgba(${hr}, ${hg}, ${hb}, 1)`);
       fog.addColorStop(1, `rgba(${hr}, ${hg}, ${hb}, 0)`);
@@ -531,12 +544,11 @@
     }
 
     /** Schwellen und Schienen eines Gleises für den 2D-Ersatz. line: Nebengleis aus world.tracks, null: das eigene Gleis. */
-    _rails2D(ctx, world, images, line, strips, height) {
+    _rails2D(ctx, world, bank, dpr, line, strips, height) {
       const v = world.view;
       const cam = world.S - GOAT_DIST;
       const at = (d) => (line ? world.constructor.trackAt(line, cam + d) : 0);
       const on = (d) => !line || (cam + d > line.from && cam + d < line.to);
-      const sleeper = images.sleeper;
       const first = Math.ceil((cam + 60) / TIE_M);
       for (let i = first; i * TIE_M > cam + 2.4; i--) {
         const d = i * TIE_M - cam;
@@ -545,6 +557,7 @@
         const w = v.sleeperM * 2 * p.px;
         const h = Math.max(1.4, ((v.camH * v.focal) / d) * (0.56 / d));
         ctx.globalAlpha = smooth(60, 34, d);
+        const sleeper = bank.get("sleeper", null, w * 0.2 * dpr, 0); // Schwellen sind rund fünfmal so breit wie hoch
         if (sleeper) ctx.drawImage(sleeper, p.x - w * 0.5, p.y - h * 0.5, w, h);
         else ctx.fillRect(p.x - w * 0.5, p.y - h * 0.5, w, h);
       }

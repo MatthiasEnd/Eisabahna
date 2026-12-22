@@ -45,6 +45,38 @@
       this.queue = [];
       this.queueLen = 0;
       this.softShadow = this._createSoftShadow();
+      this.shimmers = new Map();
+      this.frame = 0;
+    }
+
+    /** Lässt die Bilder von Bauwerken, die gleich in Sicht kommen, im Voraus entpacken. */
+    _warmUp() {
+      if (this.frame++ % 15 !== 0) return;
+      const { world } = this.game;
+      for (const s of world.structures) {
+        if (GROUNDS.includes(s.kind) || s.kind === "sign" || s.S - world.S > (s.far || FAR_M) + 70) continue;
+        if (s.kind === "prop") this.props.imagesOf(s).forEach((key) => this.bank.warm(key, null));
+        else {
+          const spec = SPECS[s.kind === "bridge" ? "bridgeArch" : s.kind];
+          if (!spec.frames) this.bank.warm(spec.img, spec.src);
+        }
+      }
+    }
+
+    /** Weicher Lichtschein als fertiges Bild. stops: [Ort 0..1, Farbe] */
+    _shimmer(name, stops) {
+      let c = this.shimmers.get(name);
+      if (!c) {
+        c = document.createElement("canvas");
+        c.width = c.height = 128;
+        const s = c.getContext("2d");
+        const glow = s.createRadialGradient(64, 64, 6, 64, 64, 64);
+        for (const [at, color] of stops) glow.addColorStop(at, color);
+        s.fillStyle = glow;
+        s.fillRect(0, 0, 128, 128);
+        this.shimmers.set(name, c);
+      }
+      return c;
     }
 
     _createSoftShadow() {
@@ -104,6 +136,7 @@
       const g = this.game;
       const v = g.world.view;
       this.bank.tick();
+      this._warmUp();
       this.light = this._lightAt(g.mode === "title" ? 0.12 : g.lapDistance / LAP_DISTANCE);
 
       this.mist.update(g.world);
@@ -282,7 +315,7 @@
       if (this.ground.render(g.world, g.images, g.dpr, g.worldTime)) {
         ctx.drawImage(this.ground.canvas, 0, v.horizonY, v.w, v.h - v.horizonY);
       } else {
-        this.ground.draw2D(ctx, g.world, g.images);
+        this.ground.draw2D(ctx, g.world, g.images, this.bank, { dpr: g.dpr, detail: g.quality.detail });
       }
     }
 
@@ -360,7 +393,7 @@
       const p = world.project(q.x, d);
       const h = spec.h * item.size * p.px;
       const w = spec.w * item.size * p.px;
-      if (h < 1.2 || p.x + w < 0 || p.x - w > v.w) return;
+      if (h < (g.quality.simple ? 3 : 1.2) || p.x + w < 0 || p.x - w > v.w) return;
 
       const far = spec.hill ? HILL_FAR_M : FAR_M;
       let alpha = 1 - smooth(far * 0.8, far * 0.985, d);
@@ -998,7 +1031,8 @@
       }
 
       const isFinale = g.mode === "finale" || g.mode === "ended";
-      const img = isFinale ? g.images.goat : g.images[m.frameKey] || g.images.goat;
+      const key = !isFinale && g.images[m.frameKey] ? m.frameKey : "goat";
+      const img = g.images[key];
       if (img) {
         const dw = (img.width / img.height) * gh;
         const sink = 6 * unit;
@@ -1012,7 +1046,7 @@
             ctx.drawImage(pic, 0, sy, img.width, sh, -dw * 0.5, -bodyH + sink, dw, bodyH);
           }
         };
-        draw(img);
+        draw(isFinale ? img : this.bank.get(key, null, gh * g.dpr, 0));
         if (g.goat.flash > 0) {
           ctx.globalAlpha *= clamp(g.goat.flash / 0.3, 0, 1) * 0.5;
           draw(this._redGoat(img));
@@ -1128,24 +1162,15 @@
       if (dist < 40) {
         const pulse = 0.9 + Math.sin(g.worldTime * 4 + e.bob) * 0.08;
         const r = (isHay ? 70 : 52) * s * pulse;
-        const glow = ctx.createRadialGradient(0, 0, 5 * s, 0, 0, r);
+        let glow;
         if (isHay && g.lives < 3) {
-          glow.addColorStop(0, "rgba(218, 255, 182, 0.86)");
-          glow.addColorStop(0.5, "rgba(130, 196, 98, 0.44)");
-          glow.addColorStop(1, "rgba(130, 196, 98, 0)");
+          glow = this._shimmer("heal", [[0, "rgba(218, 255, 182, 0.86)"], [0.5, "rgba(130, 196, 98, 0.44)"], [1, "rgba(130, 196, 98, 0)"]]);
         } else if (isHay) {
-          glow.addColorStop(0, "rgba(255, 242, 182, 0.72)");
-          glow.addColorStop(0.52, "rgba(218, 188, 92, 0.34)");
-          glow.addColorStop(1, "rgba(218, 188, 92, 0)");
+          glow = this._shimmer("hay", [[0, "rgba(255, 242, 182, 0.72)"], [0.52, "rgba(218, 188, 92, 0.34)"], [1, "rgba(218, 188, 92, 0)"]]);
         } else {
-          glow.addColorStop(0, "rgba(255, 240, 178, 0.88)");
-          glow.addColorStop(0.45, "rgba(232, 194, 96, 0.42)");
-          glow.addColorStop(1, "rgba(232, 194, 96, 0)");
+          glow = this._shimmer("brezel", [[0, "rgba(255, 240, 178, 0.88)"], [0.45, "rgba(232, 194, 96, 0.42)"], [1, "rgba(232, 194, 96, 0)"]]);
         }
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.drawImage(glow, -r, -r, r * 2, r * 2);
       }
 
       const img = g.images[e.kind];
@@ -1436,6 +1461,15 @@
     _drawLight(ctx, v) {
       const { mul, dusk } = this.light;
       if (mul[2] > 250 && dusk < 0.01) return;
+      if (this.game.quality.simple) {
+        // Multiplizieren ist auf einfachen Grafikchips teuer: eine Lasur, die mittlere Töne genauso trifft
+        const a = (1 - Math.min(...mul) / 255) * 0.8;
+        if (a < 0.01) return;
+        const tint = mul.map((m) => Math.round(clamp((153 * (m / 255 - 1 + a)) / a, 0, 255)));
+        ctx.fillStyle = `rgba(${tint}, ${a.toFixed(3)})`;
+        ctx.fillRect(0, 0, v.w, v.h);
+        return;
+      }
       ctx.save();
       ctx.globalCompositeOperation = "multiply";
       const wash = ctx.createLinearGradient(0, 0, 0, v.h);
