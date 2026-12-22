@@ -39,7 +39,7 @@
     hedge: { img: "hedge", src: [14, 11, 886, 159], h: 3.0, ax: 0.5, shadow: 0, sway: 0, wide: true },
     juniper: { img: "juniper", src: [0, 0, 179, 470], h: 3.4, ax: 0.5, shadow: 0.55, sway: 0.006 },
     rockA: { img: "rockA", src: [0, 0, 616, 330], h: 3.6, ax: 0.5, shadow: 0, sway: 0 },
-    rockB: { img: "rockB", src: [0, 0, 374, 369], h: 4.4, ax: 0.5, shadow: 0, sway: 0 },
+    rockB: { img: "rockB", src: [0, 0, 374, 372], h: 4.4, ax: 0.5, shadow: 0, sway: 0 },
     sheepA: { img: "sheepA", src: [0, 0, 202, 143], h: 0.95, ax: 0.5, shadow: 0.5, sway: 0 },
     sheepB: { img: "sheepB", src: [0, 0, 205, 146], h: 1.0, ax: 0.5, shadow: 0.5, sway: 0 },
     farm: { img: "farm", src: [0, 68, 620, 260], h: 9.2, ax: 0.5, shadow: 0, sway: 0, wide: true },
