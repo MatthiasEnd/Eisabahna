@@ -338,6 +338,11 @@
       return this.structures.find((s) => s.kind === "site") || null;
     }
 
+    /** Gelände des nächsten großen Bahnhofs, davor liegt der Nebel aus mist.js. */
+    get yard() {
+      return this.structures.find((s) => s.kind === "yard") || null;
+    }
+
     _makeChunk(index) {
       const items = [];
       const S0 = index * CHUNK_M;
@@ -441,8 +446,8 @@
     }
 
     /** Großer Bahnhof: ein geräumtes Gelände, darauf viele einzelne Bauteile. */
-    placeYard({ from, to, reach, parts }) {
-      const yard = { kind: "yard", S: from, from, to, reach, before: 40, after: 110 }; // keine Brücke vor der Halle und dem Münster
+    placeYard({ stop, from, to, reach, parts }) {
+      const yard = { kind: "yard", S: from, stop, from, to, reach, before: 40, after: 110 }; // keine Brücke vor der Halle und dem Münster
       this.structures = this.structures.filter((s) => s.kind !== "bridge" || !this._siteTouches(yard, s.S));
       this.structures.push(yard, ...parts.map((part) => ({ ...part, onSite: true })));
       this._clearChunks();

@@ -337,7 +337,7 @@
       const world = this.world;
       if (index === 1) {
         // Ulm hat einen großen Bahnhof. Das Münster steht dahinter und wächst während der ganzen Anfahrt.
-        world.placeYard({ from: S + Ulm.FROM, to: S + Ulm.TO, reach: Ulm.REACH, parts: Ulm.layout(S) });
+        world.placeYard({ stop: S, from: S + Ulm.FROM, to: S + Ulm.TO, reach: Ulm.REACH, parts: Ulm.layout(S) });
         world.place({ kind: "ulmChurch", side: 1, S: S + 118, off: 30, size: 1.5, far: 420, reach: 90, clear: 150, wideOnly: true });
         return;
       }

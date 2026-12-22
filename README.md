@@ -33,7 +33,8 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Großbaustelle Stuttgart 21 ([site.js](site.js)):** Jede Runde beginnt mitten auf der Baustelle. Dampfkran, Dampframme, Gerüstturm, Bauleitung und Materiallager stehen als einzelne Bauteile in echter Tiefe an der Strecke. Der Rammbär schlägt, die Kranlast pendelt, die Fahnen wehen und aus den Schloten steigt Kohlenrauch
 - **Räumliche Körper ([props.js](props.js)):** Kisten, Balkenstapel, Stahlträger, Absperrungen und der ganze Ulmer Bahnhof sind keine flachen Bilder, sondern Quader und Flächen, die Punkt für Punkt durch die Kamera gerechnet werden. Deshalb stehen sie aus jeder Entfernung fest auf dem Boden und drehen beim Vorbeifahren ihre Seite ins Bild
 - **Hauptbahnhof Ulm ([station.js](station.js)):** Empfangsgebäude aus Sandstein, zwei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster
-- **Weite Fahrt über die Schwäbische Alb:** Am Horizont steht durchgehend der Albtrauf mit seinen weißen Felsen. Davor liegen weite Felder, Wacholderheiden mit Schafherden und Kalkfelsen, Streuobstwiesen und einzelne Waldstücke. Zwischen zwei Bahnhöfen fährt man rund 320 m, am Anfang gut 40 Sekunden lang. Was wie oft an der Strecke steht, regeln die `REGIONS` in [world.js](world.js), die Länge einer Runde `LAP_DISTANCE` in [config.js](config.js)
+- **Weite Fahrt über die Schwäbische Alb:** Am Horizont steht durchgehend der Albtrauf mit seinen weißen Felsen. Davor liegen weite Felder, Wacholderheiden mit Schafherden und Kalkfelsen, Streuobstwiesen und einzelne Waldstücke. Zwischen zwei Bahnhöfen fährt man fast 600 m, am Anfang gut eine Minute lang. Was wie oft an der Strecke steht, regeln die `REGIONS` in [world.js](world.js), die Länge einer Runde `LAP_DISTANCE` in [config.js](config.js)
+- **Nebel vor Ulm ([mist.js](mist.js)):** Kurz vor *Ulm* zieht Nebel über den Wiesen auf, nur das Münster ragt als Schatten heraus, und direkt vor dem Bahnhof lichtet er sich wieder. Er liegt in echten Bänken auf der Strecke und lässt die Hindernisse nahe am Zug immer frei
 - **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Durlesbach*, Dämmerung auf dem Rückweg
 - **Optimierte Kupferstich-Assets (`assets/web/`):** Himmel, Alb, Dörfer, Brücke, Hindernisse, Sammelobjekte, Dampf, Bauer und Böckle-Galopp als schlanke WebP-Grafiken
 
@@ -89,6 +90,7 @@ python3 scripts/build_alb.py
 ├── props.js         # Räumliche Körper: Kisten, Balken, Absperrungen, Hausflächen
 ├── station.js       # Hauptbahnhof Ulm: Gebäude, Bahnsteige & Halle
 ├── site.js          # Großbaustelle Stuttgart 21: Aufstellplan & bewegte Teile
+├── mist.js          # Nebelbänke vor Ulm
 ├── ground.js        # Bodenebene (WebGL-Shader mit 2D-Ersatz)
 ├── sprites.js       # Verkleinerte, dunstige Fassungen der Sprites
 ├── renderer.js      # Zeichnet das Bild von hinten nach vorne

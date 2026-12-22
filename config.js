@@ -250,7 +250,7 @@
     HIGHSCORE_KEY: "eisebahne_runner_highscore_v3",
     CALM_KEY: "eisebahne_calm_camera",
     // Eine Runde von Schtuegert bis Schtuegert. Größer heißt: mehr Landschaft zwischen den Bahnhöfen
-    LAP_DISTANCE: 70000,
+    LAP_DISTANCE: 130000,
     // Nach dieser Strecke ist das volle Anfangstempo erreicht, danach steigt es nur noch langsam
     RAMP_DISTANCE: 19000,
     // Spiel-Tiefe z: wächst mit konstantem Tempo auf die Kamera zu (Ziege bei PLAYER_Z)

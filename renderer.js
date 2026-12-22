@@ -33,6 +33,7 @@
       this.bank = new window.EisebahneSprites(game.images);
       this.ground = new window.EisebahneGround();
       this.props = new window.EisebahneProps.PropPainter(this);
+      this.mist = new window.EisebahneMist(this);
       this.redGoats = new Map();
       this.queue = [];
       this.queueLen = 0;
@@ -98,8 +99,11 @@
       this.bank.tick();
       this.light = this._lightAt(g.mode === "title" ? 0.12 : g.lapDistance / LAP_DISTANCE);
 
+      this.mist.update(g.world);
+
       ctx.save();
       this._drawSky(ctx);
+      this.mist.drawSky(ctx, v);
       this._drawSkyRavens(ctx);
       this._drawGround(ctx);
 
@@ -121,6 +125,7 @@
 
       this._drawParticles(ctx);
       if (g.mode === "finale" || g.mode === "ended") this._drawFinaleHead(ctx);
+      this.mist.drawVeil(ctx, v);
       this._drawLight(ctx, v);
       this._drawPopups(ctx);
       ctx.restore();
@@ -305,6 +310,8 @@
       }
       for (const p of g.steam) this._push("_drawSteam", p.S - cam, p, null, 0);
 
+      this.mist.collect(world);
+
       const wagonDist = world.wagonDist;
       for (let i = TRAIN_CARS; i >= 1; i--) this._push("_drawTrainCar", wagonDist + i * 8.2, i, null, 0);
       this._push("_drawWagon", wagonDist, null, null, 0);
@@ -313,6 +320,14 @@
       const spare = this.queue.splice(this.queueLen);
       this.queue.sort((a, b) => b.d - a.d);
       this.queue.push(...spare);
+    }
+
+    _drawMistBank(ctx, q) {
+      this.mist.drawBank(ctx, q.item, q.d);
+    }
+
+    _drawMistWisp(ctx, q) {
+      this.mist.drawWisp(ctx, q.item, q.d);
     }
 
     // --- Landschaft ---------------------------------------------------------------------------
