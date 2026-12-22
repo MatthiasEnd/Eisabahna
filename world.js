@@ -69,7 +69,7 @@
   const BRIDGE_OPENING = 306 / 1560;
 
   // Landschaftscharakter je Streckenabschnitt (Fortschritt der Runde: Schtuegert 0, Ulm 0.2, Biberach 0.4,
-  // Meckebeure 0.6, Durlesbach 0.8). Alle Werte sind Wahrscheinlichkeiten je Streckenstück und Seite:
+  // Durlesbach 0.6, Meckebeure 0.8). Alle Werte sind Wahrscheinlichkeiten je Streckenstück und Seite:
   // near: Baum in Gleisnähe, orchard: Streuobst, hay: Garben, heath: Wacholderheide, sheep: Schafherde,
   // hedge: Feldhecke, grove: Baumgruppe in der Ferne, forest: Waldrand, village: Dorf oder Hof, alb: Albberg.
   // Weite entsteht vor allem durch das, was fehlt: Der Blick soll meistens bis zum Albtrauf reichen.
@@ -87,17 +87,20 @@
     { at: 0.225, trees: ["treeBirch", "treeOak"], near: 0.08, hay: 0.26, hills: ["hillFields"], village: 0.12, alb: 0.2 },
     { at: 0.29, trees: ["treeOak", "pine"], near: 0.05, heath: 0.6, sheep: 0.26, hay: 0.05, hedge: 0.03, hills: ["hillFields", "hillForest"], alb: 0.45 },
     { at: 0.345, trees: ["pine", "treeBirch", "treeOak"], near: 0.22, forest: 0.42, grove: 0.4, hills: ["hillForest", "hillFields"] },
-    // Hinter Biberach: Oberschwaben mit weiten Feldern, dahinter die ersten Obstgärten
+    // Hinter Biberach: Oberschwaben mit weiten Feldern, dann Tannenwald im Tal von Durlesbach
     { at: 0.425, trees: ["treeOak", "treeBirch"], near: 0.06, hay: 0.3, sheep: 0.08, hills: ["hillFields"], village: 0.12, alb: 0.2 },
-    { at: 0.53, trees: ["treeApple", "treeApple", "treeOak"], near: 0.2, orchard: 0.45, hills: ["hillFields", "hillForest"], alb: 0.2 },
-    // Hinter Meckebeure: Obst bis zum Horizont, dann Tannenwald bis Durlesbach
+    { at: 0.54, trees: ["pine", "pine", "treeBirch"], near: 0.35, forest: 0.55, grove: 0.45, hay: 0.04, hills: ["hillForest"], alb: 0.35 },
+    // Hinter Durlesbach: aus dem Tal hinaus in die Felder, dann Obst bis zum Horizont rund um Meckebeure
     { at: 0.63, trees: MIXED, near: 0.12, orchard: 0.2, hay: 0.2, hills: ["hillFields", "hillForest"] },
-    { at: 0.74, trees: ["pine", "pine", "treeBirch"], near: 0.35, forest: 0.55, grove: 0.45, hay: 0.04, hills: ["hillForest"], alb: 0.35 },
+    { at: 0.72, trees: ["treeApple", "treeApple", "treeOak"], near: 0.2, orchard: 0.45, hills: ["hillFields", "hillForest"], alb: 0.2 },
     // Zurück über die Alb: Heide, offene Felder, zum Schluss wieder Weinberge
     { at: 0.83, trees: ["treeOak", "pine"], near: 0.04, heath: 0.7, sheep: 0.3, hay: 0, hedge: 0, forest: 0.1, village: 0.04, hills: ["hillFields", "hillForest"], alb: 0.5 },
     { at: 0.88, trees: MIXED, near: 0.06, hay: 0.22, hills: ["hillFields"], alb: 0.35 },
     { at: 0.95, trees: ["treeApple", "treeOak", "treeBirch"], near: 0.24, orchard: 0.25, village: 0.16, hills: ["hillVineyard", "hillVineyard", "hillFields"] }
   ].map((region) => ({ ...BASE, ...region }));
+
+  // Reine Gelände in der Liste der Bauwerke: Ihre Bauteile stehen als eigene Einträge daneben
+  const GROUNDS = ["site", "yard", "spa"];
 
   const CHUNK_M = 24;
   const HILL_CHUNK_M = 90;
@@ -280,7 +283,7 @@
 
       while (this.nextBridge < cam + FAR_M) {
         const clash = this.structures.some((s) =>
-          s.kind === "site" || s.kind === "yard" ? this._siteTouches(s, this.nextBridge) : !s.onSite && !s.afield && s.kind !== "bridge" && Math.abs(s.S - this.nextBridge) < 26
+          GROUNDS.includes(s.kind) ? this._siteTouches(s, this.nextBridge) : !s.onSite && !s.afield && s.kind !== "bridge" && Math.abs(s.S - this.nextBridge) < 26
         );
         if (clash) {
           this.nextBridge += 30;
@@ -310,7 +313,7 @@
     _isReserved(side, S, off, wide) {
       return this.structures.some((s) => {
         if (s.kind === "bridge") return Math.abs(s.S - S) < 3 && off < 24;
-        if (s.kind === "site" || s.kind === "yard" || s.onSite) return false; // regelt _isDugUp
+        if (GROUNDS.includes(s.kind) || s.onSite) return false; // regelt _isDugUp
         if (s.side !== side || (s.wideOnly && !wide)) return false;
         return S > s.S - s.clear && S < s.S + 7 && off < s.reach;
       });
@@ -320,7 +323,7 @@
     _isDugUp({ kind, S, off, phase }) {
       if (this._inYard(S, off)) return true;
       if (kind === "pole" || (kind === "grassTuft" && phase < 2)) return false;
-      return this.structures.some((s) => s.kind === "site" && S > s.from && S < s.to && off < s.reach);
+      return this.structures.some((s) => (s.kind === "site" || s.kind === "spa") && S > s.from && S < s.to && off < s.reach);
     }
 
     /** Im Bahnhof Ulm stehen Bahnsteige: kein Bewuchs, keine Masten. */
@@ -336,6 +339,11 @@
     /** Baufeld der laufenden oder nächsten Baustelle, für den Lehmboden in ground.js. */
     get site() {
       return this.structures.find((s) => s.kind === "site") || null;
+    }
+
+    /** Badegarten des Jordanbads, für Rasen und Kieswege in ground.js. */
+    get spa() {
+      return this.structures.find((s) => s.kind === "spa") || null;
     }
 
     /** Gelände des nächsten großen Bahnhofs, davor liegt der Nebel aus mist.js. */
@@ -453,9 +461,9 @@
       this._clearChunks();
     }
 
-    /** Großbaustelle: ein Baufeld ohne Bewuchs und Brücken, darauf viele einzelne Bauteile. */
-    placeSite({ from, to, reach, parts }) {
-      const site = { kind: "site", S: from, from, to, reach };
+    /** Großbaustelle (site) oder Badegarten (spa): ein Gelände ohne wilden Bewuchs und Brücken, darauf viele einzelne Bauteile. */
+    placeSite({ kind = "site", from, to, reach, parts }) {
+      const site = { kind, S: from, from, to, reach };
       this.structures = this.structures.filter((s) => s.kind !== "bridge" || !this._siteTouches(site, s.S));
       this.structures.push(site, ...parts.map((part) => ({ ...part, onSite: true })));
       this._clearChunks();
@@ -481,5 +489,5 @@
   }
 
   window.EisebahneWorld = EisebahneWorld;
-  window.EisebahneWorldSpecs = { SPECS, BRIDGE_OPENING, FAR_M, HILL_FAR_M, POLE_GAP_M, TIE_M, smooth, clamp, lerp };
+  window.EisebahneWorldSpecs = { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TIE_M, smooth, clamp, lerp };
 })();

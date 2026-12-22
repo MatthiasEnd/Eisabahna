@@ -8,11 +8,11 @@ Ein humorvoller **2D Third-Person Station-Runner** (Minion-Rush-Perspektive) im 
 
 Du spielst **’s Böckle**, das mit seinem roten Lederhalsband hinten an der schwäbischen Eisenbahn angebunden ist. Die Strecke rast dir über 3 Spuren entgegen:
 
-- **5 Stationen im Endlos-Modus:** *Stuegert → Ulm → Biberach → Meckebeure → Durlesbach* (läuft in Runden weiter, solange die Kraft reicht)
+- **5 Stationen im Endlos-Modus:** *Stuegert → Ulm → Biberach → Durlesbach → Meckebeure*, wie auf der echten Strecke (läuft in Runden weiter, solange die Kraft reicht)
 - **Ausweichen, Springen & Ducken:** Prellböcke, rollende Holzfässer, Reisekoffer, E-Bike-Opa auf den Seitenwegen und die wütende Oma mit fliegendem Nudelholz
 - **Sammeln (Subway-Surfers-Stil):** *Brezel*-Reihen, Diagonalen & Sprung-Bögen (inkl. ansteigender Tonleiter & Kombo-Multiplikator `×1`–`×4`) sowie *Fuader*-Strohballen für `+1 Kraft` (Heilung)
 - **Details:** Der *Bäurle* schaut bei jedem Zugpfiff wippend aus dem Waggonfenster und pafft Dampfwölkchen aus seiner Pfeife
-- **Durlesbach-Finale:** *„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“*
+- **Finale:** *„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“*
 
 ## 🕹️ Steuerung
 
@@ -34,9 +34,10 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Großbaustelle Stuttgart 21 ([site.js](site.js)):** Vor dem Hauptbahnhof liegt die Baugrube, jede Runde beginnt mitten darin. Dampfkran, Dampframme, Gerüstturm, Bauleitung und Materiallager stehen als einzelne Bauteile in echter Tiefe an der Strecke. Der Rammbär schlägt, die Kranlast pendelt, die Fahnen wehen und aus den Schloten steigt Kohlenrauch
 - **Räumliche Körper ([props.js](props.js)):** Kisten, Balkenstapel, Stahlträger, Absperrungen und die Bahnhöfe von Stuttgart und Ulm sind keine flachen Bilder, sondern Quader und Flächen, die Punkt für Punkt durch die Kamera gerechnet werden. Deshalb stehen sie aus jeder Entfernung fest auf dem Boden und drehen beim Vorbeifahren ihre Seite ins Bild
 - **Hauptbahnhof Ulm ([station.js](station.js)):** Empfangsgebäude aus Sandstein, zwei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster
+- **Biberach und das Jordanbad ([spa.js](spa.js)):** Hinter dem Bahnhof *Biberach* ragt die Stadtpfarrkirche St. Martin auf. Gut zehn Sekunden später fährt der Zug mitten durch die Saunalandschaft des Jordanbads, mit Saunahäusern, dampfenden Becken, Badegästen auf dem Holzdeck und einem Bademeister, der sein Handtuch schwingt
 - **Weite Fahrt über die Schwäbische Alb:** Am Horizont steht durchgehend der Albtrauf mit seinen weißen Felsen. Davor liegen weite Felder, Wacholderheiden mit Schafherden und Kalkfelsen, Streuobstwiesen und einzelne Waldstücke. Zwischen zwei Bahnhöfen fährt man fast 600 m, am Anfang gut eine Minute lang. Was wie oft an der Strecke steht, regeln die `REGIONS` in [world.js](world.js), die Länge einer Runde `LAP_DISTANCE` in [config.js](config.js)
 - **Nebel vor Ulm ([mist.js](mist.js)):** Kurz vor *Ulm* zieht Nebel über den Wiesen auf, nur das Münster ragt als Schatten heraus, und direkt vor dem Bahnhof lichtet er sich wieder. Er liegt in echten Bänken auf der Strecke und lässt die Hindernisse nahe am Zug immer frei
-- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Durlesbach*, Dämmerung auf dem Rückweg
+- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Meckebeure*, Dämmerung auf dem Rückweg
 - **Optimierte Kupferstich-Assets (`assets/web/`):** Himmel, Alb, Dörfer, Brücke, Hindernisse, Sammelobjekte, Dampf, Bauer und Böckle-Galopp als schlanke WebP-Grafiken
 
 ## 🚀 Lokal starten
@@ -77,6 +78,12 @@ Turm, Flügel und Nabe des Windrads entstehen genauso aus `windmill_tower.png` u
 python3 scripts/build_windmill.py
 ```
 
+Die Biberacher Kirche, die Saunahäuser, die Badegäste und das Zubehör des Jordanbads baut `scripts/build_spa.py` aus `biberach_church.png`, `biberach_sauna.png`, `biberach_sauna_humans.png` und `biberach_sauna_master.png`. Maße und Ankerpunkte landen in `spa-parts.js`:
+
+```bash
+python3 scripts/build_spa.py
+```
+
 Die Flächen der räumlichen Körper, der Ulmer Bahnhof und die Alb kommen ohne Vorlagen aus. Sie werden mit dem kleinen Zeichenkasten `scripts/ink.py` gezeichnet oder aus vorhandenen Bildern zusammengesetzt:
 
 ```bash
@@ -97,6 +104,8 @@ python3 scripts/build_alb.py
 ├── props.js         # Räumliche Körper: Kisten, Balken, Absperrungen, Hausflächen
 ├── station.js       # Hauptbahnhöfe Stuttgart & Ulm
 ├── site.js          # Großbaustelle Stuttgart 21: Aufstellplan & bewegte Teile
+├── spa-parts.js     # Maße von Kirche, Saunahäusern & Badegästen (erzeugt)
+├── spa.js           # Jordanbad: Aufstellplan, wedelnder Bademeister & Dampf
 ├── mist.js          # Nebelbänke vor Ulm
 ├── ground.js        # Bodenebene (WebGL-Shader mit 2D-Ersatz)
 ├── sprites.js       # Verkleinerte, dunstige Fassungen der Sprites

@@ -133,13 +133,14 @@ def lower_hull(points):
     return hull
 
 
-def plant(piece, ppm, floor=(), span=None, mud=1.0, contact=0.8):
+def plant(piece, ppm, floor=(), span=None, mud=1.0, contact=0.8, rise=0.7):
     """Stellt ein Teil auf den Boden.
 
     Gesucht wird die Linie, auf der es steht. Dicht an ihr liegt ein schmaler dunkler Schatten, und die Füße stecken
     ein paar Zentimeter im Lehm. Ein breiter weicher Schatten sähe aus, als schwebte das Teil darüber.
     ppm: Pixel pro Meter. span: Bereich mit Bodenkontakt (x0, x1). floor: Vielecke im Bild, unter denen es dunkel ist.
     contact: Stärke des Schattens, bei Kieshaufen klein, weil sie flach auslaufen.
+    rise: So viele Meter über dem tiefsten Punkt darf ein Fuß im Bild noch stehen, weil er weiter hinten ist.
     """
     side = round(0.3 * ppm)
     out = piece.expand(left=side, right=side, bottom=round(0.4 * ppm))
@@ -151,7 +152,7 @@ def plant(piece, ppm, floor=(), span=None, mud=1.0, contact=0.8):
     low = rows - 1 - np.argmax(solid_px[::-1], axis=0)
     # Ausleger, Dächer und Schilder ragen seitlich über, stehen aber nicht auf dem Boden
     deepest = max(int(low[x]) for x in xs if solid_px[:, x].any())
-    used = [int(x) for x in xs if solid_px[:, x].any() and x0 <= x <= x1 and deepest - low[x] < 0.7 * ppm]
+    used = [int(x) for x in xs if solid_px[:, x].any() and x0 <= x <= x1 and deepest - low[x] < rise * ppm]
     line = np.interp(xs, *zip(*lower_hull([(x, int(low[x])) for x in used])))
     feet = [x for x in used if line[x] - low[x] < 0.16 * ppm]
     ground = np.interp(xs, feet, low[feet])

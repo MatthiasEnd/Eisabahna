@@ -3,18 +3,21 @@
  */
 (function () {
   window.EisebahneConfig = {
+    // Reihenfolge wie auf der echten Strecke. Im Volkslied kommt Meckebeure des Reimes wegen vor Durlesbach.
+    // Die Verse erzählen das Lied der Reihe nach und hängen deshalb am Platz in der Runde, nicht am Ort.
     STATIONS: [
       { name: "Schtuegert", progress: 0.0, verse: "„Auf de schwäbsche Eisebahne geit es viele Statione!“" },
       { name: "Ulm", progress: 0.2, verse: "„Oi Billetle, send so guet!“ – ’s Bäurle bindet d’ Geiß na." },
       { name: "Biberach", progress: 0.4, verse: "„Böckle, tue nor woidle springe, ’s Fuader will i der scho bringe!“" },
-      { name: "Meckebeure", progress: 0.6, verse: "„Setzt si zu seim Weible na ond brennt ’s stinket Pfeifle a!“" },
-      { name: "Durlesbach", progress: 0.8, verse: "„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“" }
+      { name: "Durlesbach", progress: 0.6, verse: "„Setzt si zu seim Weible na ond brennt ’s stinket Pfeifle a!“" },
+      { name: "Meckebeure", progress: 0.8, verse: "„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“" }
     ],
 
-    // Wahrzeichen zwischen den Bahnhöfen (progress wie oben): Windräder [Meter nach dem Start, Seite, Abstand, Größe]
+    // Wahrzeichen zwischen den Bahnhöfen (progress wie oben): das Jordanbad (spa) und Windräder [Meter nach dem Start, Seite, Abstand, Größe]
     LANDMARKS: [
       { progress: 0.085, turbines: [[0, -1, 34, 1], [26, 1, 52, 1.05], [48, -1, 66, 0.95], [74, 1, 36, 1], [100, -1, 48, 1.05], [128, 1, 74, 1]] },
-      { progress: 0.49, turbines: [[0, 1, 36, 1], [34, 1, 62, 0.95], [70, -1, 50, 1.05]] },
+      { progress: 0.445, spa: true },
+      { progress: 0.505, turbines: [[0, 1, 36, 1], [34, 1, 62, 0.95], [70, -1, 50, 1.05]] },
       { progress: 0.885, turbines: [[0, -1, 36, 1.05], [30, -1, 64, 1], [62, 1, 44, 1], [96, 1, 70, 1.05]] }
     ],
 
@@ -97,6 +100,29 @@
       siteExit: "assets/web/site/site_exit.webp",
       siteFlagL: "assets/web/site/site_flag_l.webp",
       siteFlagR: "assets/web/site/site_flag_r.webp",
+      biberachChurch: "assets/web/spa/biberach_church.webp",
+      saunaRight: "assets/web/spa/sauna_right.webp",
+      saunaLeft: "assets/web/spa/sauna_left.webp",
+      guestsTalk: "assets/web/spa/guests_talk.webp",
+      guestsShawl: "assets/web/spa/guests_shawl.webp",
+      guestBucket: "assets/web/spa/guest_bucket.webp",
+      saunaBucket: "assets/web/spa/bucket.webp",
+      saunaMaster: "assets/web/spa/master.webp",
+      spaTowel0: "assets/web/spa/towel_0.webp",
+      spaTowel1: "assets/web/spa/towel_1.webp",
+      spaTowel2: "assets/web/spa/towel_2.webp",
+      spaTowel3: "assets/web/spa/towel_3.webp",
+      spaTowel4: "assets/web/spa/towel_4.webp",
+      spaTowel5: "assets/web/spa/towel_5.webp",
+      spaTowel6: "assets/web/spa/towel_6.webp",
+      spaTowel7: "assets/web/spa/towel_7.webp",
+      spaDeckTop: "assets/web/spa/deck_top.webp",
+      spaDeckSide: "assets/web/spa/deck_side.webp",
+      spaPoolTop: "assets/web/spa/pool_top.webp",
+      spaPoolSide: "assets/web/spa/pool_side.webp",
+      spaLoungerTop: "assets/web/spa/lounger_top.webp",
+      spaWoodFront: "assets/web/spa/wood_front.webp",
+      spaWoodSide: "assets/web/spa/wood_side.webp",
       stationEnd: "assets/web/station/end_wall.webp",
       pavilionEnd: "assets/web/station/pavilion_end.webp",
       stationWing: "assets/web/station/wing.webp",

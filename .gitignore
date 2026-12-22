@@ -4,3 +4,6 @@ Thumbs.db
 
 # Unkomprimierte Original-Sprites (>100 MB); Live-Spiel nutzt assets/web/
 assets/sprites/
+
+# Python-Zwischendateien der Hilfsskripte
+__pycache__/

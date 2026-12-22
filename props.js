@@ -88,6 +88,7 @@
         if (p.type === "box") this._box(p, dist);
         else if (p.type === "sheet") this._sheet(p.img, p.low, p.high, dist + p.z, dist + p.z + p.l);
         else if (p.type === "stick") this._stick(p, dist);
+        else if (p.type === "steam") this._steam(p, dist, worldTime + item.S);
         else this._sprite(p, dist, worldTime + item.S);
       }
       ctx.restore();
@@ -301,6 +302,24 @@
       for (const [gx, gy, gr] of p.glow || []) this.r._lampGlow(this.ctx, x + gx * h, y - gy * h, gr * h, time);
     }
 
+    /** Dampf über warmem Wasser: count Schwaden, die über der Fläche w × l aufsteigen und verwehen. */
+    _steam(p, dist, time) {
+      const { ctx, r } = this;
+      const base = ctx.globalAlpha;
+      const img = window.EisebahneSpa.whiteSteam(r.game.images.smoke);
+      if (!img) return;
+      for (let i = 0; i < p.count; i++) {
+        const t = (time * 0.16 + i * 0.618) % 1;
+        const d = dist + p.z + p.l * (0.5 - (i + 0.5) / p.count); // hinten beginnen
+        if (d < NEAR) continue;
+        const [x, y, px] = this._at(p.x + p.w * (((i * 0.382) % 1) - 0.5) + 0.5 * t, p.y + 1.5 * t, d);
+        const size = (0.5 + 0.8 * t) * px;
+        ctx.globalAlpha = base * 0.5 * Math.min(1, t * 5) * (1 - t);
+        ctx.drawImage(img, x - size * 1.4, y - size * 1.1, size * 2.8, size * 1.6);
+      }
+      ctx.globalAlpha = base;
+    }
+
     /** Schatten dort, wo ein Teil den Boden berührt: dicht an der Kante dunkel, nach außen schnell heller. */
     _ground(p, dist) {
       const { ctx, r, v } = this;
@@ -309,7 +328,7 @@
         if (p.b[1] > 0 || d < NEAR) return;
         const [x, y, px] = this._at(p.b[0], 0, d);
         r._shadow(ctx, x, y, 0.17 * px, Math.max(1, (0.17 * px * v.camH) / d) * 1.3, 0.95);
-      } else if (p.y > 0 || p.type === "sheet") {
+      } else if (p.y > 0 || p.type === "sheet" || p.type === "steam") {
         return;
       } else if (p.type === "sprite") {
         const d = dist + p.z;

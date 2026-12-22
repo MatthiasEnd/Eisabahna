@@ -6,7 +6,7 @@
  */
 (function () {
   const { PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE } = window.EisebahneConfig;
-  const { SPECS, BRIDGE_OPENING, FAR_M, HILL_FAR_M, POLE_GAP_M, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
+  const { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
   const Site = window.EisebahneSite;
 
   const HAZE_RGB = HAZE.join(", ");
@@ -14,7 +14,7 @@
   const BRIDGE_SHADOW_M = 5;
   const TRAIN_CARS = 4; // Wagen vor dem letzten Waggon, dahinter die Lok
 
-  // Lichtstimmung über eine Runde: Morgen in Schtuegert bis Abendrot in Durlesbach
+  // Lichtstimmung über eine Runde: Morgen in Schtuegert bis Abendrot in Meckebeure
   const LIGHT = [
     { at: 0.0, mul: [255, 250, 240], sun: [255, 236, 196], glow: 0.26, dusk: 0 },
     { at: 0.13, mul: [255, 255, 252], sun: [255, 246, 222], glow: 0.12, dusk: 0 },
@@ -298,7 +298,7 @@
         }
       }
       for (const s of world.structures) {
-        if (s.kind === "site" || s.kind === "yard") continue; // nur das Gelände, die Bauteile stehen einzeln in der Liste
+        if (GROUNDS.includes(s.kind)) continue; // nur das Gelände, die Bauteile stehen einzeln in der Liste
         const d = (s.to || s.S) - cam; // lange Körper zählen ab ihrem fernen Ende, sonst verdecken sie Dinge neben sich
         if (d < (s.kind === "bridge" ? 2 - BRIDGE_SHADOW_M : 1.6) || d > FAR_M) continue;
         this._push(s.kind === "bridge" ? "_drawBridge" : "_drawStructure", d, s, null, 0);
@@ -495,13 +495,13 @@
       ctx.globalAlpha = alpha;
       if (spec.shadow) this._shadow(ctx, p.x, p.y, w * 0.56, Math.max(1, (w * 0.4 * world.view.camH) / d), 0.7);
       ctx.save();
-      ctx.translate(p.x, p.y + (spec.foot || 0) * h); // foot: Schattenstreifen unterhalb der Bodenlinie
+      ctx.translate(p.x, p.y + (spec.foot || 0) * h - (item.y || 0) * p.px); // foot: Schattenstreifen unterhalb der Bodenlinie
       if (item.flip < 0) ctx.scale(-1, 1);
       if (item.onSite) {
         const part = (key, height) => this._img(key, height, d);
         Site.drawBehind(ctx, spec, item, w, h, g.worldTime, part);
         ctx.drawImage(img, -w * 0.5, -h, w, h);
-        Site.drawFront(ctx, spec, item, w, h, g.worldTime, part, g.images.smoke, this.light.dusk);
+        (spec.drawFront || Site.drawFront)(ctx, spec, item, w, h, g.worldTime, part, g.images.smoke, this.light.dusk);
       } else {
         ctx.drawImage(img, -w * 0.5, -h, w, h);
         if (spec.rotor) this._drawRotor(ctx, spec.rotor, item, w, h, d);
