@@ -8,8 +8,9 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [ ] **Risiko-Belohnung**: Knappe Ausweichmanöver („Knapp!“) lösen ein kurzes fröhliches *Määh!* und extra Gold-Funken aus.
 
 ## 2. Visuelle Abwechslung zwischen den 5 Stationen
-- [ ] **Tageszeit- & Lichtstimmung**: Sanfter Farbverlauf von *Stuegert* (heller Morgen) über *Ulm* & *Biberach* (Mittagssonne) bis *Meckebeure* & *Durlesbach* (warmes Abendrot).
-- [x] **Ulmer Münster am Horizont**: Ab Station *Ulm* eingebunden (`assets/web/ulm_church.webp`).
+- [x] **Tageszeit- & Lichtstimmung**: Sanfter Farbverlauf von *Stuegert* (heller Morgen) über *Ulm* & *Biberach* (Mittagssonne) bis *Meckebeure* & *Durlesbach* (warmes Abendrot).
+- [x] **Ulmer Münster am Horizont**: Steht hinter der Station *Ulm* und wächst während der Anfahrt (`assets/web/ulm_church.webp`).
+- [x] **Landschaft mit echter Tiefe**: Albberge, Weinberge, Dörfer, Wälder, Felder und Brücken entlang der Strecke, je nach Station verschieden.
 - [ ] **Weitere Horizont-Wahrzeichen**: Z. B. oberschwäbische Fachwerk-Silhouette bei *Biberach*, Bodensee-Ausblick Richtung *Durlesbach*.
 - [ ] **Kurze Tunnel-Passagen**: Beim Einfahren in einen Tunnel kurzes Abdunkeln der Szene mit warmem Laternenlicht am Waggonheck und anschließendem Hellwerden.
 - [ ] **Spürbarere Beschleunigung**: Bei steigendem Tempo dichterer Dampf, leichte Funken aus dem Schornstein und dezentes Seil-Rucken bei Treffern.
@@ -17,4 +18,4 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 ## 3. Endlos-Modus & Highscore-Ausbau
 - [x] **Endlos-Modus in Runden**: Die 5 Stationen wiederholen sich in Runden (*Runde 2: Stuegert…*) mit weiter steigendem Tempo bis `0 Kraft`.
 - [ ] **Lokale Top-5-Bestenliste**: Neben dem besten Punktestand auch die besten 5 Fahrten (Punkte, Brezeln, erreichte Station/Runde, Datum) in `localStorage` speichern.
-- [ ] **Ungenutztes `assets/web/rails.webp` bei Bedarf aufräumen.**
+- [ ] **Ungenutzte Bilder bei Bedarf aufräumen**: `rails.webp`, `layer_3.webp`, `ground_base.webp`, `gravel_patch.webp`, `meadow_patch.webp`, `horizon_grass.webp`.

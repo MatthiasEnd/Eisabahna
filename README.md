@@ -27,8 +27,11 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 
 - **Zero Dependencies / Kein Build-Schritt:** Läuft direkt über GitHub Pages
 - **Web Audio API Engine ([audio.js](audio.js)):** Gemeinfreie Volkslied-Melodie im Ziehharmonika-/Bläser-Stil mit Dampflok-*Tsch-tsch*, Pfeife, *Määh*, Sammel-Tönen und Comic-Finale (inkl. Mute-Button)
-- **Optimierte Kupferstich-Assets (`assets/web/`):** Alle Hintergründe, Parallax-Layer, Tunnelportal, Gleisschwellen, Hindernisse, Sammelobjekte, Dampf, Bauer und 3-Frame-Böckle-Galopp als schlanke WebP-Grafiken (~1,6 MB gesamt)
-- **1:1 Perspektiv-Physik:** Wiese, Schottersteine, Holzschwellen, Hindernisse, Sammelobjekte und Seiten-Props laufen exakt synchron auf denselben Tiefenbändern
+- **Eine Kamera für alles ([world.js](world.js)):** Boden, Schienen, Bäume, Dörfer, Albberge und Hindernisse werden in Metern gerechnet und durch dieselbe Lochkamera gezeichnet. Alles läuft auf einen gemeinsamen Fluchtpunkt zu, Nahes zieht schnell vorbei, Fernes langsam, und der Himmel schwenkt in Kurven mit
+- **Ruhig fürs Auge:** Die Landschaft taucht weit vorne aus dem Dunst auf, statt neben dem Waggon aufzuploppen. Die Kamera wackelt nie, bei Treffern schüttelt es nur ’s Böckle. Wer empfindlich ist, schaltet unter *Einschdellunga* die **Ruhige Kamera** ein (bei „Bewegung reduzieren“ im Betriebssystem automatisch an)
+- **Bodenebene per Shader ([ground.js](ground.js)):** Wiesen, Felder, Schotter und Schwellen mit Mipmaps und leichter Bewegungsunschärfe gegen Flimmern. Ohne WebGL oder auf schwachen Geräten springt ein einfacher gezeichneter 2D-Boden ein
+- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Durlesbach*
+- **Optimierte Kupferstich-Assets (`assets/web/`):** Himmel, Alb, Dörfer, Brücke, Hindernisse, Sammelobjekte, Dampf, Bauer und Böckle-Galopp als schlanke WebP-Grafiken
 
 ## 🚀 Lokal starten
 
@@ -38,26 +41,36 @@ Einfach `index.html` direkt im Browser öffnen – oder mit einem lokalen Server
 python3 -m http.server 8000
 ```
 
-Beim direkten Öffnen lädt das Teilen-Bild seine Bilder aus `share-assets.js`. Wer `share_banner.webp`, `station_sign.webp`, `share_qr.png` oder `brezel.webp` ändert, erzeugt die Datei neu:
+Beim direkten Öffnen kommen die Bilder für das Teilen-Bild aus `share-assets.js` und die Bodenbilder aus `ground-assets.js`. Wer `share_banner.webp`, `station_sign.webp`, `share_qr.png`, `brezel.webp`, `grass.webp`, `stones.webp` oder `sleeper.webp` ändert, erzeugt beide Dateien neu:
 
 ```bash
-python3 scripts/embed_share_assets.py
+python3 scripts/embed_assets.py
+```
+
+Die Landschaftsbilder in `assets/web/scenery/` baut ein eigenes Skript aus den vorhandenen Zeichnungen zusammen (benötigt Pillow und NumPy):
+
+```bash
+python3 scripts/build_scenery.py
 ```
 
 ## 📁 Projektstruktur
 
 ```text
-├── index.html      # Spiel-Shell, HUD & Overlays
-├── style.css       # Kupferstich-/Pergament-Theme & Responsive Layout
-├── config.js       # Stationen, Asset-Manifest & Spielkonstanten
-├── audio.js        # Web-Audio-Melodie & Soundeffekte
-├── renderer.js     # Kupferstich-2D-Canvas-Renderer
-├── share.js        # Ergebniskarte & Teilen-Funktion
-├── share-assets.js # Bilder der Ergebniskarte als Data-URLs (nur beim direkten Öffnen geladen)
-├── game.js         # Spielzustand, Eingabe, Physik & faires Spawning
-├── TODO.md         # Roadmap & Erweiterungsideen
-├── scripts/        # Hilfsskript für share-assets.js
-└── assets/web/     # Web-optimierte WebP-Sprites & Layer
+├── index.html       # Spiel-Shell, HUD & Overlays
+├── style.css        # Kupferstich-/Pergament-Theme & Responsive Layout
+├── config.js        # Stationen, Asset-Manifest & Spielkonstanten
+├── audio.js         # Web-Audio-Melodie & Soundeffekte
+├── world.js         # Kamera, Kurven & Landschaft entlang der Strecke
+├── ground.js        # Bodenebene (WebGL-Shader mit 2D-Ersatz)
+├── sprites.js       # Verkleinerte, dunstige Fassungen der Sprites
+├── renderer.js      # Zeichnet das Bild von hinten nach vorne
+├── share.js         # Ergebniskarte & Teilen-Funktion
+├── share-assets.js  # Bilder der Ergebniskarte als Data-URLs (nur beim direkten Öffnen geladen)
+├── ground-assets.js # Bodenbilder als Data-URLs (nur beim direkten Öffnen geladen)
+├── game.js          # Spielzustand, Eingabe, Physik & faires Spawning
+├── TODO.md          # Roadmap & Erweiterungsideen
+├── scripts/         # Hilfsskripte für eingebettete Bilder und Landschaftskulissen
+└── assets/web/      # Web-optimierte WebP-Sprites & Layer
 ```
 
 *(Die unkomprimierten Original-PNGs in `assets/sprites/` sind per `.gitignore` ausgeschlossen, damit das Repository schlank bleibt.)*
