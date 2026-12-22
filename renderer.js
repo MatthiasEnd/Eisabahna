@@ -12,8 +12,8 @@
   const CASK_LEN = CASK_IMG_H * 0.82;
   const CASK_RADIUS = CASK_IMG_H * 0.3;
   // Das große Fass: so viel größer steht es auf dem Gleis und hält es das Bäurle
-  const BARREL_SIZE = 1.85;
-  const BARREL_HELD = 1.4;
+  const BARREL_SIZE = 1.57;
+  const BARREL_HELD = 1.19;
   const { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TURN_ANGLE, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
   const Site = window.EisebahneSite;
   const Sheep = window.EisebahneSheep;

@@ -374,7 +374,7 @@
     // Eine Runde von Schtuegert bis Schtuegert. Größer heißt: mehr Landschaft zwischen den Bahnhöfen
     LAP_DISTANCE: 130000,
     // Nach dieser Strecke ist die Grundschwierigkeit erreicht, danach steigt sie langsamer, aber ohne Ende
-    RAMP_DISTANCE: 19000,
+    RAMP_DISTANCE: 11000,
     // Spiel-Tiefe z: wächst mit konstantem Tempo auf die Kamera zu (Ziege bei PLAYER_Z)
     PLAYER_Z: 0.93,
     WAGON_Z: -0.08, // der letzte Waggon fährt rund 14 m vor der Ziege

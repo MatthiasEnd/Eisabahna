@@ -1131,7 +1131,7 @@
 
     /** Fahrtempo in Spiel-Tiefe pro Sekunde: kinderfreundlicher Start, stete Steigerung über alle Runden. */
     _zSpeedAt(difficulty) {
-      return ease(0.435, 1.42, difficulty, 0.55);
+      return ease(0.435, 1.55, difficulty, 0.75);
     }
 
     _spawnObstacle() {
