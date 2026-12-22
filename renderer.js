@@ -10,6 +10,7 @@
 
   const HAZE_RGB = HAZE.join(", ");
   const SIGN_KEY = (name) => `sign:${name}`;
+  const BRIDGE_SHADOW_M = 5;
   const TRAIN_CARS = 4; // Wagen vor dem letzten Waggon, dahinter die Lok
 
   // Lichtstimmung über eine Runde: Morgen in Schtuegert bis Abendrot in Durlesbach
@@ -28,6 +29,7 @@
       this.game = game;
       this.bank = new window.EisebahneSprites(game.images);
       this.ground = new window.EisebahneGround();
+      this.redGoats = new Map();
       this.queue = [];
       this.queueLen = 0;
       this.softShadow = this._createSoftShadow();
@@ -52,6 +54,23 @@
       ctx.globalAlpha = before * alpha;
       ctx.drawImage(this.softShadow, x - rx, y - ry, rx * 2, ry * 2);
       ctx.globalAlpha = before;
+    }
+
+    /** Rote Silhouette der Ziege, blitzt beim Treffer kurz über ihr auf. */
+    _redGoat(img) {
+      let c = this.redGoats.get(img);
+      if (!c) {
+        c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const rctx = c.getContext("2d");
+        rctx.drawImage(img, 0, 0);
+        rctx.globalCompositeOperation = "source-atop";
+        rctx.fillStyle = "#b43c2d";
+        rctx.fillRect(0, 0, c.width, c.height);
+        this.redGoats.set(img, c);
+      }
+      return c;
     }
 
     /** Bild in passender Auflösung und mit Dunst für die Entfernung dist. */
@@ -134,9 +153,11 @@
       const pan = g.world.panX;
       const sky = g.images.sky;
       if (sky) {
-        const w = Math.max(v.w * 1.12, ((v.horizonY + 30) / sky.height) * sky.width);
-        const h = (sky.height / sky.width) * w;
-        this._drawPanorama(ctx, sky, [0, 0, sky.width, sky.height], v.cx + pan, v.horizonY + h * 0.035 - h, w, h);
+        // Der vergilbte Papierrand links und rechts bleibt draußen, sonst sähe man die Spiegelnaht
+        const src = [45, 0, sky.width - 90, sky.height];
+        const w = Math.max(v.w * 1.12, ((v.horizonY + 30) / src[3]) * src[2]);
+        const h = (src[3] / src[2]) * w;
+        this._drawPanorama(ctx, sky, src, v.cx + pan, v.horizonY + h * 0.035 - h, w, h);
       } else {
         ctx.fillStyle = "#d9d3bd";
         ctx.fillRect(0, 0, v.w, v.horizonY + 2);
@@ -257,7 +278,7 @@
       }
       for (const s of world.structures) {
         const d = s.S - cam;
-        if (d < 1.6 || d > FAR_M) continue;
+        if (d < (s.kind === "bridge" ? 2 - BRIDGE_SHADOW_M : 1.6) || d > FAR_M) continue;
         this._push(s.kind === "bridge" ? "_drawBridge" : "_drawStructure", d, s, null, 0);
       }
       for (const e of g.entities) {
@@ -288,9 +309,10 @@
       const w = spec.w * item.size * p.px;
       if (h < 1.2 || p.x + w < 0 || p.x - w > v.w) return;
 
-      const isHill = spec.h > 21 && item.kind !== "ulmChurch";
-      const far = isHill ? HILL_FAR_M : FAR_M;
-      const alpha = 1 - smooth(far * 0.8, far * 0.985, d);
+      const far = spec.hill ? HILL_FAR_M : FAR_M;
+      let alpha = 1 - smooth(far * 0.8, far * 0.985, d);
+      // Hügel sind Fernkulissen: kämen sie größer als gemalt ins Bild, lösen sie sich vorher sanft auf
+      if (spec.hill) alpha *= 1 - smooth(1.1, 1.75, h / spec.src[3]);
       if (alpha <= 0.01) return;
       const img = this.bank.get(spec.img, spec.src, h * g.dpr, this.bank.fogAt(d));
       if (!img) return;
@@ -363,19 +385,29 @@
       const alpha = 1 - smooth(FAR_M * 0.8, FAR_M * 0.98, q.d);
       ctx.globalAlpha = alpha;
 
-      // Weicher Schatten auf dem Bahndamm unter dem Bogen
+      // Schatten der Brücke liegt auf dem Boden: hinter dem Bogen, unter ihm und ein Stück davor
       if (q.d < 90) {
-        const near = world.project(0, Math.max(1, q.d - 3.2));
-        const halfNear = v.edgeM * near.px;
-        const half = v.edgeM * p.px;
-        ctx.fillStyle = "rgba(28, 22, 14, 0.24)";
+        const back = world.project(0, q.d + BRIDGE_SHADOW_M);
+        const near = world.project(0, Math.max(1.2, q.d - 2));
+        const yAt = (d) => clamp((world.project(0, Math.max(1.2, d)).y - back.y) / (near.y - back.y), 0, 1);
+        const reach = wM * 0.3;
+        const shade = ctx.createLinearGradient(0, back.y, 0, near.y);
+        shade.addColorStop(0, "rgba(28, 22, 14, 0)");
+        shade.addColorStop(yAt(q.d + 2.4), "rgba(28, 22, 14, 0.3)");
+        shade.addColorStop(yAt(q.d + 0.6), "rgba(28, 22, 14, 0.3)");
+        shade.addColorStop(1, "rgba(28, 22, 14, 0)");
+        ctx.fillStyle = shade;
         ctx.beginPath();
-        ctx.moveTo(p.x - half, p.y);
-        ctx.lineTo(p.x + half, p.y);
-        ctx.lineTo(near.x + halfNear, near.y);
-        ctx.lineTo(near.x - halfNear, near.y);
+        ctx.moveTo(back.x - reach * back.px, back.y);
+        ctx.lineTo(back.x + reach * back.px, back.y);
+        ctx.lineTo(near.x + reach * near.px, near.y);
+        ctx.lineTo(near.x - reach * near.px, near.y);
         ctx.closePath();
         ctx.fill();
+      }
+      if (q.d < 1.6) {
+        ctx.globalAlpha = 1;
+        return; // Der Bogen selbst ist schon hinter der Kamera
       }
       const baked = this.bank.get("bridgeArch", spec.src, h * g.dpr, this.bank.fogAt(q.d));
       ctx.drawImage(baked, p.x - w * 0.5, p.y - h, w, h * 1.004);
@@ -744,21 +776,21 @@
       if (img) {
         const dw = (img.width / img.height) * gh;
         const sink = 6 * unit;
-        if (!isFinale) {
-          ctx.drawImage(img, -dw * 0.5, -gh + sink, dw, gh);
-        } else {
-          const sy = img.height * 0.31;
-          const sh = img.height - sy;
-          const bodyH = gh * 0.69;
-          ctx.drawImage(img, 0, sy, img.width, sh, -dw * 0.5, -bodyH + sink, dw, bodyH);
+        const draw = (pic) => {
+          if (!isFinale) {
+            ctx.drawImage(pic, -dw * 0.5, -gh + sink, dw, gh);
+          } else {
+            const sy = img.height * 0.31;
+            const sh = img.height - sy;
+            const bodyH = gh * 0.69;
+            ctx.drawImage(pic, 0, sy, img.width, sh, -dw * 0.5, -bodyH + sink, dw, bodyH);
+          }
+        };
+        draw(img);
+        if (g.goat.flash > 0) {
+          ctx.globalAlpha *= clamp(g.goat.flash / 0.3, 0, 1) * 0.5;
+          draw(this._redGoat(img));
         }
-      }
-
-      if (g.goat.flash > 0) {
-        ctx.fillStyle = "rgba(180, 60, 45, 0.32)";
-        ctx.beginPath();
-        ctx.arc(0, -gh * 0.45, gh * 0.32, 0, Math.PI * 2);
-        ctx.fill();
       }
 
       ctx.restore();

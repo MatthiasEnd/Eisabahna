@@ -6,8 +6,8 @@
  */
 (function () {
   const { HAZE } = window.EisebahneConfig;
-  const FOG_STEPS = 10;
-  const MAX_IDLE_FRAMES = 900;
+  const FOG_STEPS = 20;
+  const MAX_IDLE_FRAMES = 300;
 
   function makeCanvas(w, h) {
     const c = document.createElement("canvas");
@@ -92,7 +92,7 @@
     /** Einmal pro Bild aufrufen: vergisst Fassungen, die lange nicht gebraucht wurden. */
     tick() {
       this.frame++;
-      if (this.frame % 240 !== 0) return;
+      if (this.frame % 60 !== 0) return;
       for (const [id, hit] of this.cache) {
         if (this.frame - hit.used > MAX_IDLE_FRAMES) this.cache.delete(id);
       }

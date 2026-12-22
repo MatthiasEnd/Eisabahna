@@ -43,13 +43,13 @@
     villageSpire: { img: "villageSpire", src: [0, 13, 1028, 317], h: 17, ax: 0.5, shadow: 0, sway: 0, wide: true },
     villageOnion: { img: "villageOnion", src: [17, 50, 1072, 280], h: 16, ax: 0.5, shadow: 0, sway: 0, wide: true },
     ulmChurch: { img: "ulmChurch", src: [53, 22, 579, 833], h: 27, ax: 0.42, shadow: 0, sway: 0, wide: true },
-    hillFields: { img: "hillFields", src: [110, 71, 1081, 289], h: 22, ax: 0.5, shadow: 0, sway: 0, wide: true },
-    hillVineyard: { img: "hillVineyard", src: [82, 61, 1071, 299], h: 24, ax: 0.5, shadow: 0, sway: 0, wide: true },
-    hillForest: { img: "hillForest", src: [73, 52, 1103, 307], h: 25, ax: 0.5, shadow: 0, sway: 0, wide: true },
-    albCliff: { img: "albCliff", src: [21, 9, 1210, 345], h: 38, ax: 0.5, shadow: 0, sway: 0, wide: true },
-    albCastle: { img: "albCastle", src: [12, 9, 900, 313], h: 40, ax: 0.5, shadow: 0, sway: 0, wide: true },
-    albRound: { img: "albRound", src: [12, 10, 961, 250], h: 30, ax: 0.5, shadow: 0, sway: 0, wide: true },
-    albRidge: { img: "albRidge", src: [17, 14, 1023, 323], h: 37, ax: 0.5, shadow: 0, sway: 0, wide: true },
+    hillFields: { img: "hillFields", src: [110, 71, 1081, 289], h: 22, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
+    hillVineyard: { img: "hillVineyard", src: [82, 61, 1071, 299], h: 24, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
+    hillForest: { img: "hillForest", src: [73, 52, 1103, 307], h: 25, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
+    albCliff: { img: "albCliff", src: [21, 9, 1210, 345], h: 38, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
+    albCastle: { img: "albCastle", src: [12, 9, 900, 313], h: 40, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
+    albRound: { img: "albRound", src: [12, 10, 961, 250], h: 30, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
+    albRidge: { img: "albRidge", src: [17, 14, 1023, 323], h: 37, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
     bridgeArch: { img: "bridgeArch", src: [0, 0, 1560, 424], h: 9.4, ax: 0.5, shadow: 0, sway: 0, wide: true }
   };
   for (const s of Object.values(SPECS)) s.w = (s.src[2] / s.src[3]) * s.h;
@@ -254,7 +254,7 @@
         this.structures.push({ kind: "bridge", S: this.nextBridge });
         this.nextBridge += 118 + seeded(this.seed * 31 + Math.round(this.nextBridge))() * 46;
       }
-      this.structures = this.structures.filter((s) => s.S > cam + 0.8);
+      this.structures = this.structures.filter((s) => s.S > cam - 6);
     }
 
     _streamInto(map, size, cam, far, make) {

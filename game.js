@@ -34,6 +34,8 @@
     COLLECT_QUOTES
   } = CFG;
 
+  const MAX_DPR = 2; // mehr als doppelte Pixeldichte sieht man bei dem Tempo nicht
+
   class EisebahneRunner {
     constructor() {
       this.canvas = document.getElementById("game-canvas");
@@ -115,7 +117,8 @@
       this.frameTime = 1 / 60;
       this.timeDebt = 0;
       this.slowFrames = 0;
-      this.maxDpr = 2;
+      this.maxDpr = MAX_DPR;
+      this.watchFrames = true;
       this.worldTime = 0;
       this.zSpeed = 0.28;
 
@@ -208,22 +211,35 @@
       this.btnStart.textContent = "Lade Kupferstich…";
       setTimeout(markReady, 2500);
 
-      for (const [key, src] of Object.entries(ASSET_MANIFEST)) {
-        const img = new Image();
-        img.decoding = "async";
-        const onDone = () => {
-          if (coreSet.has(key)) {
-            coreRemaining--;
-            if (coreRemaining <= 0) markReady();
-          }
-        };
-        img.onload = () => {
-          this.images[key] = img;
-          onDone();
-        };
-        img.onerror = onDone;
-        img.src = src;
+      const load = (embedded) => {
+        for (const [key, src] of Object.entries(ASSET_MANIFEST)) {
+          const img = new Image();
+          img.decoding = "async";
+          const onDone = () => {
+            if (coreSet.has(key)) {
+              coreRemaining--;
+              if (coreRemaining <= 0) markReady();
+            }
+          };
+          img.onload = () => {
+            this.images[key] = img;
+            onDone();
+          };
+          img.onerror = onDone;
+          img.src = embedded[src] || src;
+        }
+      };
+
+      if (window.location.protocol !== "file:") {
+        load({});
+        return;
       }
+      // Direkt geöffnet darf WebGL keine Bilddateien lesen, die Bodenbilder kommen deshalb als Data-URLs
+      const script = document.createElement("script");
+      script.onload = () => load(window.EisebahneGroundAssets || {});
+      script.onerror = () => load({});
+      script.src = "ground-assets.js";
+      document.head.appendChild(script);
     }
 
     _loadBestScore() {
@@ -328,7 +344,7 @@
       for (;;) {
         const { lap, index } = this.nextStop;
         const ahead = this._metersUntil(lap * LAP_DISTANCE + STATIONS[index].progress * RUN_DISTANCE) + 16;
-        if (ahead > 330) return;
+        if (ahead > 400) return;
         this._placeStation(index, this.world.S + ahead);
         this.nextStop = index + 1 < STATIONS.length ? { lap, index: index + 1 } : { lap: lap + 1, index: 0 };
       }
@@ -1178,9 +1194,12 @@
 
     _updateSkyRavens(dt) {
       if (!this.skyRavens) return;
+      // In Kurven schwenkt der Himmel mitsamt den Raben
+      const pan = (this.world.panX - this.lastPan) / this.world.view.w;
+      this.lastPan = this.world.panX;
       for (let i = this.skyRavens.length - 1; i >= 0; i--) {
         const r = this.skyRavens[i];
-        r.xNorm += r.dir * r.speed * dt;
+        r.xNorm += r.dir * r.speed * dt + pan;
         r.baseYNorm += r.ySlope * dt;
         r.curvePhase += dt * (0.85 + r.depth * 0.35);
         r.depth = Math.max(0.24, Math.min(1.0, r.depth + r.depthVel * dt));
@@ -1434,6 +1453,7 @@
             });
           }
         }
+        this.goat.flash = Math.max(0, this.goat.flash - dt);
         if (this.finale.t > 1.7 && !this.finale.overlayShown) {
           this.finale.overlayShown = true;
           this._showEndOverlay();
@@ -2107,12 +2127,23 @@
 
     /** Schafft das Gerät keine flüssigen Bilder, lieber etwas weniger Auflösung als Ruckeln. */
     _watchFrameRate(raw) {
-      if (this.mode !== "playing" || this.maxDpr <= 1 || document.hidden) return;
-      this.slowFrames = raw > 1 / 45 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5);
+      if (!this.watchFrames || this.mode !== "playing" || document.hidden) return;
+      if (raw > 1 / 45) this.slowFrames += raw > 1 / 24 ? 3 : 1;
+      else this.slowFrames = Math.max(0, this.slowFrames - 0.5);
       if (this.slowFrames < 80) return;
       this.slowFrames = 0;
-      this.maxDpr = Math.max(1, Math.min(this.dpr, this.maxDpr) - 0.5);
-      this._resize();
+      if (this.dpr > 1) {
+        this.slowSince = this.slowSince || this.frameTime;
+        this.maxDpr = Math.max(1, this.dpr - 0.5);
+        this._resize();
+      } else if (this.slowSince && this.frameTime > this.slowSince * 0.9 && this.frameTime < 1 / 24) {
+        // Weniger Auflösung hat nichts gebracht: Das Gerät drosselt selbst (Stromsparmodus) → volle Schärfe
+        this.maxDpr = MAX_DPR;
+        this.watchFrames = false;
+        this._resize();
+      } else {
+        this.renderer.ground.simplify(this.frameTime);
+      }
     }
   }
 

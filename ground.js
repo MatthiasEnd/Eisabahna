@@ -2,11 +2,11 @@
  * Bodenebene für „Auf de schwäbsche Eisebahne“: Wiesen, Felder, Bahndamm, Schwellen & Schienen.
  *
  * Der Shader rechnet jeden Bildpunkt über dieselbe Lochkamera wie world.js in Meter um. Fernes wird über
- * Mipmaps weich, und eine kurze Belichtungszeit verwischt den Boden in Fahrtrichtung. Beides verhindert
+ * Mipmaps weich, und bei Fahrt mischt sich eine in Fahrtrichtung verwischte Fassung dazu. Beides verhindert
  * Flimmern und Stroboskop-Effekte.
  */
 (function () {
-  const { TIE_M, HAZE } = window.EisebahneConfig;
+  const { TIE_M, HAZE, GOAT_DIST } = window.EisebahneConfig;
   const { smooth } = window.EisebahneWorldSpecs;
 
   // Alle Muster wiederholen sich spätestens nach WRAP_M Metern, damit der Shader mit kleinen Zahlen rechnet
@@ -15,6 +15,9 @@
   const FIELD_ROWS = WRAP_M / FIELD_LEN_M;
   const FIELD_COLS = 8; // 4 Feldstreifen je Seite
   const ROWS = 80;
+  const GRASS_M = 3.6; // Kantenlänge einer Kachel
+  const STONES_M = 2.4;
+  const BLUR_M = 0.17; // Weg während der „Belichtung“ bei voller Fahrt
 
   const FIELD_TYPES = [
     { rgb: [138, 150, 98], furrow: 0.0, w: 5 }, // Wiese
@@ -24,6 +27,9 @@
     { rgb: [118, 138, 90], furrow: 0.2, w: 2 }, // Klee
     { rgb: [152, 124, 92], furrow: 0.9, w: 1 } // Acker
   ];
+
+  // Reihenfolge der Textureinheiten, Namen wie im Shader (grass → uGrass)
+  const UNITS = ["grass", "stones", "ties", "grassSoft", "stonesSoft", "tiesSoft", "fields"];
 
   const VERTEX = `
     attribute vec3 aRow; // x: -1..1, y: Pixel unter dem Horizont, z: Gleismitte in Pixeln
@@ -48,7 +54,7 @@
     uniform vec2 uSize;
     uniform float uDpr, uFocal, uCamH, uS, uEdge, uGauge, uSleeper, uSpread, uBlur, uTime;
     uniform vec3 uHaze;
-    uniform sampler2D uGrass, uStones, uTies, uFields;
+    uniform sampler2D uGrass, uStones, uTies, uGrassSoft, uStonesSoft, uTiesSoft, uFields;
 
     const float PI2 = 6.2831853;
 
@@ -65,12 +71,11 @@
       float rim = smoothstep(0.55, 1.0, abs(vPx.x) / (uSize.x * 0.5)) * smoothstep(0.35, 0.9, y / uSize.y);
       float bias = rim * 0.9 - 0.35;
 
-      // Drei Belichtungsschritte in Fahrtrichtung
-      vec2 b = vec2(0.0, uBlur);
-      vec2 g = vec2(X, S) / 3.6;
-      vec3 grass = (texture2D(uGrass, g - b / 3.6, bias).rgb + texture2D(uGrass, g, bias).rgb + texture2D(uGrass, g + b / 3.6, bias).rgb) / 3.0;
-      vec2 k = vec2(X, S) / 2.4;
-      vec3 stone = (texture2D(uStones, k - b / 2.4, bias).rgb + texture2D(uStones, k, bias).rgb + texture2D(uStones, k + b / 2.4, bias).rgb) / 3.0;
+      // Bewegungsunschärfe: je schneller, desto mehr von der in Fahrtrichtung verwischten Fassung
+      vec2 g = vec2(X, S) / ${GRASS_M.toFixed(1)};
+      vec3 grass = mix(texture2D(uGrass, g, bias).rgb, texture2D(uGrassSoft, g, bias).rgb, uBlur);
+      vec2 k = vec2(X, S) / ${STONES_M.toFixed(1)};
+      vec3 stone = mix(texture2D(uStones, k, bias).rgb, texture2D(uStonesSoft, k, bias).rgb, uBlur);
       // Zweite, große und gedrehte Lage bricht die Kachelwiederholung
       vec3 wide = texture2D(uGrass, vec2(X * 0.0679 + S * 31.0 / 1152.0, S * 78.0 / 1152.0 - X * 0.027), 1.0).rgb;
 
@@ -113,8 +118,7 @@
 
       // Schwellen liegen als Textur in der Bodenebene
       vec2 tieUv = vec2(X / (uSleeper * 2.0) + 0.5, -S / ${TIE_M.toFixed(3)});
-      vec2 tb = vec2(0.0, uBlur / ${TIE_M.toFixed(3)});
-      vec4 tie = (texture2D(uTies, tieUv - tb) + texture2D(uTies, tieUv) + texture2D(uTies, tieUv + tb)) / 3.0;
+      vec4 tie = mix(texture2D(uTies, tieUv), texture2D(uTiesSoft, tieUv), uBlur);
       float onTie = 1.0 - smoothstep(uSleeper - fx, uSleeper, ax);
       col = mix(col, tie.rgb / max(tie.a, 0.004), tie.a * onTie);
 
@@ -164,7 +168,7 @@
       this.fields = fieldTable();
       this.canvas = document.createElement("canvas");
       this.failed = false;
-      this.images = {};
+      this.maxScale = 1.6; // höchste Auflösung des Bodens in Bildpunkten je CSS-Pixel
       this.canvas.addEventListener("webglcontextlost", (e) => {
         e.preventDefault();
         this.gl = null;
@@ -175,7 +179,8 @@
     }
 
     _init() {
-      const opts = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false };
+      // Ohne Grafikkarte rechnet der Browser WebGL auf dem Prozessor und ruckelt: dann lieber der 2D-Boden
+      const opts = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, failIfMajorPerformanceCaveat: true };
       this.textures = {};
       this.gl = this.canvas.getContext("webgl", opts) || this.canvas.getContext("experimental-webgl", opts);
       if (!this.gl) {
@@ -207,9 +212,10 @@
       }
       gl.useProgram(prog);
       this.u = {};
-      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze", "uGrass", "uStones", "uTies", "uFields"]) {
+      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze"]) {
         this.u[name] = gl.getUniformLocation(prog, name);
       }
+      UNITS.forEach((key, i) => gl.uniform1i(gl.getUniformLocation(prog, `u${key[0].toUpperCase()}${key.slice(1)}`), i));
       this.rows = new Float32Array((ROWS + 1) * 2 * 3);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, this.rows.byteLength, gl.DYNAMIC_DRAW);
@@ -233,7 +239,7 @@
       this.textures.fields = tex;
     }
 
-    _uploadImage(key, source, clampX) {
+    _uploadImage(key, source, clampX, sharpness = 8) {
       const gl = this.gl;
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -247,7 +253,7 @@
       gl.generateMipmap(gl.TEXTURE_2D);
       if (this.aniso) {
         const max = gl.getParameter(this.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
-        gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, max));
+        gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(sharpness, max));
       }
       this.textures[key] = tex;
     }
@@ -267,16 +273,55 @@
       return c;
     }
 
+    /** Verwischt eine Kachel in Fahrtrichtung (senkrecht) über den angegebenen Anteil ihrer Höhe. */
+    _smear(canvas, share) {
+      const { width: w, height: h } = canvas;
+      const src = canvas.getContext("2d").getImageData(0, 0, w, h);
+      const out = document.createElement("canvas");
+      out.width = w;
+      out.height = h;
+      const octx = out.getContext("2d");
+      const dst = octx.createImageData(w, h);
+      const half = Math.max(1, Math.round(h * share * 0.5));
+      const n = half * 2 + 1;
+      const at = (x, y) => (((y + h) % h) * w + x) * 4;
+      for (let x = 0; x < w; x++) {
+        // Laufende Summe über die Spalte, Farben mit Deckkraft gewichtet
+        const sum = [0, 0, 0, 0];
+        const step = (y, sign) => {
+          const i = at(x, y);
+          const a = src.data[i + 3];
+          for (let c = 0; c < 3; c++) sum[c] += sign * src.data[i + c] * a;
+          sum[3] += sign * a;
+        };
+        for (let y = -half; y <= half; y++) step(y, 1);
+        for (let y = 0; y < h; y++) {
+          const i = at(x, y);
+          for (let c = 0; c < 3; c++) dst.data[i + c] = sum[3] ? sum[c] / sum[3] : 0;
+          dst.data[i + 3] = sum[3] / n;
+          step(y - half, -1);
+          step(y + half + 1, 1);
+        }
+      }
+      octx.putImageData(dst, 0, 0);
+      return out;
+    }
+
     _ensureTextures(images) {
       try {
-        for (const key of ["grass", "stones"]) {
+        for (const [key, meters] of [["grass", GRASS_M], ["stones", STONES_M]]) {
           if (this.textures[key] || !images[key]) continue;
           const pot = document.createElement("canvas");
           pot.width = pot.height = 512;
           pot.getContext("2d").drawImage(images[key], 0, 0, 512, 512);
           this._uploadImage(key, pot, false);
+          this._uploadImage(`${key}Soft`, this._smear(pot, BLUR_M / meters), false, 2);
         }
-        if (!this.textures.ties && images.sleeper) this._uploadImage("ties", this._tieTile(images.sleeper), true);
+        if (!this.textures.ties && images.sleeper) {
+          const tile = this._tieTile(images.sleeper);
+          this._uploadImage("ties", tile, true);
+          this._uploadImage("tiesSoft", this._smear(tile, BLUR_M / TIE_M), true, 2);
+        }
       } catch {
         // Nur möglich, wenn der Browser die Bilder sperrt → vereinfachter 2D-Boden
         this.failed = true;
@@ -290,7 +335,7 @@
       const gl = this.gl;
       const v = world.view;
       const height = v.h - v.horizonY;
-      const scale = Math.min(dpr, 1.6, Math.sqrt(2.4e6 / (v.w * height)));
+      const scale = Math.min(dpr, this.maxScale, Math.sqrt(2.4e6 / (v.w * height)));
       const cw = Math.max(1, Math.round(v.w * scale));
       const ch = Math.max(1, Math.round(height * scale));
       if (this.canvas.width !== cw || this.canvas.height !== ch) {
@@ -316,7 +361,7 @@
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rows);
 
       const u = this.u;
-      const cam = world.S - 5.2;
+      const cam = world.S - GOAT_DIST;
       gl.uniform2f(u.uSize, v.w, height);
       gl.uniform1f(u.uDpr, scale);
       gl.uniform1f(u.uFocal, v.focal);
@@ -326,19 +371,22 @@
       gl.uniform1f(u.uGauge, v.gaugeM);
       gl.uniform1f(u.uSleeper, v.sleeperM);
       gl.uniform1f(u.uSpread, v.spread);
-      gl.uniform1f(u.uBlur, Math.min(0.09, world.speed / 60 * 0.3));
+      gl.uniform1f(u.uBlur, Math.min(0.78, world.speed / 15));
       gl.uniform1f(u.uTime, time % 1000);
       gl.uniform3f(u.uHaze, HAZE[0] / 255, HAZE[1] / 255, HAZE[2] / 255);
-      ["grass", "stones", "ties", "fields"].forEach((key, i) => {
+      UNITS.forEach((key, i) => {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, this.textures[key]);
       });
-      gl.uniform1i(u.uGrass, 0);
-      gl.uniform1i(u.uStones, 1);
-      gl.uniform1i(u.uTies, 2);
-      gl.uniform1i(u.uFields, 3);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, (ROWS + 1) * 2);
       return true;
+    }
+
+    /** Spart Rechenzeit, wenn das Gerät nicht mitkommt: erst gröberer Boden, im Notfall der 2D-Ersatz. */
+    simplify(frameTime) {
+      if (this.failed) return;
+      if (this.maxScale > 0.75) this.maxScale = 0.75;
+      else if (frameTime > 1 / 24) this.failed = true;
     }
 
     /** Ersatz ohne WebGL: dieselbe Perspektive aus Farbflächen, Schwellenbildern und Schienenlinien. */
@@ -346,7 +394,7 @@
       const v = world.view;
       const [hr, hg, hb] = HAZE;
       const height = v.h - v.horizonY;
-      const cam = world.S - 5.2;
+      const cam = world.S - GOAT_DIST;
       const meadow = ctx.createLinearGradient(0, v.horizonY, 0, v.h);
       meadow.addColorStop(0, `rgb(${hr}, ${hg}, ${hb})`);
       meadow.addColorStop(0.3, "#a3ab7f");
@@ -360,9 +408,14 @@
         const c = v.cx + (world.curveAt(Math.min(d, 400)) - world.camX) * px;
         return [c - halfM * px, c + halfM * px];
       };
-      for (const [half, near, far] of [[v.edgeM, "#b9a985", 0.9], [v.sleeperM + 0.25, "#94866a", 0.9]]) {
-        ctx.fillStyle = near;
-        ctx.globalAlpha = far;
+      // Weg und Schotterbett: mehrere Lagen übereinander ergeben weiche Ränder
+      const bands = [];
+      for (const [half, color] of [[v.edgeM, "#b9a985"], [v.sleeperM + 0.25, "#94866a"]]) {
+        for (const grow of [0.24, 0.16, 0.08, 0, -0.08, -0.16]) bands.push([half + grow, color]);
+      }
+      ctx.globalAlpha = 0.34;
+      for (const [half, color] of bands) {
+        ctx.fillStyle = color;
         ctx.beginPath();
         const right = [];
         for (let i = 0; i <= strips; i++) {
