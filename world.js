@@ -74,8 +74,6 @@
     juniper: { img: "juniper", src: [0, 0, 179, 470], h: 3.4, ax: 0.5, shadow: 0.55, sway: 0.006 },
     rockA: { img: "rockA", src: [0, 0, 616, 330], h: 3.6, ax: 0.5, shadow: 0, sway: 0 },
     rockB: { img: "rockB", src: [0, 0, 374, 372], h: 4.4, ax: 0.5, shadow: 0, sway: 0 },
-    sheepA: { img: "sheepA", src: [0, 0, 202, 143], h: 0.95, ax: 0.5, shadow: 0.5, sway: 0 },
-    sheepB: { img: "sheepB", src: [0, 0, 205, 146], h: 1.0, ax: 0.5, shadow: 0.5, sway: 0 },
     farm: { img: "farm", src: [0, 68, 620, 260], h: 9.2, ax: 0.5, shadow: 0, sway: 0, wide: true },
     forestMixed: { img: "forestMixed", src: [39, 32, 1152, 298], h: 12, ax: 0.5, shadow: 0, sway: 0, wide: true },
     forestPine: { img: "forestPine", src: [31, 32, 1133, 298], h: 12.5, ax: 0.5, shadow: 0, sway: 0, wide: true },
@@ -469,7 +467,7 @@
         if (chance(region.sheep)) {
           const S = at();
           const off = 8 + rnd() * 16;
-          for (let i = 6 + Math.floor(rnd() * 7); i > 0; i--) add(chance(0.65) ? "sheepA" : "sheepB", S + (rnd() - 0.5) * 13, off + (rnd() - 0.5) * 11, 0.85 + rnd() * 0.25);
+          for (let i = 6 + Math.floor(rnd() * 7); i > 0; i--) add("sheep", S + (rnd() - 0.5) * 13, off + (rnd() - 0.5) * 11, 0.85 + rnd() * 0.25);
         }
 
         // 3. Hecken an den Feldgrenzen, weit genug weg, dass man darüber hinwegsieht

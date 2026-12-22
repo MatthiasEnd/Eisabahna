@@ -8,6 +8,7 @@
   const { PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE } = window.EisebahneConfig;
   const { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TURN_ANGLE, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
   const Site = window.EisebahneSite;
+  const Sheep = window.EisebahneSheep;
 
   const HAZE_RGB = HAZE.join(", ");
   const SIGN_KEY = (name) => `sign:${name}`;
@@ -361,30 +362,42 @@
       // Hügel sind Fernkulissen: kämen sie größer als gemalt ins Bild, lösen sie sich vorher sanft auf
       if (spec.hill) alpha *= 1 - smooth(1.1, 1.75, h / spec.src[3]);
       if (alpha <= 0.01) return;
-      const img = this.bank.get(spec.img, spec.src, h * g.dpr, this.bank.fogAt(d));
+      const src = spec.frames ? spec.frames[Sheep.frameAt(g.worldTime, item.phase)] : spec.src;
+      const img = this.bank.get(spec.img, src, h * g.dpr, this.bank.fogAt(d));
       if (!img) return;
       ctx.globalAlpha = alpha;
 
+      if (spec.hooves && d < 90) this._hoofShadows(ctx, spec, item, p, w, h);
       if (spec.shadow && d < 90) {
         const rx = w * spec.shadow;
         this._shadow(ctx, p.x, p.y, rx, Math.max(1, (rx * v.camH) / d) * 1.1, 0.75);
       }
 
       const ax = item.flip < 0 ? 1 - spec.ax : spec.ax;
+      const foot = (spec.foot || 0) * h;
       const sway = spec.sway && d < 45 ? Math.sin(g.worldTime * 1.3 + item.phase) * spec.sway : 0;
       if (item.flip > 0 && !sway) {
-        ctx.drawImage(img, p.x - w * ax, p.y - h, w, h);
+        ctx.drawImage(img, p.x - w * ax, p.y - h + foot, w, h);
       } else {
         ctx.save();
         ctx.translate(p.x, p.y);
         if (sway) ctx.rotate(sway);
         if (item.flip < 0) ctx.scale(-1, 1);
-        ctx.drawImage(img, -w * spec.ax, -h, w, h);
+        ctx.drawImage(img, -w * spec.ax, -h + foot, w, h);
         ctx.restore();
       }
       if (item.kind === "pole") this._drawPoleFoot(ctx, p, d);
       if (item.kind === "pole") this._drawWires(ctx, item, spec, d, alpha);
       ctx.globalAlpha = 1;
+    }
+
+    /** Schatten eines Tiers: weich unter dem Bauch, kräftig unter jedem Huf. */
+    _hoofShadows(ctx, spec, item, p, w, h) {
+      const left = p.x - w * 0.5;
+      const top = p.y - h * (1 - spec.foot);
+      const at = (x) => left + w * (item.flip < 0 ? 1 - x : x);
+      this._shadow(ctx, at(0.62), p.y, w * 0.46, h * 0.1, 0.75);
+      for (const [x, y] of spec.hooves) this._shadow(ctx, at(x), top + h * y, w * 0.085, h * 0.03);
     }
 
     /** Telegrafenleitung von diesem Mast zum nächsten, der näher an der Kamera steht. */

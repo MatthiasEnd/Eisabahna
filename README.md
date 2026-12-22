@@ -100,6 +100,12 @@ python3 scripts/build_meckenbeuren.py
 python3 scripts/build_bodensee.py
 ```
 
+Die Animation der Schafe rechnet `scripts/build_sheep.py` aus den fünf Zeichnungen `sheep_0.png` (Kopf oben) bis `sheep_4.png` (Maul am Gras) samt Zwischenbildern. Bildgröße und Spaltenzahl stehen in `sheep.js`:
+
+```bash
+python3 scripts/build_sheep.py
+```
+
 Die Flächen der räumlichen Körper, der Ulmer Bahnhof und die Alb kommen ohne Vorlagen aus. Sie werden mit dem kleinen Zeichenkasten `scripts/ink.py` gezeichnet oder aus vorhandenen Bildern zusammengesetzt:
 
 ```bash
@@ -116,6 +122,7 @@ python3 scripts/build_alb.py
 ├── config.js        # Stationen, Asset-Manifest & Spielkonstanten
 ├── audio.js         # Web-Audio-Melodie & Soundeffekte
 ├── world.js         # Kamera, Kurven & Landschaft entlang der Strecke
+├── sheep.js         # Schafe: Grasen & Kopfheben
 ├── site-parts.js    # Maße der Baustellenteile (erzeugt)
 ├── props.js         # Räumliche Körper: Kisten, Balken, Absperrungen, Hausflächen
 ├── station.js       # Hauptbahnhöfe Stuttgart & Ulm

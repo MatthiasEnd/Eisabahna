@@ -15,6 +15,7 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [x] **Großbaustelle Stuttgart 21**: Kräne, Ramme, Gerüst, Bauleitung und Material rund um *Stuegert*, mit Lehmboden, Rauch, bewegten Teilen (`site.js`) und räumlichen Kisten, Balken und Absperrungen (`props.js`).
 - [x] **Mehr Landschaft zwischen den Bahnhöfen**: Lange Abschnitte mit wechselndem Charakter und Windrädern mit drehendem Rotor (`LANDMARKS` in `config.js`).
 - [x] **Weite Alb**: Durchgehender Albtrauf am Horizont, Wacholderheide mit Schafen und Kalkfelsen, viel freier Blick (`REGIONS` in `world.js`).
+- [x] **Lebendige Schafherden**: Detaillierte Schafe, die grasen und zwischendurch den Kopf heben (`sheep.js`).
 - [x] **Hauptbahnhof Ulm**: Empfangsgebäude, Bahnsteige und Halle als räumliche Körper (`station.js`).
 - [x] **Nebel vor Ulm**: Zieht auf und lichtet sich kurz vor dem Bahnhof (`mist.js`).
 - [x] **Biberach und Jordanbad**: Stadtpfarrkirche St. Martin am Bahnhof, kurz danach die Fahrt durch die Saunalandschaft (`spa.js`).

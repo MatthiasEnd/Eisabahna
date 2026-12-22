@@ -5,15 +5,14 @@ Landschaft der Schwäbischen Alb.
 
 * alb_trauf.webp: durchgehender Albtrauf für den Horizont, zusammengesetzt aus den gemalten Albbergen.
 * juniper.webp: Säulenwacholder aus lauter kleinen Zweigen der vorhandenen Tanne.
-* rock_a.webp, rock_b.webp, sheep_a.webp, sheep_b.webp: Kalkfelsen und Schafe der Wacholderheide, gezeichnet mit ink.py.
+* rock_a.webp, rock_b.webp: Kalkfelsen der Wacholderheide, gezeichnet mit ink.py.
 """
-import math
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from ink import INK, Sheet
+from ink import Sheet
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "assets" / "web"
@@ -149,43 +148,7 @@ def rocks():
         save(name, im.crop(im.getbbox()))
 
 
-def sheep():
-    """Weidendes und stehendes Schaf, gut 40 Pixel groß im Bild, deshalb mit kräftigem Strich."""
-    for name, grazing, seed in (("sheep_a", True, 3), ("sheep_b", False, 9)):
-        s = Sheet(1.5, 1.05, 170, seed)
-        wool, face = (226, 214, 186), (74, 60, 48)
-        for x in (0.42, 0.56, 0.98, 1.1):
-            s.box(x, 0.66, 0.075, 0.36, face, spots=0.1)
-            s.frame(x, 0.66, 0.075, 0.36, 1.3)
-
-        def blob(cx, cy, rx, ry, bumps, color, size=0.09):
-            ring = []
-            for i in range(bumps * 8):
-                a = i / (bumps * 8) * math.tau
-                r = 1 + size * abs(math.sin(a * bumps / 2))
-                ring.append((cx + rx * r * math.cos(a), cy + ry * r * math.sin(a)))
-            s.wash(ring, color, spots=0.14, cell=0.12, shade=(1.08, 0.78))
-            s.line([*ring, ring[0]], 1.5, wobble=0.4)
-
-        hx, hy = (0.2, 0.74) if grazing else (0.24, 0.3)
-        blob(0.78, 0.5, 0.45, 0.26, 15, wool)
-        for _ in range(46):  # Wollkringel
-            a, r = s.rnd.random() * math.tau, s.rnd.random() ** 0.5 * 0.82
-            x, y = 0.78 + 0.45 * r * math.cos(a), 0.5 + 0.26 * r * math.sin(a)
-            s.line([(x - 0.03, y), (x, y + 0.025), (x + 0.03, y)], 0.8, alpha=130)
-        blob((hx + 0.42) / 2 + 0.02, (hy + 0.44) / 2, 0.13, 0.15, 7, wool)
-        head = [(hx - 0.13, hy + 0.09), (hx - 0.09, hy - 0.02), (hx + 0.05, hy - 0.09), (hx + 0.12, hy + 0.0), (hx + 0.06, hy + 0.1), (hx - 0.06, hy + 0.15)]
-        if grazing:
-            head = [(hx - 0.08, hy + 0.2), (hx - 0.09, hy + 0.06), (hx, hy - 0.08), (hx + 0.12, hy - 0.02), (hx + 0.08, hy + 0.1), (hx, hy + 0.21)]
-        s.wash(head, face)
-        s.line([*head, head[0]], 1.3)
-        s.line([(hx + 0.08, hy - 0.06), (hx + 0.19, hy - 0.02)], 3.2, face)
-        im = s.done()
-        save(name, im.crop(im.getbbox()))
-
-
 if __name__ == "__main__":
     trauf()
     juniper()
     rocks()
-    sheep()
