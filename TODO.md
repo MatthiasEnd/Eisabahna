@@ -11,6 +11,7 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [x] **Tageszeit- & Lichtstimmung**: Sanfter Farbverlauf von *Stuegert* (heller Morgen) über *Ulm* & *Biberach* (Mittagssonne) bis *Meckebeure* & *Durlesbach* (warmes Abendrot).
 - [x] **Ulmer Münster am Horizont**: Steht hinter der Station *Ulm* und wächst während der Anfahrt (`assets/web/ulm_church.webp`).
 - [x] **Landschaft mit echter Tiefe**: Albberge, Weinberge, Dörfer, Wälder, Felder und Brücken entlang der Strecke, je nach Station verschieden.
+- [x] **Großbaustelle Stuttgart 21**: Kräne, Ramme, Gerüst, Bauleitung und Material rund um *Stuegert*, mit Lehmboden, Rauch und bewegten Teilen (`site.js`).
 - [ ] **Weitere Horizont-Wahrzeichen**: Z. B. oberschwäbische Fachwerk-Silhouette bei *Biberach*, Bodensee-Ausblick Richtung *Durlesbach*.
 - [ ] **Kurze Tunnel-Passagen**: Beim Einfahren in einen Tunnel kurzes Abdunkeln der Szene mit warmem Laternenlicht am Waggonheck und anschließendem Hellwerden.
 - [ ] **Spürbarere Beschleunigung**: Bei steigendem Tempo dichterer Dampf, leichte Funken aus dem Schornstein und dezentes Seil-Rucken bei Treffern.

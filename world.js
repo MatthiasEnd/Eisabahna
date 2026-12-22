@@ -246,7 +246,9 @@
       this._streamInto(this.hillChunks, HILL_CHUNK_M, cam, HILL_FAR_M, (i) => this._makeHillChunk(i));
 
       while (this.nextBridge < cam + FAR_M) {
-        const clash = this.structures.some((s) => s.kind !== "bridge" && Math.abs(s.S - this.nextBridge) < 26);
+        const clash = this.structures.some((s) =>
+          s.kind === "site" ? this._siteTouches(s, this.nextBridge) : !s.onSite && s.kind !== "bridge" && Math.abs(s.S - this.nextBridge) < 26
+        );
         if (clash) {
           this.nextBridge += 30;
           continue;
@@ -254,7 +256,7 @@
         this.structures.push({ kind: "bridge", S: this.nextBridge });
         this.nextBridge += 118 + seeded(this.seed * 31 + Math.round(this.nextBridge))() * 46;
       }
-      this.structures = this.structures.filter((s) => s.S > cam - 6);
+      this.structures = this.structures.filter((s) => (s.kind === "site" ? s.to : s.S) > cam - 6);
     }
 
     _streamInto(map, size, cam, far, make) {
@@ -275,9 +277,25 @@
     _isReserved(side, S, off, wide) {
       return this.structures.some((s) => {
         if (s.kind === "bridge") return Math.abs(s.S - S) < 3 && off < 24;
+        if (s.kind === "site" || s.onSite) return false; // regelt _isDugUp
         if (s.side !== side || (s.wideOnly && !wide)) return false;
         return S > s.S - s.clear && S < s.S + 7 && off < s.reach;
       });
+    }
+
+    /** Auf dem Baufeld wächst nichts mehr außer ein paar zähen Grasbüscheln. Die Telegrafenmasten bleiben. */
+    _isDugUp({ kind, S, off, phase }) {
+      if (kind === "pole" || (kind === "grassTuft" && phase < 2)) return false;
+      return this.structures.some((s) => s.kind === "site" && S > s.from && S < s.to && off < s.reach);
+    }
+
+    _siteTouches(site, S) {
+      return S > site.from - 8 && S < site.to + 8;
+    }
+
+    /** Baufeld der laufenden oder nächsten Baustelle, für den Lehmboden in ground.js. */
+    get site() {
+      return this.structures.find((s) => s.kind === "site") || null;
     }
 
     _makeChunk(index) {
@@ -295,7 +313,8 @@
         const add = (kind, S, off, size = 1) => {
           const spec = SPECS[kind];
           if (this._isReserved(side, S, off, spec.wide)) return;
-          items.push({ kind, S, side, off, size, flip: rnd() < 0.5 ? -1 : 1, phase: rnd() * Math.PI * 2 });
+          const item = { kind, S, side, off, size, flip: rnd() < 0.5 ? -1 : 1, phase: rnd() * Math.PI * 2 };
+          if (!this._isDugUp(item)) items.push(item);
         };
         const pick = (list) => list[Math.floor(rnd() * list.length)];
         const at = () => S0 + rnd() * CHUNK_M;
@@ -382,11 +401,23 @@
     place(structure) {
       this.structures = this.structures.filter((s) => s.kind !== "bridge" || Math.abs(s.S - structure.S) > 22);
       this.structures.push(structure);
+      this._clearChunks();
+    }
+
+    /** Großbaustelle: ein Baufeld ohne Bewuchs und Brücken, darauf viele einzelne Bauteile. */
+    placeSite({ from, to, reach, parts }) {
+      const site = { kind: "site", S: from, from, to, reach };
+      this.structures = this.structures.filter((s) => s.kind !== "bridge" || !this._siteTouches(site, s.S));
+      this.structures.push(site, ...parts.map((part) => ({ ...part, onSite: true })));
+      this._clearChunks();
+    }
+
+    _clearChunks() {
       for (const items of this.chunks.values()) {
         for (let i = items.length - 1; i >= 0; i--) {
           const it = items[i];
           if (it.kind === "pole") continue;
-          if (this._isReserved(it.side, it.S, it.off, SPECS[it.kind].wide)) items.splice(i, 1);
+          if (this._isReserved(it.side, it.S, it.off, SPECS[it.kind].wide) || this._isDugUp(it)) items.splice(i, 1);
         }
       }
     }

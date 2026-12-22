@@ -7,6 +7,7 @@
 (function () {
   const { PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE } = window.EisebahneConfig;
   const { SPECS, BRIDGE_OPENING, FAR_M, HILL_FAR_M, POLE_GAP_M, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
+  const Site = window.EisebahneSite;
 
   const HAZE_RGB = HAZE.join(", ");
   const SIGN_KEY = (name) => `sign:${name}`;
@@ -277,6 +278,7 @@
         }
       }
       for (const s of world.structures) {
+        if (s.kind === "site") continue; // nur das Baufeld, seine Bauteile stehen einzeln in der Liste
         const d = s.S - cam;
         if (d < (s.kind === "bridge" ? 2 - BRIDGE_SHADOW_M : 1.6) || d > FAR_M) continue;
         this._push(s.kind === "bridge" ? "_drawBridge" : "_drawStructure", d, s, null, 0);
@@ -451,7 +453,14 @@
       ctx.save();
       ctx.translate(p.x, p.y);
       if (item.flip < 0) ctx.scale(-1, 1);
-      ctx.drawImage(img, -w * 0.5, -h, w, h);
+      if (item.onSite) {
+        const part = (key, height) => this._img(key, height, d);
+        Site.drawBehind(ctx, spec, item, w, h, g.worldTime, part);
+        ctx.drawImage(img, -w * 0.5, -h, w, h);
+        Site.drawFront(ctx, spec, item, w, h, g.worldTime, part, g.images.smoke, this.light.dusk);
+      } else {
+        ctx.drawImage(img, -w * 0.5, -h, w, h);
+      }
       ctx.restore();
       ctx.globalAlpha = 1;
     }

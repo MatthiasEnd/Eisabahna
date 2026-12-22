@@ -30,6 +30,7 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Eine Kamera für alles ([world.js](world.js)):** Boden, Schienen, Bäume, Dörfer, Albberge und Hindernisse werden in Metern gerechnet und durch dieselbe Lochkamera gezeichnet. Alles läuft auf einen gemeinsamen Fluchtpunkt zu, Nahes zieht schnell vorbei, Fernes langsam, und der Himmel schwenkt in Kurven mit
 - **Ruhig fürs Auge:** Die Landschaft taucht weit vorne aus dem Dunst auf, statt neben dem Waggon aufzuploppen. Die Kamera wackelt nie, bei Treffern schüttelt es nur ’s Böckle. Wer empfindlich ist, schaltet unter *Einschdellunga* die **Ruhige Kamera** ein (bei „Bewegung reduzieren“ im Betriebssystem automatisch an)
 - **Bodenebene per Shader ([ground.js](ground.js)):** Wiesen, Felder, Schotter und Schwellen mit Mipmaps und leichter Bewegungsunschärfe gegen Flimmern. Ohne WebGL oder auf schwachen Geräten springt ein einfacher gezeichneter 2D-Boden ein
+- **Großbaustelle Stuttgart 21 ([site.js](site.js)):** Jede Runde beginnt mitten auf der Baustelle. Dampfkran, Dampframme, Gerüstturm, Bauleitung und Materiallager stehen als einzelne Bauteile in echter Tiefe an der Strecke. Der Rammbär schlägt, die Kranlast pendelt, die Fahnen wehen, und vor der ersten Brücke steht das Ortsende-Schild
 - **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Durlesbach*
 - **Optimierte Kupferstich-Assets (`assets/web/`):** Himmel, Alb, Dörfer, Brücke, Hindernisse, Sammelobjekte, Dampf, Bauer und Böckle-Galopp als schlanke WebP-Grafiken
 
@@ -53,6 +54,12 @@ Die Landschaftsbilder in `assets/web/scenery/` baut ein eigenes Skript aus den v
 python3 scripts/build_scenery.py
 ```
 
+Die Bauteile der Baustelle in `assets/web/site/` schneidet ein zweites Skript aus den Originalen `construction_small.png`, `construction_mid.png`, `construction_big.png` und `stuttgart_21.png` aus. Es braucht diese Dateien in `assets/sprites/background/`, also nur auf einem Rechner mit den Originalen:
+
+```bash
+python3 scripts/build_site.py
+```
+
 ## 📁 Projektstruktur
 
 ```text
@@ -61,6 +68,7 @@ python3 scripts/build_scenery.py
 ├── config.js        # Stationen, Asset-Manifest & Spielkonstanten
 ├── audio.js         # Web-Audio-Melodie & Soundeffekte
 ├── world.js         # Kamera, Kurven & Landschaft entlang der Strecke
+├── site.js          # Großbaustelle Stuttgart 21: Aufstellplan & bewegte Teile
 ├── ground.js        # Bodenebene (WebGL-Shader mit 2D-Ersatz)
 ├── sprites.js       # Verkleinerte, dunstige Fassungen der Sprites
 ├── renderer.js      # Zeichnet das Bild von hinten nach vorne
@@ -69,7 +77,7 @@ python3 scripts/build_scenery.py
 ├── ground-assets.js # Bodenbilder als Data-URLs (nur beim direkten Öffnen geladen)
 ├── game.js          # Spielzustand, Eingabe, Physik & faires Spawning
 ├── TODO.md          # Roadmap & Erweiterungsideen
-├── scripts/         # Hilfsskripte für eingebettete Bilder und Landschaftskulissen
+├── scripts/         # Hilfsskripte für eingebettete Bilder, Landschaftskulissen und Baustelle
 └── assets/web/      # Web-optimierte WebP-Sprites & Layer
 ```
 

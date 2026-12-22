@@ -34,6 +34,7 @@
     COLLECT_QUOTES
   } = CFG;
 
+  const Site = window.EisebahneSite;
   const MAX_DPR = 2; // mehr als doppelte Pixeldichte sieht man bei dem Tempo nicht
 
   class EisebahneRunner {
@@ -332,6 +333,11 @@
       world.place({ kind: "station_shed", side, S, off: 3.4, size: 1, far: 260, reach: 15, clear: 30, flip: side > 0 ? -1 : 1 });
       // Ortsschild immer rechts, links stehen die Telegrafenmasten davor
       world.place({ kind: "sign", side: 1, S: S - 9, off: 0.25, far: 200, reach: 5, clear: 14, name: STATIONS[index].name });
+      // Rund um Schtuegert wird gebaut: Großbaustelle „Stuttgart 21“
+      if (index === 0) {
+        const S0 = S - 17;
+        world.placeSite({ from: S0 + Site.FROM, to: S0 + Site.TO, reach: Site.REACH, parts: Site.layout(S0, world.view.spread < 0.7) });
+      }
       // Das Ulmer Münster steht hinter der Station und wächst während der ganzen Anfahrt
       if (index === 1) world.place({ kind: "ulmChurch", side: 1, S: S + 72, off: 17, far: 290, reach: 70, clear: 130, wideOnly: true });
       // Hinter den übrigen Stationen liegt jeweils der passende Ort
