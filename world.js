@@ -34,7 +34,7 @@
     grassTuft: { img: "grassTuft", src: [1, 1, 246, 358], h: 0.92, ax: 0.5, shadow: 0, sway: 0.03 },
     meadowMound: { img: "meadowMound", src: [1, 1, 418, 199], h: 0.62, ax: 0.5, shadow: 0, sway: 0 },
     hay: { img: "hay", src: [73, 28, 239, 331], h: 1.5, ax: 0.49, shadow: 0.5, sway: 0 },
-    pole: { img: "pole", src: [1, 1, 189, 449], h: 5.8, ax: 0.5, shadow: 0.16, sway: 0 },
+    pole: { img: "pole", src: [1, 1, 189, 449], h: 5.8, ax: 0.5, shadow: 0.27, sway: 0 },
     station_shed: { img: "station_shed", src: [1, 2, 516, 334], h: 5.4, ax: 0.5, shadow: 0.5, sway: 0 },
     hedge: { img: "hedge", src: [14, 11, 886, 159], h: 3.0, ax: 0.5, shadow: 0, sway: 0, wide: true },
     farm: { img: "farm", src: [0, 68, 620, 260], h: 9.2, ax: 0.5, shadow: 0, sway: 0, wide: true },
@@ -50,6 +50,11 @@
     albCastle: { img: "albCastle", src: [12, 9, 900, 313], h: 40, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
     albRound: { img: "albRound", src: [12, 10, 961, 250], h: 30, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
     albRidge: { img: "albRidge", src: [17, 14, 1023, 323], h: 37, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
+    windTurbine: {
+      img: "windmillTower", src: [0, 0, 174, 934], h: 25, ax: 0.5, shadow: 0.36, sway: 0,
+      // Drehpunkt als Anteil des Turmbilds, Längen als Anteil seiner Höhe
+      rotor: { hub: [0.1759, 0.0887], tip: 0.4475, root: 0.0322, width: 0.0732, nose: [0.0898, 0.0819] }
+    },
     bridgeArch: { img: "bridgeArch", src: [0, 0, 1560, 424], h: 9.4, ax: 0.5, shadow: 0, sway: 0, wide: true }
   };
   for (const s of Object.values(SPECS)) s.w = (s.src[2] / s.src[3]) * s.h;
@@ -57,13 +62,27 @@
   // Lichte Weite der Straßenbrücke im Bild (Anteil der Bildbreite)
   const BRIDGE_OPENING = 306 / 1560;
 
-  // Landschaftscharakter je Streckenabschnitt (Fortschritt 0 = Schtuegert … 1 = Durlesbach)
+  // Landschaftscharakter je Streckenabschnitt (Fortschritt der Runde: Schtuegert 0, Ulm 0.2, Biberach 0.4,
+  // Meckebeure 0.6, Durlesbach 0.8). open: mehr freie Felder (positiv) oder dichterer Bewuchs (negativ)
   const REGIONS = [
+    // Schtuegert: Weinberge und Obstwiesen, dann der bewaldete Albaufstieg und die weite Hochfläche
     { at: 0.0, trees: ["treeApple", "treeOak", "treeBirch"], orchard: 0.25, forest: 0.2, hay: 0.1, village: 0.3, hills: ["hillVineyard", "hillVineyard", "albRound"], alb: 0.35 },
-    { at: 0.24, trees: ["treeOak", "treeBirch", "treeApple"], orchard: 0.12, forest: 0.25, hay: 0.42, village: 0.16, hills: ["hillFields", "hillFields", "hillForest"], alb: 0.6 },
-    { at: 0.49, trees: ["treeBirch", "treeOak", "pine"], orchard: 0.15, forest: 0.4, hay: 0.25, village: 0.22, hills: ["hillForest", "hillFields", "hillForest"], alb: 0.4 },
-    { at: 0.74, trees: ["treeApple", "treeApple", "treeOak"], orchard: 0.62, forest: 0.18, hay: 0.22, village: 0.18, hills: ["hillFields", "hillForest", "hillFields"], alb: 0.25 },
-    { at: 0.94, trees: ["pine", "pine", "treeBirch"], orchard: 0.08, forest: 0.7, hay: 0.1, village: 0.1, hills: ["hillForest", "hillForest", "albRound"], alb: 0.4 }
+    { at: 0.06, trees: ["treeOak", "treeApple", "treeBirch"], orchard: 0.1, forest: 0.16, hay: 0.45, village: 0.2, open: 0.3, hills: ["hillFields", "hillVineyard", "hillFields"], alb: 0.5 },
+    { at: 0.13, trees: ["pine", "treeOak", "treeBirch"], orchard: 0.05, forest: 0.65, hay: 0.1, village: 0.08, open: -0.2, hills: ["hillForest", "hillForest", "albRound"], alb: 0.8 },
+    { at: 0.18, trees: ["treeOak", "treeBirch", "treeApple"], orchard: 0.12, forest: 0.25, hay: 0.42, village: 0.16, hills: ["hillFields", "hillFields", "hillForest"], alb: 0.6 },
+    // Hinter Ulm: flache Felder an der Donau, dann Hügel und Wälder
+    { at: 0.24, trees: ["treeBirch", "treeOak", "treeBirch"], orchard: 0.06, forest: 0.18, hay: 0.5, village: 0.24, open: 0.25, hills: ["hillFields", "hillFields", "hillForest"], alb: 0.3 },
+    { at: 0.32, trees: ["pine", "treeBirch", "treeOak"], orchard: 0.1, forest: 0.55, hay: 0.15, village: 0.12, open: -0.15, hills: ["hillForest", "hillFields", "hillForest"], alb: 0.4 },
+    { at: 0.38, trees: ["treeBirch", "treeOak", "pine"], orchard: 0.15, forest: 0.4, hay: 0.25, village: 0.22, hills: ["hillForest", "hillFields", "hillForest"], alb: 0.4 },
+    // Hinter Biberach: Oberschwaben mit weiten Feldern, dahinter die ersten Obstgärten
+    { at: 0.46, trees: ["treeOak", "treeBirch", "treeOak"], orchard: 0.08, forest: 0.2, hay: 0.42, village: 0.26, open: 0.3, hills: ["hillFields", "hillForest", "hillFields"], alb: 0.25 },
+    { at: 0.54, trees: ["treeApple", "treeApple", "treeOak"], orchard: 0.62, forest: 0.18, hay: 0.22, village: 0.18, hills: ["hillFields", "hillForest", "hillFields"], alb: 0.25 },
+    // Hinter Meckebeure: Obst bis zum Horizont, dann Tannenwald bis Durlesbach
+    { at: 0.68, trees: ["treeOak", "treeApple", "treeBirch"], orchard: 0.3, forest: 0.35, hay: 0.3, village: 0.2, hills: ["hillForest", "hillFields", "hillForest"], alb: 0.3 },
+    { at: 0.74, trees: ["pine", "pine", "treeBirch"], orchard: 0.08, forest: 0.7, hay: 0.1, village: 0.1, hills: ["hillForest", "hillForest", "albRound"], alb: 0.4 },
+    // Zurück nach Schtuegert: offene Felder, zum Schluss wieder Weinberge
+    { at: 0.86, trees: ["treeOak", "treeBirch", "treeApple"], orchard: 0.12, forest: 0.2, hay: 0.4, village: 0.22, open: 0.25, hills: ["hillFields", "hillForest", "hillFields"], alb: 0.5 },
+    { at: 0.94, trees: ["treeApple", "treeOak", "treeBirch"], orchard: 0.3, forest: 0.2, hay: 0.15, village: 0.3, hills: ["hillVineyard", "hillVineyard", "albRound"], alb: 0.35 }
   ];
 
   const CHUNK_M = 24;
@@ -247,7 +266,7 @@
 
       while (this.nextBridge < cam + FAR_M) {
         const clash = this.structures.some((s) =>
-          s.kind === "site" ? this._siteTouches(s, this.nextBridge) : !s.onSite && s.kind !== "bridge" && Math.abs(s.S - this.nextBridge) < 26
+          s.kind === "site" ? this._siteTouches(s, this.nextBridge) : !s.onSite && !s.afield && s.kind !== "bridge" && Math.abs(s.S - this.nextBridge) < 26
         );
         if (clash) {
           this.nextBridge += 30;
@@ -269,7 +288,7 @@
     _region(S) {
       const p = this.progressAt(S);
       let best = REGIONS[0];
-      for (const r of REGIONS) if (p >= r.at - 0.02) best = r;
+      for (const r of REGIONS) if (p >= r.at) best = r;
       return best;
     }
 
@@ -319,7 +338,7 @@
         const pick = (list) => list[Math.floor(rnd() * list.length)];
         const at = () => S0 + rnd() * CHUNK_M;
         // Offene Wiesen und dichtere Abschnitte wechseln sich ab, damit der Blick in die Weite frei wird
-        const open = 0.5 + 0.5 * Math.sin(S0 / 27 + side * 1.3 + this.seed);
+        const open = clamp(0.5 + 0.5 * Math.sin(S0 / 27 + side * 1.3 + this.seed) + (region.open || 0), 0, 1);
 
         // 1. Böschung: Gräser, Blumenbüsche, Beeren
         for (let i = 0; i < 4; i++) {
@@ -397,9 +416,9 @@
       return items;
     }
 
-    /** Station, Wahrzeichen oder Ortsschild an fester Stelle der Strecke. Räumt den Platz dafür frei. */
+    /** Station, Wahrzeichen oder Ortsschild an fester Stelle der Strecke. Räumt den Platz dafür frei (afield: steht weit draußen). */
     place(structure) {
-      this.structures = this.structures.filter((s) => s.kind !== "bridge" || Math.abs(s.S - structure.S) > 22);
+      if (!structure.afield) this.structures = this.structures.filter((s) => s.kind !== "bridge" || Math.abs(s.S - structure.S) > 22);
       this.structures.push(structure);
       this._clearChunks();
     }

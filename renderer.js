@@ -17,11 +17,13 @@
   // Lichtstimmung über eine Runde: Morgen in Schtuegert bis Abendrot in Durlesbach
   const LIGHT = [
     { at: 0.0, mul: [255, 250, 240], sun: [255, 236, 196], glow: 0.26, dusk: 0 },
-    { at: 0.16, mul: [255, 255, 252], sun: [255, 246, 222], glow: 0.12, dusk: 0 },
-    { at: 0.5, mul: [255, 254, 246], sun: [255, 240, 204], glow: 0.14, dusk: 0 },
-    { at: 0.72, mul: [255, 241, 214], sun: [255, 212, 140], glow: 0.32, dusk: 0.3 },
-    { at: 0.9, mul: [255, 224, 188], sun: [255, 172, 96], glow: 0.5, dusk: 0.9 },
-    { at: 0.955, mul: [250, 216, 190], sun: [252, 164, 108], glow: 0.48, dusk: 1 },
+    { at: 0.13, mul: [255, 255, 252], sun: [255, 246, 222], glow: 0.12, dusk: 0 },
+    { at: 0.4, mul: [255, 254, 246], sun: [255, 240, 204], glow: 0.14, dusk: 0 },
+    { at: 0.6, mul: [255, 241, 214], sun: [255, 212, 140], glow: 0.32, dusk: 0.3 },
+    { at: 0.75, mul: [255, 224, 188], sun: [255, 172, 96], glow: 0.5, dusk: 0.9 },
+    { at: 0.82, mul: [250, 216, 190], sun: [252, 164, 108], glow: 0.48, dusk: 1 },
+    { at: 0.895, mul: [214, 206, 218], sun: [232, 164, 136], glow: 0.3, dusk: 0.85 },
+    { at: 0.955, mul: [246, 228, 214], sun: [255, 206, 168], glow: 0.4, dusk: 0.35 },
     { at: 1.0, mul: [255, 250, 240], sun: [255, 236, 196], glow: 0.26, dusk: 0 }
   ];
 
@@ -451,7 +453,7 @@
       ctx.globalAlpha = alpha;
       if (spec.shadow) this._shadow(ctx, p.x, p.y, w * 0.56, Math.max(1, (w * 0.4 * world.view.camH) / d), 0.7);
       ctx.save();
-      ctx.translate(p.x, p.y);
+      ctx.translate(p.x, p.y + (spec.foot || 0) * h); // foot: Schattenstreifen unterhalb der Bodenlinie
       if (item.flip < 0) ctx.scale(-1, 1);
       if (item.onSite) {
         const part = (key, height) => this._img(key, height, d);
@@ -460,9 +462,30 @@
         Site.drawFront(ctx, spec, item, w, h, g.worldTime, part, g.images.smoke, this.light.dusk);
       } else {
         ctx.drawImage(img, -w * 0.5, -h, w, h);
+        if (spec.rotor) this._drawRotor(ctx, spec.rotor, item, w, h, d);
       }
       ctx.restore();
       ctx.globalAlpha = 1;
+    }
+
+    /** Drei Flügel und die Nabe eines Windrads. Der Rotor steht leicht schräg zum Betrachter, daher die Stauchung. */
+    _drawRotor(ctx, rotor, item, w, h, d) {
+      const { hub, tip, root, width, nose } = rotor;
+      const blade = this._img("windmillBlade", (tip - root) * h, d);
+      const cap = this._img("windmillNose", nose[1] * h, d);
+      if (!blade || !cap) return;
+      const turn = this.game.worldTime * 0.62 + item.phase;
+      ctx.save();
+      ctx.translate((hub[0] - 0.5) * w, (hub[1] - 1) * h);
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.scale(0.93, 1);
+        ctx.rotate(turn + (i * Math.PI * 2) / 3);
+        ctx.drawImage(blade, -width * 0.5 * h, -tip * h, width * h, (tip - root) * h);
+        ctx.restore();
+      }
+      ctx.drawImage(cap, -nose[0] * 0.5 * h, -nose[1] * 0.5 * h, nose[0] * h, nose[1] * h);
+      ctx.restore();
     }
 
     /** Emailleschild mit Stationsnamen auf zwei Holzpfosten. */

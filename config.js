@@ -5,10 +5,17 @@
   window.EisebahneConfig = {
     STATIONS: [
       { name: "Schtuegert", progress: 0.0, verse: "„Auf de schwäbsche Eisebahne geit es viele Statione!“" },
-      { name: "Ulm", progress: 0.24, verse: "„Oi Billetle, send so guet!“ – ’s Bäurle bindet d’ Geiß na." },
-      { name: "Biberach", progress: 0.49, verse: "„Böckle, tue nor woidle springe, ’s Fuader will i der scho bringe!“" },
-      { name: "Meckebeure", progress: 0.74, verse: "„Setzt si zu seim Weible na ond brennt ’s stinket Pfeifle a!“" },
-      { name: "Durlesbach", progress: 1.0, verse: "„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“" }
+      { name: "Ulm", progress: 0.2, verse: "„Oi Billetle, send so guet!“ – ’s Bäurle bindet d’ Geiß na." },
+      { name: "Biberach", progress: 0.4, verse: "„Böckle, tue nor woidle springe, ’s Fuader will i der scho bringe!“" },
+      { name: "Meckebeure", progress: 0.6, verse: "„Setzt si zu seim Weible na ond brennt ’s stinket Pfeifle a!“" },
+      { name: "Durlesbach", progress: 0.8, verse: "„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“" }
+    ],
+
+    // Wahrzeichen zwischen den Bahnhöfen (progress wie oben): Windräder [Meter nach dem Start, Seite, Abstand, Größe]
+    LANDMARKS: [
+      { progress: 0.085, turbines: [[0, -1, 34, 1], [26, 1, 52, 1.05], [48, -1, 66, 0.95], [74, 1, 36, 1], [100, -1, 48, 1.05], [128, 1, 74, 1]] },
+      { progress: 0.49, turbines: [[0, 1, 36, 1], [34, 1, 62, 0.95], [70, -1, 50, 1.05]] },
+      { progress: 0.885, turbines: [[0, -1, 36, 1.05], [30, -1, 64, 1], [62, 1, 44, 1], [96, 1, 70, 1.05]] }
     ],
 
     ASSET_MANIFEST: {
@@ -63,6 +70,9 @@
       villageSpire: "assets/web/scenery/village_spire.webp",
       villageOnion: "assets/web/scenery/village_onion.webp",
       farm: "assets/web/scenery/farm.webp",
+      windmillTower: "assets/web/scenery/windmill_tower.webp",
+      windmillBlade: "assets/web/scenery/windmill_blade.webp",
+      windmillNose: "assets/web/scenery/windmill_nose.webp",
       cloudA: "assets/web/scenery/cloud_a.webp",
       cloudB: "assets/web/scenery/cloud_b.webp",
       siteGate: "assets/web/site/site_gate.webp",
@@ -149,6 +159,9 @@
       "siteExit",
       "siteFlagL",
       "siteFlagR",
+      "windmillTower",
+      "windmillBlade",
+      "windmillNose",
       "goat",
       "goatRun0",
       "goatRun1",
@@ -194,9 +207,10 @@
 
     HIGHSCORE_KEY: "eisebahne_runner_highscore_v3",
     CALM_KEY: "eisebahne_calm_camera",
-    RUN_DISTANCE: 18500,
-    // Auslauf hinter Durlesbach, damit Schild & Bonus vor dem Rundenwechsel zur Geltung kommen
-    LAP_DISTANCE: 20500,
+    // Eine Runde von Schtuegert bis Schtuegert. Größer heißt: mehr Landschaft zwischen den Bahnhöfen
+    LAP_DISTANCE: 56000,
+    // Nach dieser Strecke ist das volle Anfangstempo erreicht, danach steigt es nur noch langsam
+    RAMP_DISTANCE: 26000,
     // Spiel-Tiefe z: wächst mit konstantem Tempo auf die Kamera zu (Ziege bei PLAYER_Z)
     PLAYER_Z: 0.93,
     WAGON_Z: 0.27,

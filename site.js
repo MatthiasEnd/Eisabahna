@@ -13,47 +13,32 @@
   const TO = 69;
   const REACH = 40;
 
-  // Bildgröße in Pixeln, Höhe in Metern. Ankerpunkte beweglicher Teile als Anteil der Bildgröße.
-  const PARTS = {
+  // Maße, Bodenlinie und Ankerpunkte jedes Bildes (erzeugt von scripts/build_site.py)
+  const DATA = window.EisebahneSiteParts;
+  const lamp = (part, key, r) => [...DATA[part][key], r];
+  const flag = (img, key, pole) => ({ img, box: [...DATA.siteGate[key], ...DATA.siteGate[`${key}end`]], pole });
+  const smoke = (part, size, alpha) => ({ at: DATA[part].smoke, size, alpha });
+
+  // Bewegte Teile und Lichter: Laternen [x, y, Radius], Rauch, Fahnen, Kranlast und Rammbär
+  const EXTRAS = {
     siteGate: {
-      px: [856, 834], h: 6.6, shadow: 0,
-      lamps: [[0.1005, 0.232, 0.05], [0.6367, 0.312, 0.05]],
-      flags: [
-        { img: "siteFlagL", box: [0.0269, 0.0144, 0.1075, 0.1091], pole: 1 },
-        { img: "siteFlagR", box: [0.6577, 0.0863, 0.7488, 0.1871], pole: 0 }
-      ]
+      lamps: [lamp("siteGate", "lampL", 0.05), lamp("siteGate", "lampR", 0.05)],
+      flags: [flag("siteFlagL", "flagL", 1), flag("siteFlagR", "flagR", 0)]
     },
     siteCrane: {
-      px: [597, 699], h: 17, shadow: 0,
-      load: { img: "siteCraneLoad", px: [254, 415], at: [0.0268, 0.0529], pivot: [0.5118, -0.0072] },
-      smoke: { at: [0.8476, 0.4678], size: 0.05, alpha: 0.8 }
+      load: { img: "siteCraneLoad", px: DATA.siteCraneLoad.px, at: DATA.siteCrane.pivot, pivot: DATA.siteCraneLoad.pivot },
+      smoke: smoke("siteCrane", 0.05, 0.8)
     },
-    siteRam: {
-      px: [351, 649], h: 13.5, shadow: 0,
-      bear: { img: "siteRamBear", box: [0.792, 0.2881, 0.9402, 0.5146], stroke: 0.095 },
-      smoke: { at: [0.2023, 0.7011], size: 0.03, alpha: 0.6 }
-    },
-    siteTower: { px: [545, 612], h: 15, shadow: 0, smoke: { at: [0.5706, 0.1111], size: 0.024, alpha: 0.55 } },
-    siteHut: { px: [696, 538], h: 8.4, shadow: 0, smoke: { at: [0.7032, 0.0025], size: 0.05, alpha: 0.5 } },
-    siteShed: { px: [454, 235], h: 4.7, shadow: 0 },
-    siteStores: { px: [564, 405], h: 4.9, shadow: 0 },
-    siteGirders: { px: [283, 122], h: 1.35, shadow: 0.5 },
-    siteTimber: { px: [415, 252], h: 2.2, shadow: 0.5 },
-    siteBoxes: { px: [271, 278], h: 2.1, shadow: 0.5, lamps: [[0.374, 0.14, 0.1]] },
-    siteDrums: { px: [259, 232], h: 1.9, shadow: 0.5 },
-    siteBarrierA: { px: [248, 186], h: 1.15, shadow: 0.4 },
-    siteBarrierB: { px: [219, 192], h: 1.2, shadow: 0.4 },
-    siteLamp: { px: [255, 782], h: 3.6, shadow: 0, lamps: [[0.7804, 0.2728, 0.1]] },
-    siteWarn: { px: [550, 480], h: 3.0, shadow: 0.5 },
-    siteStack: { px: [954, 462], h: 2.4, shadow: 0.5, lamps: [[0.181, 0.3, 0.11], [0.725, 0.665, 0.1]] },
-    siteBarrow: { px: [427, 460], h: 1.75, shadow: 0.45 },
-    siteBench: { px: [1119, 460], h: 1.75, shadow: 0.5 },
-    siteGravel: { px: [356, 170], h: 1.0, shadow: 0.5 },
-    siteTools: { px: [771, 620], h: 2.0, shadow: 0.5, lamps: [[0.6173, 0.46, 0.09]] },
-    siteExit: { px: [461, 760], h: 3.5, shadow: 0.35 }
+    siteRam: { bear: { img: "siteRamBear", box: [...DATA.siteRam.bear, ...DATA.siteRam.bearEnd], stroke: 0.095 }, smoke: smoke("siteRam", 0.03, 0.6) },
+    siteTower: { smoke: smoke("siteTower", 0.024, 0.55) },
+    siteHut: { smoke: smoke("siteHut", 0.05, 0.5) },
+    siteBoxes: { lamps: [lamp("siteBoxes", "lamp", 0.1)] },
+    siteLamp: { lamps: [lamp("siteLamp", "lamp", 0.1)] },
+    siteStack: { lamps: [lamp("siteStack", "lampA", 0.11), lamp("siteStack", "lampB", 0.1)] },
+    siteTools: { lamps: [lamp("siteTools", "lamp", 0.09)] }
   };
-  for (const [kind, p] of Object.entries(PARTS)) {
-    SPECS[kind] = { ax: 0.5, sway: 0, ...p, img: kind, src: null, w: (p.px[0] / p.px[1]) * p.h };
+  for (const [kind, p] of Object.entries(DATA)) {
+    if (p.h) SPECS[kind] = { ax: 0.5, sway: 0, shadow: 0, ...p, ...EXTRAS[kind], img: kind, src: null, w: (p.px[0] / p.px[1]) * p.h };
   }
 
   // Aufstellplan: Bild, Streckenmeter ab Startpunkt, Seite (-1 links, 1 rechts), Abstand vom Bahndamm, Größe, gespiegelt
@@ -158,7 +143,7 @@
   }
 
   /**
-   * Teile, die hinter dem Hauptbild hängen. Der Ursprung liegt unten in der Bildmitte.
+   * Teile, die hinter dem Hauptbild hängen. Der Ursprung liegt unten in der Bildmitte (samt Schattenstreifen).
    * part(bild, höhe) liefert das Bild in passender Auflösung und mit Dunst.
    */
   function drawBehind(ctx, spec, item, w, h, time, part) {

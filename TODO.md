@@ -12,6 +12,7 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [x] **Ulmer Münster am Horizont**: Steht hinter der Station *Ulm* und wächst während der Anfahrt (`assets/web/ulm_church.webp`).
 - [x] **Landschaft mit echter Tiefe**: Albberge, Weinberge, Dörfer, Wälder, Felder und Brücken entlang der Strecke, je nach Station verschieden.
 - [x] **Großbaustelle Stuttgart 21**: Kräne, Ramme, Gerüst, Bauleitung und Material rund um *Stuegert*, mit Lehmboden, Rauch und bewegten Teilen (`site.js`).
+- [x] **Mehr Landschaft zwischen den Bahnhöfen**: Lange Abschnitte mit wechselndem Charakter und Windrädern mit drehendem Rotor (`LANDMARKS` in `config.js`).
 - [ ] **Weitere Horizont-Wahrzeichen**: Z. B. oberschwäbische Fachwerk-Silhouette bei *Biberach*, Bodensee-Ausblick Richtung *Durlesbach*.
 - [ ] **Kurze Tunnel-Passagen**: Beim Einfahren in einen Tunnel kurzes Abdunkeln der Szene mit warmem Laternenlicht am Waggonheck und anschließendem Hellwerden.
 - [ ] **Spürbarere Beschleunigung**: Bei steigendem Tempo dichterer Dampf, leichte Funken aus dem Schornstein und dezentes Seil-Rucken bei Treffern.

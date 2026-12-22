@@ -12,8 +12,9 @@
     OBSTACLE_SPECS,
     HIGHSCORE_KEY,
     CALM_KEY,
-    RUN_DISTANCE,
+    LANDMARKS,
     LAP_DISTANCE,
+    RAMP_DISTANCE,
     PLAYER_Z,
     WAGON_Z,
     SPAWN_Z,
@@ -35,6 +36,8 @@
   } = CFG;
 
   const Site = window.EisebahneSite;
+  // Alles, was fest zur Strecke gehört, in der Reihenfolge einer Runde
+  const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
   const MAX_DPR = 2; // mehr als doppelte Pixeldichte sieht man bei dem Tempo nicht
 
   class EisebahneRunner {
@@ -271,7 +274,8 @@
 
     _buildRouteDots() {
       this.routeStops.innerHTML = "";
-      this.routeDots = STATIONS.map(() => {
+      // Der letzte Punkt ist wieder Schtuegert: Dort beginnt die nächste Runde
+      this.routeDots = [...STATIONS, null].map(() => {
         const dot = document.createElement("span");
         dot.className = "route-dot";
         this.routeStops.appendChild(dot);
@@ -299,7 +303,7 @@
     /** Rundenfortschritt (0..1), der an Streckenmeter S voraussichtlich erreicht wird. */
     _progressAt(S) {
       const units = this.lapDistance + (S - this.world.S) * this._unitsPerMeter(this.distance);
-      return (((units % LAP_DISTANCE) + LAP_DISTANCE) % LAP_DISTANCE) / RUN_DISTANCE;
+      return (((units % LAP_DISTANCE) + LAP_DISTANCE) % LAP_DISTANCE) / LAP_DISTANCE;
     }
 
     /** Streckeneinheiten (Punkte & Fortschritt) pro gefahrenem Meter, abhängig vom Tempo an dieser Stelle. */
@@ -323,8 +327,8 @@
       this.world.reset(1 + Math.floor(Math.random() * 1e6));
       this.lastPan = this.world.panX;
       this._placeStation(0, this.world.S + 17);
-      this.nextStop = { lap: 0, index: 1 };
-      this._planStations();
+      this.nextStop = { lap: 0, index: 1 }; // Stelle in ROUTE
+      this._planRoute();
     }
 
     _placeStation(index, S) {
@@ -339,20 +343,29 @@
         world.placeSite({ from: S0 + Site.FROM, to: S0 + Site.TO, reach: Site.REACH, parts: Site.layout(S0, world.view.spread < 0.7) });
       }
       // Das Ulmer Münster steht hinter der Station und wächst während der ganzen Anfahrt
-      if (index === 1) world.place({ kind: "ulmChurch", side: 1, S: S + 72, off: 17, far: 290, reach: 70, clear: 130, wideOnly: true });
+      if (index === 1) world.place({ kind: "ulmChurch", side: 1, S: S + 72, off: 17, far: 210, reach: 70, clear: 130, wideOnly: true });
       // Hinter den übrigen Stationen liegt jeweils der passende Ort
       const town = { 2: "villageOnion", 3: "villageSpire", 4: "farm" }[index];
       if (town) world.place({ kind: town, side: -side, S: S + 34, off: town === "farm" ? 14 : 24, size: 1.05, far: 290, reach: 60, clear: 40, wideOnly: true });
     }
 
-    /** Stationen so weit vorne in die Landschaft stellen, dass sie noch im Dunst verborgen sind. */
-    _planStations() {
+    /** Windräder stehen frei in den Feldern, nur direkt an ihrem Fuß wächst nichts. */
+    _placeTurbines(turbines, S) {
+      turbines.forEach(([at, side, off, size], i) => {
+        this.world.place({ kind: "windTurbine", side, S: S + at, off, size, far: 300, reach: off + 6, clear: 5, wideOnly: true, afield: true, flip: side, phase: i * 2.1 });
+      });
+    }
+
+    /** Stationen und Wahrzeichen so weit vorne in die Landschaft stellen, dass sie noch im Dunst verborgen sind. */
+    _planRoute() {
       for (;;) {
         const { lap, index } = this.nextStop;
-        const ahead = this._metersUntil(lap * LAP_DISTANCE + STATIONS[index].progress * RUN_DISTANCE) + 16;
+        const { progress, station, turbines } = ROUTE[index];
+        const ahead = this._metersUntil((lap + progress) * LAP_DISTANCE) + 16;
         if (ahead > 400) return;
-        this._placeStation(index, this.world.S + ahead);
-        this.nextStop = index + 1 < STATIONS.length ? { lap, index: index + 1 } : { lap: lap + 1, index: 0 };
+        if (turbines) this._placeTurbines(turbines, this.world.S + ahead);
+        else this._placeStation(station, this.world.S + ahead);
+        this.nextStop = index + 1 < ROUTE.length ? { lap, index: index + 1 } : { lap: lap + 1, index: 0 };
       }
     }
 
@@ -978,13 +991,13 @@
         this.hudMult.classList.add("hidden");
       }
       this.hudLives.textContent = "♦".repeat(this.lives) + "◇".repeat(Math.max(0, 3 - this.lives));
-      const pct = Math.max(0, Math.min(1, this.lapDistance / RUN_DISTANCE));
+      const pct = Math.max(0, Math.min(1, this.lapDistance / LAP_DISTANCE));
       this.routeFill.style.width = `${pct * 100}%`;
       this.routeGoat.style.left = `${pct * 100}%`;
       const baseName = STATIONS[this.stationIndex].name;
       this.hudStationName.textContent = this.lap > 1 ? `Runde ${this.lap} · ${baseName}` : baseName;
       this.routeDots.forEach((dot, idx) => {
-        dot.classList.toggle("reached", pct >= STATIONS[idx].progress - 0.01);
+        dot.classList.toggle("reached", idx < STATIONS.length && pct >= STATIONS[idx].progress - 0.004);
       });
     }
 
@@ -1023,7 +1036,7 @@
 
     _getDifficulty(distance = this.distance) {
       // Rein monoton auf der Gesamtstrecke: wird nach Durlesbach / pro Runde NIE langsamer!
-      const totalProgress = distance / RUN_DISTANCE;
+      const totalProgress = distance / RAMP_DISTANCE;
       return totalProgress <= 1
         ? totalProgress
         : 1 + (totalProgress - 1) * 0.35;
@@ -1470,7 +1483,7 @@
       }
 
       // === Playing (Endlos-Runden, Geschwindigkeit steigt sanft & durchgehend ohne Reset!) ===
-      const lapProgress = Math.min(1, this.lapDistance / RUN_DISTANCE);
+      const lapProgress = this.lapDistance / LAP_DISTANCE;
       const difficulty = this._getDifficulty();
       this.speed = this._speedAt(difficulty);
       this.sound.setTempoFactor(0.96 + Math.min(0.42, difficulty * 0.16));
@@ -1495,7 +1508,7 @@
       }
 
       this.world.advance(zSpeed * M_PER_Z * dt, dt, this.goat.laneX);
-      this._planStations();
+      this._planRoute();
       this._updateClouds(dt);
       this._updateSkyRavens(dt);
       this._updateSteam(dt);

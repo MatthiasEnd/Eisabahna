@@ -31,7 +31,8 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Ruhig fürs Auge:** Die Landschaft taucht weit vorne aus dem Dunst auf, statt neben dem Waggon aufzuploppen. Die Kamera wackelt nie, bei Treffern schüttelt es nur ’s Böckle. Wer empfindlich ist, schaltet unter *Einschdellunga* die **Ruhige Kamera** ein (bei „Bewegung reduzieren“ im Betriebssystem automatisch an)
 - **Bodenebene per Shader ([ground.js](ground.js)):** Wiesen, Felder, Schotter und Schwellen mit Mipmaps und leichter Bewegungsunschärfe gegen Flimmern. Ohne WebGL oder auf schwachen Geräten springt ein einfacher gezeichneter 2D-Boden ein
 - **Großbaustelle Stuttgart 21 ([site.js](site.js)):** Jede Runde beginnt mitten auf der Baustelle. Dampfkran, Dampframme, Gerüstturm, Bauleitung und Materiallager stehen als einzelne Bauteile in echter Tiefe an der Strecke. Der Rammbär schlägt, die Kranlast pendelt, die Fahnen wehen, und vor der ersten Brücke steht das Ortsende-Schild
-- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Durlesbach*
+- **Lange Fahrt durchs Ländle:** Zwischen zwei Bahnhöfen liegen rund 250 m Landschaft, also etwa 30 bis 45 Sekunden Fahrt: Weinberge und Windräder hinter *Stuegert*, der bewaldete Albaufstieg vor *Ulm*, weite Felder, Obstgärten und Tannenwald. Eine Runde endet wieder in *Stuegert*. Die Länge steht als `LAP_DISTANCE` in [config.js](config.js), die Windräder als `LANDMARKS`
+- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Durlesbach*, Dämmerung auf dem Rückweg
 - **Optimierte Kupferstich-Assets (`assets/web/`):** Himmel, Alb, Dörfer, Brücke, Hindernisse, Sammelobjekte, Dampf, Bauer und Böckle-Galopp als schlanke WebP-Grafiken
 
 ## 🚀 Lokal starten
@@ -54,10 +55,16 @@ Die Landschaftsbilder in `assets/web/scenery/` baut ein eigenes Skript aus den v
 python3 scripts/build_scenery.py
 ```
 
-Die Bauteile der Baustelle in `assets/web/site/` schneidet ein zweites Skript aus den Originalen `construction_small.png`, `construction_mid.png`, `construction_big.png` und `stuttgart_21.png` aus. Es braucht diese Dateien in `assets/sprites/background/`, also nur auf einem Rechner mit den Originalen:
+Die Bauteile der Baustelle in `assets/web/site/` schneidet ein zweites Skript aus den Originalen `construction_small.png`, `construction_mid.png`, `construction_big.png` und `stuttgart_21.png` aus. Es braucht diese Dateien in `assets/sprites/background/`, also nur auf einem Rechner mit den Originalen. Maße und Ankerpunkte schreibt es nach `site-parts.js`:
 
 ```bash
 python3 scripts/build_site.py
+```
+
+Turm, Flügel und Nabe des Windrads entstehen genauso aus `windmill_tower.png` und `windmill_rotor.png`:
+
+```bash
+python3 scripts/build_windmill.py
 ```
 
 ## 📁 Projektstruktur
@@ -68,6 +75,7 @@ python3 scripts/build_site.py
 ├── config.js        # Stationen, Asset-Manifest & Spielkonstanten
 ├── audio.js         # Web-Audio-Melodie & Soundeffekte
 ├── world.js         # Kamera, Kurven & Landschaft entlang der Strecke
+├── site-parts.js    # Maße der Baustellenteile (erzeugt)
 ├── site.js          # Großbaustelle Stuttgart 21: Aufstellplan & bewegte Teile
 ├── ground.js        # Bodenebene (WebGL-Shader mit 2D-Ersatz)
 ├── sprites.js       # Verkleinerte, dunstige Fassungen der Sprites
