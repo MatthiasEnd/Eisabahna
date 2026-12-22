@@ -4,14 +4,35 @@
 (function () {
   const DEFAULT_URL = "https://matthiasend.github.io/Eisabahna/";
   const IMAGE_CACHE = {};
+  let embeddedPromise = null;
 
-  function loadImage(src) {
-    if (IMAGE_CACHE[src]) return Promise.resolve(IMAGE_CACHE[src]);
+  // Über file:// geladene Bilder sperren das Canvas (toBlob → SecurityError).
+  // Nur dann werden dieselben Bilder als Data-URLs aus share-assets.js nachgeladen.
+  function loadEmbeddedImages() {
+    if (!embeddedPromise) {
+      embeddedPromise = new Promise((resolve) => {
+        const script = document.createElement("script");
+        script.onload = () => resolve(window.EisebahneShareAssets || {});
+        script.onerror = () => resolve({});
+        script.src = "share-assets.js";
+        document.head.appendChild(script);
+      });
+    }
+    return embeddedPromise;
+  }
+
+  async function loadImage(path) {
+    if (IMAGE_CACHE[path]) return IMAGE_CACHE[path];
+    let src = path;
+    if (window.location.protocol === "file:") {
+      src = (await loadEmbeddedImages())[path];
+      if (!src) return null;
+    }
     return new Promise((resolve) => {
       const img = new Image();
       img.decoding = "async";
       img.onload = () => {
-        IMAGE_CACHE[src] = img;
+        IMAGE_CACHE[path] = img;
         resolve(img);
       };
       img.onerror = () => resolve(null);

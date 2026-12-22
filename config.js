@@ -125,6 +125,8 @@
 
     HIGHSCORE_KEY: "eisebahne_runner_highscore_v3",
     RUN_DISTANCE: 18500,
+    // Auslauf hinter Durlesbach, damit Schild & Bonus vor dem Rundenwechsel zur Geltung kommen
+    LAP_DISTANCE: 20500,
     PLAYER_Z: 0.93,
     WAGON_Z: 0.27,
     NUM_TIES: 17,

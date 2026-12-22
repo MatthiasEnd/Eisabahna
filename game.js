@@ -12,6 +12,7 @@
     OBSTACLE_SPECS,
     HIGHSCORE_KEY,
     RUN_DISTANCE,
+    LAP_DISTANCE,
     PLAYER_Z,
     WAGON_Z,
     NUM_TIES,
@@ -134,6 +135,7 @@
         jumpBuffer: 0,
         duckTimer: 0,
         duckBuffer: 0,
+        shiftBuffer: 0,
         slideDustTimer: 0,
         invuln: 0,
         flash: 0,
@@ -678,6 +680,7 @@
       this.goat.jumpBuffer = 0;
       this.goat.duckTimer = 0;
       this.goat.duckBuffer = 0;
+      this.goat.shiftBuffer = 0;
       this.goat.slideDustTimer = 0;
       this.goat.invuln = 0;
       this.goat.flash = 0;
@@ -732,10 +735,27 @@
     }
 
     shiftLane(delta) {
-      // Im Sprung oder Slide ist kein zusätzlicher Spurwechsel möglich
-      if (this.goat.jumpTimer > 0.02 || this.goat.duckTimer > 0.04) return;
+      // Im Sprung oder Slide kein Spurwechsel – die letzte Richtung wird vorgemerkt und direkt danach ausgeführt
+      if (this._isAirborneOrSliding()) {
+        this.goat.shiftBuffer = delta;
+        return;
+      }
       const next = Math.max(-1, Math.min(1, this.goat.lane + delta));
       if (next !== this.goat.lane) this.setLane(next);
+    }
+
+    _isAirborneOrSliding() {
+      return this.goat.jumpTimer > 0.02 || this.goat.duckTimer > 0.04;
+    }
+
+    _executeBufferedShift() {
+      const delta = this.goat.shiftBuffer;
+      this.goat.shiftBuffer = 0;
+      this.shiftLane(delta);
+      // Ein ebenfalls vorgemerkter Sprung/Slide darf während des Spurwechsel-Hüpfers nicht verfallen
+      const hopTime = this.goat.laneHopTimer;
+      if (this.goat.jumpBuffer > 0) this.goat.jumpBuffer = hopTime + JUMP_BUFFER_WINDOW;
+      if (this.goat.duckBuffer > 0) this.goat.duckBuffer = hopTime + DUCK_BUFFER_WINDOW;
     }
 
     setLane(lane) {
@@ -743,7 +763,7 @@
       this.goat.lane = lane;
       this.goat.lean = dir * 0.22;
       // Spurwechsel-Hüpfer getrennt vom echten Sprung: bricht Sprünge nicht ab und gibt keine Sprung-Immunität
-      if (this.goat.jumpTimer <= 0) {
+      if (this.goat.jumpTimer <= 0.02) {
         this.goat.laneHopTimer = LANE_HOP_DURATION;
       }
       this.sound.playShift();
@@ -905,7 +925,9 @@
       this.endBadge.textContent =
         this.lap > 1
           ? `Runde ${this.lap} · hinter ${stationName}`
-          : `Liegen geblieben vor ${STATIONS[Math.min(this.stationIndex + 1, STATIONS.length - 1)].name}`;
+          : this.stationIndex === STATIONS.length - 1
+            ? `Liegen geblieben hinter ${stationName}`
+            : `Liegen geblieben vor ${STATIONS[this.stationIndex + 1].name}`;
       this.endTitle.textContent = "Nor no Kopf ond Soil!";
       this.endQuote.textContent = "„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“";
       this.endScore.textContent = String(this.score);
@@ -1431,9 +1453,9 @@
           break;
         }
       }
-      if (this.lapDistance >= RUN_DISTANCE) {
+      if (this.lapDistance >= LAP_DISTANCE) {
         this.lap++;
-        this.lapDistance -= RUN_DISTANCE;
+        this.lapDistance -= LAP_DISTANCE;
         this.stationIndex = 0;
         this._showStationBanner({
           name: `Runde ${this.lap} · ${STATIONS[0].name}`,
@@ -1471,6 +1493,9 @@
             });
           }
         }
+      }
+      if (this.goat.shiftBuffer !== 0 && !this._isAirborneOrSliding()) {
+        this._executeBufferedShift();
       }
       if (this.goat.jumpBuffer > 0) {
         this.goat.jumpBuffer = Math.max(0, this.goat.jumpBuffer - dt);

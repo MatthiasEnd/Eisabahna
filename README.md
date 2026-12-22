@@ -38,6 +38,12 @@ Einfach `index.html` direkt im Browser öffnen – oder mit einem lokalen Server
 python3 -m http.server 8000
 ```
 
+Beim direkten Öffnen lädt das Teilen-Bild seine Bilder aus `share-assets.js`. Wer `share_banner.webp`, `station_sign.webp`, `share_qr.png` oder `brezel.webp` ändert, erzeugt die Datei neu:
+
+```bash
+python3 scripts/embed_share_assets.py
+```
+
 ## 📁 Projektstruktur
 
 ```text
@@ -46,8 +52,11 @@ python3 -m http.server 8000
 ├── config.js       # Stationen, Asset-Manifest & Spielkonstanten
 ├── audio.js        # Web-Audio-Melodie & Soundeffekte
 ├── renderer.js     # Kupferstich-2D-Canvas-Renderer
+├── share.js        # Ergebniskarte & Teilen-Funktion
+├── share-assets.js # Bilder der Ergebniskarte als Data-URLs (nur beim direkten Öffnen geladen)
 ├── game.js         # Spielzustand, Eingabe, Physik & faires Spawning
 ├── TODO.md         # Roadmap & Erweiterungsideen
+├── scripts/        # Hilfsskript für share-assets.js
 └── assets/web/     # Web-optimierte WebP-Sprites & Layer
 ```
 
