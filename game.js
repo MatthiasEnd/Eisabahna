@@ -11,12 +11,16 @@
     CORE_ASSETS,
     OBSTACLE_SPECS,
     HIGHSCORE_KEY,
+    CALM_KEY,
     RUN_DISTANCE,
     LAP_DISTANCE,
     PLAYER_Z,
     WAGON_Z,
-    NUM_TIES,
-    TIE_Z_SPAN,
+    SPAWN_Z,
+    BIKE_SPAWN_Z,
+    HAY_SPAWN_Z,
+    M_PER_Z,
+    GOAT_DIST,
     JUMP_DURATION,
     LANE_HOP_DURATION,
     JUMP_BUFFER_WINDOW,
@@ -36,7 +40,8 @@
       this.ctx = this.canvas.getContext("2d");
       this.sound = new window.SoundEngine();
       this.sound.onStateChange = () => this._syncMuteButtons();
-      this.renderer = new window.EisebahneRenderer(this);
+      this.world = new window.EisebahneWorld();
+      this.world.progressAt = (S) => this._progressAt(S);
 
       // UI
       this.hud = document.getElementById("hud");
@@ -91,6 +96,7 @@
       this.valMusic = document.getElementById("val-music");
       this.sliderSfx = document.getElementById("slider-sfx");
       this.valSfx = document.getElementById("val-sfx");
+      this.btnCalm = document.getElementById("btn-settings-calm");
 
       // Viewport
       this.w = 800;
@@ -99,15 +105,19 @@
 
       // Assets & Preloading
       this.images = {};
-      this.patterns = { grass: null, stones: null };
+      this.renderer = new window.EisebahneRenderer(this);
       this.assetsReady = false;
       this._loadAssets();
 
       // Spielzustand
       this.mode = "title"; // title | playing | paused | finale | ended
       this.lastTime = 0;
+      this.frameTime = 1 / 60;
+      this.timeDebt = 0;
+      this.slowFrames = 0;
+      this.maxDpr = 2;
       this.worldTime = 0;
-      this.trackScroll = 0;
+      this.zSpeed = 0.28;
 
       this.distance = 0;
       this.lapDistance = 0;
@@ -143,9 +153,11 @@
         lastStepIdx: 0
       };
 
-      this.shake = 0;
+      this.bump = 0; // Treffer-Wackler des Böckles (nie der Kamera)
+      this.bumpX = 0;
       this.entities = [];
-      this.props = this._initProps();
+      this.steam = [];
+      this.clouds = this._initClouds();
       this.skyRavens = this._initSkyRavens();
       this.particles = [];
       this.popups = [];
@@ -172,8 +184,10 @@
 
       this._buildRouteDots();
       this._updateHighscoreNote();
+      this._setCalm(this._loadCalm(), true);
       this._bindEvents();
       this._resize();
+      this._buildStartScene();
       this._syncMuteButtons();
 
       requestAnimationFrame((ts) => this._loop(ts));
@@ -205,116 +219,11 @@
         };
         img.onload = () => {
           this.images[key] = img;
-          if (key === "grass" || key === "stones") {
-            this.patterns[key] = this.ctx.createPattern(img, "repeat");
-          }
           onDone();
         };
         img.onerror = onDone;
         img.src = src;
       }
-    }
-
-    _pickTreeKind() {
-      const r = Math.random();
-      if (r < 0.28) return "pine";
-      if (r < 0.54) return "treeOak";
-      if (r < 0.78) return "treeApple";
-      return "treeBirch";
-    }
-
-    _pickNearFoliageKind() {
-      const r = Math.random();
-      if (r < 0.30) return "bushFlowers";
-      if (r < 0.56) return "berries";
-      if (r < 0.80) return "grassTuft";
-      return "meadowMound";
-    }
-
-    _makeProp(layer, side, z) {
-      if (layer === "pole") {
-        return {
-          kind: "pole",
-          layer: "pole",
-          side: -1,
-          z,
-          laneOff: -2.62,
-          scaleMult: 1,
-          flip: 1,
-          swayPhase: 0
-        };
-      }
-      if (layer === "near") {
-        const kind = this._pickNearFoliageKind();
-        const baseOff = kind === "grassTuft" ? 2.18 : 2.38;
-        return {
-          kind,
-          layer: "near",
-          side,
-          z,
-          laneOff: side * (baseOff + Math.random() * 0.62),
-          scaleMult: 0.82 + Math.random() * 0.34,
-          flip: Math.random() < 0.5 ? -1 : 1,
-          swayPhase: Math.random() * Math.PI * 2
-        };
-      }
-      if (layer === "farTree") {
-        const kind = Math.random() < 0.82 ? this._pickTreeKind() : (Math.random() < 0.5 ? "bushFlowers" : "berries");
-        return {
-          kind,
-          layer: "farTree",
-          side,
-          z,
-          laneOff: side * (5.25 + Math.random() * 2.15),
-          scaleMult: 0.86 + Math.random() * 0.34,
-          flip: Math.random() < 0.5 ? -1 : 1,
-          swayPhase: Math.random() * Math.PI * 2
-        };
-      }
-      // midTree: natürliche Baumgruppen & Solitärbäume (links leicht weiter draußen, damit Telegrafenmasten frei stehen)
-      const minOff = side < 0 ? 3.55 : 3.25;
-      return {
-        kind: this._pickTreeKind(),
-        layer: "midTree",
-        side,
-        z,
-        laneOff: side * (minOff + Math.random() * 1.45),
-        scaleMult: 0.84 + Math.random() * 0.34,
-        flip: Math.random() < 0.5 ? -1 : 1,
-        swayPhase: Math.random() * Math.PI * 2
-      };
-    }
-
-    _initProps() {
-      const list = [];
-      // 1. Authentische Telegrafenmasten-Linie in gleichmäßigen Abständen links am Bahndamm
-      const poleCount = 4;
-      for (let i = 0; i < poleCount; i++) {
-        const z = 0.26 + (i / poleCount) * 0.96;
-        list.push(this._makeProp("pole", -1, z));
-      }
-      // 2. Gleisnahe Böschung: Wildblumensträucher, Beeren, Grasbüschel, Wiesenhügel
-      for (let i = 0; i < 4; i++) {
-        const zL = 0.28 + (i / 4) * 0.92 + Math.random() * 0.08;
-        const zR = 0.36 + (i / 4) * 0.92 + Math.random() * 0.08;
-        list.push(this._makeProp("near", -1, zL > 1.2 ? zL - 0.94 : zL));
-        list.push(this._makeProp("near", 1, zR > 1.2 ? zR - 0.94 : zR));
-      }
-      // 3. Mittelwiese: Gemischte schwäbische Bäume (Kiefer, Eiche, Streuobst-Apfelbaum, Birke)
-      for (let i = 0; i < 5; i++) {
-        const zL = 0.29 + (i / 5) * 0.92 + Math.random() * 0.06;
-        const zR = 0.35 + (i / 5) * 0.92 + Math.random() * 0.06;
-        list.push(this._makeProp("midTree", -1, zL > 1.2 ? zL - 0.94 : zL));
-        list.push(this._makeProp("midTree", 1, zR > 1.2 ? zR - 0.94 : zR));
-      }
-      // 4. Äußere Wiesen (füllt breite Desktop-Ansichten harmonisch aus, stört Hochkant nicht)
-      for (let i = 0; i < 3; i++) {
-        const zL = 0.32 + (i / 3) * 0.88 + Math.random() * 0.1;
-        const zR = 0.44 + (i / 3) * 0.88 + Math.random() * 0.1;
-        list.push(this._makeProp("farTree", -1, zL > 1.2 ? zL - 0.94 : zL));
-        list.push(this._makeProp("farTree", 1, zR > 1.2 ? zR - 0.94 : zR));
-      }
-      return list;
     }
 
     _loadBestScore() {
@@ -353,31 +262,104 @@
       });
     }
 
-    _horizonY() {
-      return this.h * 0.32;
-    }
-
+    /** Bildposition einer Spur in Spiel-Tiefe z. Die Kamera dahinter steckt in world.js. */
     _project(laneOffset, z) {
-      const horizonY = this._horizonY();
-      const bottomY = this.h * 0.96;
-      const clampedZ = Math.max(0.01, z);
-      const p = clampedZ * clampedZ;
-      const scale = 0.16 + p * 1.02;
-      const y = horizonY + (bottomY - horizonY) * p;
-      // Auf schmalen Smartphones etwas enger spreizen, damit Außenspuren nicht abgeschnitten werden
-      const baseSpread = this.w < 520 ? this.w * 0.24 : Math.min(this.w * 0.31, 250);
-      const x = this.w * 0.5 + laneOffset * baseSpread * scale * 1.12;
-      return { x, y, scale, p, horizonY, bottomY };
+      return this.world.projectLane(laneOffset, z);
     }
 
     _resize() {
       const rect = this.canvas.getBoundingClientRect();
       this.w = Math.max(300, rect.width || window.innerWidth);
       this.h = Math.max(300, rect.height || window.innerHeight);
-      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
       this.canvas.width = Math.round(this.w * this.dpr);
       this.canvas.height = Math.round(this.h * this.dpr);
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.world.resize(this.w, this.h);
+    }
+
+    // --- Strecke & Landschaft -----------------------------------------------------------------
+    /** Rundenfortschritt (0..1), der an Streckenmeter S voraussichtlich erreicht wird. */
+    _progressAt(S) {
+      const units = this.lapDistance + (S - this.world.S) * this._unitsPerMeter(this.distance);
+      return (((units % LAP_DISTANCE) + LAP_DISTANCE) % LAP_DISTANCE) / RUN_DISTANCE;
+    }
+
+    /** Streckeneinheiten (Punkte & Fortschritt) pro gefahrenem Meter, abhängig vom Tempo an dieser Stelle. */
+    _unitsPerMeter(distance) {
+      const d = this._getDifficulty(distance);
+      return this._speedAt(d) / (this._zSpeedAt(d) * M_PER_Z);
+    }
+
+    /** Wie viele Meter fährt der Zug noch, bis die Gesamtstrecke `target` erreicht ist? */
+    _metersUntil(target) {
+      const steps = 24;
+      const step = (target - this.distance) / steps;
+      let meters = 0;
+      for (let i = 0; i < steps; i++) meters += step / this._unitsPerMeter(this.distance + (i + 0.5) * step);
+      return meters;
+    }
+
+    /** Neue Fahrt: frische Landschaft, Abfahrt am Bahnhof Schtuegert. */
+    _buildStartScene() {
+      this.zSpeed = this._zSpeedAt(0);
+      this.world.reset(1 + Math.floor(Math.random() * 1e6));
+      this.lastPan = this.world.panX;
+      this._placeStation(0, this.world.S + 17);
+      this.nextStop = { lap: 0, index: 1 };
+      this._planStations();
+    }
+
+    _placeStation(index, S) {
+      const side = index % 2 === 0 ? 1 : -1;
+      const world = this.world;
+      world.place({ kind: "station_shed", side, S, off: 3.4, size: 1, far: 260, reach: 15, clear: 30, flip: side > 0 ? -1 : 1 });
+      // Ortsschild immer rechts, links stehen die Telegrafenmasten davor
+      world.place({ kind: "sign", side: 1, S: S - 9, off: 0.25, far: 200, reach: 5, clear: 14, name: STATIONS[index].name });
+      // Das Ulmer Münster steht hinter der Station und wächst während der ganzen Anfahrt
+      if (index === 1) world.place({ kind: "ulmChurch", side: 1, S: S + 72, off: 17, far: 290, reach: 70, clear: 130, wideOnly: true });
+      // Hinter den übrigen Stationen liegt jeweils der passende Ort
+      const town = { 2: "villageOnion", 3: "villageSpire", 4: "farm" }[index];
+      if (town) world.place({ kind: town, side: -side, S: S + 34, off: town === "farm" ? 14 : 24, size: 1.05, far: 290, reach: 60, clear: 40, wideOnly: true });
+    }
+
+    /** Stationen so weit vorne in die Landschaft stellen, dass sie noch im Dunst verborgen sind. */
+    _planStations() {
+      for (;;) {
+        const { lap, index } = this.nextStop;
+        const ahead = this._metersUntil(lap * LAP_DISTANCE + STATIONS[index].progress * RUN_DISTANCE) + 16;
+        if (ahead > 330) return;
+        this._placeStation(index, this.world.S + ahead);
+        this.nextStop = index + 1 < STATIONS.length ? { lap, index: index + 1 } : { lap: lap + 1, index: 0 };
+      }
+    }
+
+    /** Strecke beim Start schon füllen, damit das erste Hindernis nach wenigen Sekunden da ist. */
+    _prefillTrack() {
+      const dt = 1 / 30;
+      const lead = (0.1 - SPAWN_Z) / this.zSpeed;
+      for (let t = 0; t < lead; t += dt) {
+        this._runTrackSpawns(dt, 0);
+        for (const e of this.entities) e.z += this.zSpeed * dt;
+      }
+    }
+
+    // --- Ruhige Kamera ------------------------------------------------------------------------
+    _loadCalm() {
+      try {
+        const saved = localStorage.getItem(CALM_KEY);
+        if (saved !== null) return saved === "1";
+      } catch {}
+      // Ohne eigene Wahl gilt die Systemeinstellung „Bewegung reduzieren“
+      return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+
+    _setCalm(calm, instant = false) {
+      this.world.setCalm(calm, instant);
+      if (this.btnCalm) {
+        this.btnCalm.textContent = calm ? "An" : "Aus";
+        this.btnCalm.setAttribute("aria-pressed", String(calm));
+      }
     }
 
     _bindEvents() {
@@ -520,6 +502,15 @@
         });
       }
       this._syncVolumeUI();
+
+      if (this.btnCalm) {
+        this.btnCalm.addEventListener("click", () => {
+          this._setCalm(!this.world.calm);
+          try {
+            localStorage.setItem(CALM_KEY, this.world.calm ? "1" : "0");
+          } catch {}
+        });
+      }
 
       this.btnPause.addEventListener("click", (e) => {
         if (e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
@@ -694,14 +685,16 @@
       this.entities = [];
       this.particles = [];
       this.popups = [];
-      this.props = this._initProps();
+      this.steam = [];
       this.spawnTimer = 0.85;
       this.collectTimer = 0.55;
-      this.hayTimer = 9.0;
-      this.bikeTimer = 14.0;
+      this.hayTimer = 6.5;
+      this.bikeTimer = 11.0;
       this.ravenTimer = 20.0 + Math.random() * 6.0;
       this.lastOpenLanes = [-1, 0, 1];
-      this.shake = 0;
+      this.bump = 0;
+      this._buildStartScene();
+      this._prefillTrack();
 
       this.overlayStart.classList.add("hidden");
       if (this.overlayControls) this.overlayControls.classList.add("hidden");
@@ -778,6 +771,7 @@
           r: 4 + Math.random() * 4,
           life: 0.36,
           maxLife: 0.36,
+          dust: true,
           color: "#d4c6a4"
         });
       }
@@ -846,7 +840,7 @@
       this.sound.stopMusic();
       this.sound.playFinale();
       this.finale = { t: 0, won, impactDone: false, overlayShown: false };
-      this.shake = 10;
+      this.bump = 1;
 
       const gp = this._project(this.goat.laneX, PLAYER_Z);
       for (let i = 0; i < 16; i++) {
@@ -978,7 +972,7 @@
       if (nextMult > this.multiplier) {
         this.multiplier = nextMult;
         const gp = this._project(this.goat.laneX, PLAYER_Z);
-        this._addPopup(gp.x, gp.y - 134, `Kombo ×${this.multiplier}!`, "#b57e1a");
+        this._addPopup(gp.x, gp.y - 134 * this.world.view.unit, `Kombo ×${this.multiplier}!`, "#b57e1a");
       }
     }
 
@@ -1005,12 +999,22 @@
       }
     }
 
-    _getDifficulty() {
+    _getDifficulty(distance = this.distance) {
       // Rein monoton auf der Gesamtstrecke: wird nach Durlesbach / pro Runde NIE langsamer!
-      const totalProgress = this.distance / RUN_DISTANCE;
+      const totalProgress = distance / RUN_DISTANCE;
       return totalProgress <= 1
         ? totalProgress
         : 1 + (totalProgress - 1) * 0.35;
+    }
+
+    /** Punkte-Tempo (Streckeneinheiten pro Sekunde). */
+    _speedAt(difficulty) {
+      return 215 + Math.min(390, Math.pow(difficulty, 1.12) * 135);
+    }
+
+    /** Fahrtempo in Spiel-Tiefe pro Sekunde: kinderfreundlicher Start, sanfte Steigerung über alle Runden. */
+    _zSpeedAt(difficulty) {
+      return 0.34 + Math.min(0.62, Math.pow(difficulty, 1.12) * 0.25);
     }
 
     _spawnObstacle() {
@@ -1024,7 +1028,7 @@
       const guaranteedOpen = reachableOpen[Math.floor(Math.random() * reachableOpen.length)];
 
       const collectBusy = new Set(
-        this.entities.filter((e) => e.type === "collect" && e.z < 0.34).map((e) => e.lane)
+        this.entities.filter((e) => e.type === "collect" && e.z < SPAWN_Z + 0.24).map((e) => e.lane)
       );
       const candidates = [-1, 0, 1].filter((l) => l !== guaranteedOpen && !collectBusy.has(l));
       if (candidates.length === 0) return;
@@ -1046,44 +1050,56 @@
         } else {
           kind = r < 0.44 ? "cask" : r < 0.84 ? "suitcase" : "buffer_stop";
         }
-        this.entities.push({ type: "obstacle", kind, lane, z: 0.1, hit: false });
+        this.entities.push({ type: "obstacle", kind, lane, z: SPAWN_Z, hit: false });
 
         // Bei einzelnem überspringbarem Hindernis oft einen einladenden Brezel-Sprungbogen darüber setzen!
         if (chosen.length === 1 && (kind === "cask" || kind === "suitcase") && Math.random() < 0.45) {
-          this._spawnBrezelArcOver(lane, 0.1);
+          this._spawnBrezelArcOver(lane, SPAWN_Z);
           this.collectTimer = Math.max(this.collectTimer, 1.0);
         }
       }
     }
 
+    /** z-Wert, den ein normal schnelles Objekt hätte, das gleichzeitig mit e bei der Ziege ankommt. */
+    _arrivalZ(e) {
+      return PLAYER_Z - (PLAYER_Z - e.z) / this._speedFactor(e);
+    }
+
+    _speedFactor(e) {
+      if (e.kind === "bicyclist") return 1.26;
+      if (e.kind === "raven") return 0.98;
+      return e.type === "high_obstacle" ? 1.02 : 1;
+    }
+
+    /** Kommt um diesen Ankunftszeitpunkt herum kein anderes Hindernis an? */
+    _isGapAt(z, margin) {
+      return !this.entities.some((e) => e.type !== "collect" && Math.abs(this._arrivalZ(e) - z) < margin);
+    }
+
     spawnBicyclist(forcedLane = null) {
       // Opa auf dem E-Bike fährt AUSSCHLIESSLICH links (-1) oder rechts (+1), niemals in der Mitte (0)!
-      const outerLanes = [-1, 1];
-      const busyOuter = new Set(
-        this.entities.filter((e) => e.z < 0.42 && e.lane !== 0).map((e) => e.lane)
+      // Er ist schneller als alles andere und braucht deshalb bis zur Ziege eine freie Spur.
+      const bike = { type: "obstacle", kind: "bicyclist", z: BIKE_SPAWN_Z };
+      const arrival = this._arrivalZ(bike);
+      const blocked = new Set(
+        this.entities
+          .filter((e) => e.type === "obstacle" && e.z > BIKE_SPAWN_Z - 0.1 && e.z < arrival + 0.22)
+          .map((e) => e.lane)
       );
-      const freeOuter = outerLanes.filter((l) => !busyOuter.has(l));
-      const lane =
-        forcedLane === -1 || forcedLane === 1
-          ? forcedLane
-          : freeOuter.length
-            ? freeOuter[Math.floor(Math.random() * freeOuter.length)]
-            : outerLanes[Math.floor(Math.random() * 2)];
+      const forced = forcedLane === -1 || forcedLane === 1;
+      const free = [-1, 1].filter((l) => !blocked.has(l));
+      if (!forced && (!free.length || !this._isGapAt(arrival, 0.2))) return false;
 
       this.entities.push({
-        type: "obstacle",
-        kind: "bicyclist",
-        lane,
-        z: 0.1,
+        ...bike,
+        lane: forced ? forcedLane : free[Math.floor(Math.random() * free.length)],
+        bornDist: this.world.distOf(BIKE_SPAWN_Z),
         pedalPhase: Math.random() * Math.PI * 2,
         dustTimer: 0.08,
+        rang: false,
         hit: false
       });
-
-      // Faire Vorwarnung per Fahrradklingel + kurz Luft auf der Mittelspur lassen
-      this.sound.playBikeBell();
-      this.lastOpenLanes = [0, -lane];
-      this.spawnTimer = Math.max(this.spawnTimer, 0.72);
+      return true;
     }
 
     _initSkyRavens() {
@@ -1233,7 +1249,9 @@
     spawnAttackRaven(forcedLane = null) {
       const lanes = [-1, 0, 1];
       const busy = new Set(
-        this.entities.filter((e) => e.type === "obstacle" && e.z < 0.44).map((e) => e.lane)
+        this.entities
+          .filter((e) => e.type === "obstacle" && Math.abs(this._arrivalZ(e) - 0.03) < 0.3)
+          .map((e) => e.lane)
       );
       const free = lanes.filter((l) => !busy.has(l));
       let lane;
@@ -1293,13 +1311,11 @@
       });
 
       this.sound.playRavenCaw(true);
-      // Kurz Luft lassen, damit kein Boden-Hindernis direkt unter dem Raben spawnt
-      this.spawnTimer = Math.max(this.spawnTimer, 0.78);
     }
 
     _spawnCollectible() {
       // Subway-Surfers-Brezelmuster: gerade Reihen (4-6) oder Spurwechsel-Diagonalen (4-5)
-      const busy = new Set(this.entities.filter((e) => e.type === "obstacle" && e.z < 0.46).map((e) => e.lane));
+      const busy = new Set(this.entities.filter((e) => e.type === "obstacle" && e.z < SPAWN_Z + 0.36).map((e) => e.lane));
       const free = [-1, 0, 1].filter((l) => !busy.has(l));
       if (free.length === 0) return;
 
@@ -1317,7 +1333,7 @@
             type: "collect",
             kind: "brezel",
             lane,
-            z: 0.1 - i * spacing,
+            z: SPAWN_Z - i * spacing,
             airHeight: 0,
             collected: false,
             bob: i * 0.45
@@ -1330,7 +1346,7 @@
             type: "collect",
             kind: "brezel",
             lane: startLane,
-            z: 0.1 - i * spacing,
+            z: SPAWN_Z - i * spacing,
             airHeight: 0,
             collected: false,
             bob: i * 0.45
@@ -1340,19 +1356,39 @@
     }
 
     _spawnHayBale() {
-      const busy = new Set(this.entities.filter((e) => e.type === "obstacle" && e.z < 0.48).map((e) => e.lane));
-      const free = [-1, 0, 1].filter((l) => !busy.has(l));
-      if (free.length === 0) return;
-      const lane = free[Math.floor(Math.random() * free.length)];
+      const near = (type, reach) =>
+        new Set(this.entities.filter((e) => e.type === type && Math.abs(e.z - HAY_SPAWN_Z) < reach).map((e) => e.lane));
+      const blocked = near("obstacle", 0.24);
+      const brezels = near("collect", 0.1);
+      const free = [-1, 0, 1].filter((l) => !blocked.has(l) && !brezels.has(l));
+      if (free.length === 0) return false;
       this.entities.push({
         type: "collect",
         kind: "hay",
-        lane,
-        z: 0.1,
+        lane: free[Math.floor(Math.random() * free.length)],
+        z: HAY_SPAWN_Z,
+        bornDist: this.world.distOf(HAY_SPAWN_Z),
         airHeight: 0,
         collected: false,
         bob: Math.random() * Math.PI * 2
       });
+      return true;
+    }
+
+    /** Hindernisse und Brezelreihen, die weit vorne auf die Strecke kommen. */
+    _runTrackSpawns(dt, difficulty) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        this._spawnObstacle();
+        const minGap = Math.max(0.84, 1.78 - Math.min(1.4, difficulty) * 0.52);
+        this.spawnTimer = minGap + Math.random() * 0.38;
+      }
+
+      this.collectTimer -= dt;
+      if (this.collectTimer <= 0) {
+        this._spawnCollectible();
+        this.collectTimer = 1.45 + Math.random() * 0.65;
+      }
     }
 
     _addPopup(x, y, text, color) {
@@ -1364,12 +1400,12 @@
       if (this.mode === "paused" || this.mode === "ended") return;
 
       if (this.mode === "title") {
-        const titleZSpeed = 0.28;
-        this.trackScroll += titleZSpeed * (NUM_TIES / TIE_Z_SPAN) * dt;
+        this.zSpeed = 0.28;
         this.goat.runPhase += dt * 3.8;
-        this._updateProps(titleZSpeed * dt);
+        this.world.advance(this.zSpeed * M_PER_Z * dt, dt, 0);
+        this._updateClouds(dt);
         this._updateSkyRavens(dt);
-        this._spawnWagonSmoke(dt, 4.2);
+        this._updateSteam(dt);
         this._updateFarmer(dt);
         this._updateParticles(dt);
         return;
@@ -1377,12 +1413,14 @@
 
       if (this.mode === "finale") {
         this.finale.t += dt;
-        if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 20);
+        this._updateBump(dt);
+        this._updateClouds(dt);
+        this._updateSteam(dt);
         if (this.finale.t >= 0.82 && !this.finale.impactDone) {
           this.finale.impactDone = true;
-          this.shake = 14;
+          this.bump = 1;
           const wp = this._project(0, WAGON_Z);
-          this._addPopup(wp.x, wp.y - 76, "KLATSCH!", "#9b4333");
+          this._addPopup(wp.x, wp.y - this._wagonDrawHeight() * 0.5, "KLATSCH!", "#9b4333");
           for (let i = 0; i < 12; i++) {
             this.particles.push({
               x: wp.x,
@@ -1408,12 +1446,11 @@
       // === Playing (Endlos-Runden, Geschwindigkeit steigt sanft & durchgehend ohne Reset!) ===
       const lapProgress = Math.min(1, this.lapDistance / RUN_DISTANCE);
       const difficulty = this._getDifficulty();
-      this.speed = 215 + Math.min(390, Math.pow(difficulty, 1.12) * 135);
+      this.speed = this._speedAt(difficulty);
       this.sound.setTempoFactor(0.96 + Math.min(0.42, difficulty * 0.16));
 
-      // Kinderfreundlicher, ruhiger Start + sanfte Steigerung über alle Stationen & Runden
-      const zSpeed = 0.34 + Math.min(0.62, Math.pow(difficulty, 1.12) * 0.25);
-      this.trackScroll += zSpeed * (NUM_TIES / TIE_Z_SPAN) * dt;
+      const zSpeed = this._zSpeedAt(difficulty);
+      this.zSpeed = zSpeed;
       const stepDist = this.speed * dt;
       this.distance += stepDist;
       this.lapDistance += stepDist;
@@ -1431,9 +1468,11 @@
         if (this.brezelStreakTimer <= 0) this.brezelSoundStreak = 0;
       }
 
-      this._updateProps(zSpeed * dt);
+      this.world.advance(zSpeed * M_PER_Z * dt, dt, this.goat.laneX);
+      this._planStations();
+      this._updateClouds(dt);
       this._updateSkyRavens(dt);
-      this._spawnWagonSmoke(dt, 5.2);
+      this._updateSteam(dt);
       this._updateGrandma(dt);
       this._updateFarmer(dt);
 
@@ -1447,9 +1486,6 @@
           this._showStationBanner(STATIONS[i]);
           this.sound.playStation();
           this._triggerFarmerPeek(3.8);
-          if (this.w >= 760) {
-            this.props.push({ kind: "station_shed", side: i % 2 === 0 ? 1 : -1, z: 0.27 });
-          }
           break;
         }
       }
@@ -1489,7 +1525,8 @@
               r: 4 + Math.random() * 3.5,
               life: 0.3,
               maxLife: 0.3,
-              color: "rgba(218, 205, 172, 0.8)"
+              dust: true,
+          color: "rgba(218, 205, 172, 0.8)"
             });
           }
         }
@@ -1523,50 +1560,43 @@
             r: 3 + Math.random() * 3,
             life: 0.34,
             maxLife: 0.34,
-            color: "rgba(212, 198, 164, 0.78)"
+            dust: true,
+          color: "rgba(212, 198, 164, 0.78)"
           });
         }
       }
 
       if (this.goat.invuln > 0) this.goat.invuln = Math.max(0, this.goat.invuln - dt);
       if (this.goat.flash > 0) this.goat.flash = Math.max(0, this.goat.flash - dt);
-      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 26);
+      this._updateBump(dt);
 
       // Spawns
-      this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0) {
-        this._spawnObstacle();
-        const minGap = Math.max(0.84, 1.78 - Math.min(1.4, difficulty) * 0.52);
-        this.spawnTimer = minGap + Math.random() * 0.38;
-      }
-
-      this.collectTimer -= dt;
-      if (this.collectTimer <= 0) {
-        this._spawnCollectible();
-        this.collectTimer = 1.45 + Math.random() * 0.65;
-      }
+      this._runTrackSpawns(dt, difficulty);
 
       // Strohballen (Kraft-Heilung): häufiger bei Kraft < 3, selten als +50 Bonus bei voller Kraft
       this.hayTimer -= dt;
       if (this.hayTimer <= 0) {
-        if (this.lives < 3 || Math.random() < 0.28) {
-          this._spawnHayBale();
-        }
-        this.hayTimer = this.lives < 3 ? 6.0 + Math.random() * 3.0 : 14 + Math.random() * 6;
+        const wanted = this.lives < 3 || Math.random() < 0.28;
+        if (wanted && !this._spawnHayBale()) this.hayTimer = 0.2;
+        else this.hayTimer = this.lives < 3 ? 6.0 + Math.random() * 3.0 : 14 + Math.random() * 6;
       }
 
       // E-Bike-Opa auf den Seitenwegen (nur -1 / +1, nie in der Mitte)
       this.bikeTimer -= dt;
       if (this.bikeTimer <= 0) {
-        this.spawnBicyclist();
-        this.bikeTimer = Math.max(9.5, 16.5 - Math.min(1.4, difficulty) * 3.8) + Math.random() * 4.0;
+        this.bikeTimer = this.spawnBicyclist()
+          ? Math.max(9.5, 16.5 - Math.min(1.4, difficulty) * 3.8) + Math.random() * 4.0
+          : 0.1;
       }
 
       // Sturzflug-Rabe auf eine einzelne Spur (Ziege muss sich ducken oder Spur wechseln)
       this.ravenTimer -= dt;
       if (this.ravenTimer <= 0) {
         const hasHigh = this.entities.some((e) => e.type === "high_obstacle");
-        if (!this.grandma.active && !hasHigh) {
+        if (!this.grandma.active && !hasHigh && !this._isGapAt(0.03, 0.24)) {
+          // Auf eine Lücke warten, damit unter dem Raben kein Hindernis steht
+          this.ravenTimer = 0.08;
+        } else if (!this.grandma.active && !hasHigh) {
           this.spawnAttackRaven();
           this.ravenTimer = Math.max(13.5, 22.0 - Math.min(1.4, difficulty) * 4.0) + Math.random() * 5.0;
         } else {
@@ -1577,12 +1607,12 @@
       // Entities bewegen & Kollision
       const gp = this._project(this.goat.laneX, PLAYER_Z);
       for (const e of this.entities) {
-        const speedMult =
-          e.kind === "bicyclist" ? 1.26 :
-          e.kind === "raven" ? 0.98 :
-          e.type === "high_obstacle" ? 1.02 :
-          1.0;
-        e.z += zSpeed * speedMult * dt;
+        e.z += zSpeed * this._speedFactor(e) * dt;
+        if (e.rang === false && e.z > 0.02) {
+          // Faire Vorwarnung per Fahrradklingel, sobald der Opa näher kommt
+          e.rang = true;
+          this.sound.playBikeBell();
+        }
         if (e.bob !== undefined) e.bob += dt * 5;
         if (e.rot !== undefined) e.rot += dt * 16;
         if (e.flapPhase !== undefined) e.flapPhase = (e.flapPhase + dt * 11.5) % 4;
@@ -1600,7 +1630,8 @@
               r: (3 + Math.random() * 3) * bp.scale,
               life: 0.28,
               maxLife: 0.28,
-              color: "rgba(206, 194, 162, 0.72)"
+              dust: true,
+          color: "rgba(206, 194, 162, 0.72)"
             });
           }
         }
@@ -1616,7 +1647,7 @@
             this.score += pts;
             this._addComboStep(2);
             this.sound.playCollect("pretzel");
-            this._addPopup(gp.x, gp.y - 96, `Duck! +${pts}`, "#2f5734");
+            this._addPopup(gp.x, gp.y - 96 * this.world.view.unit, `Duck! +${pts}`, "#2f5734");
             for (let i = 0; i < (isRaven ? 9 : 6); i++) {
               this.particles.push({
                 x: gp.x + (Math.random() - 0.5) * 38,
@@ -1636,12 +1667,12 @@
             this._resetCombo();
             this.goat.invuln = 1.65;
             this.goat.flash = 0.35;
-            this.shake = 13;
+            this.bump = 1;
             if (isRaven) this.sound.playRavenCaw(false);
             this.sound.playBonk();
             const quotes = isRaven ? RAVEN_HIT_QUOTES : ROLLING_PIN_HIT_QUOTES;
             const q = quotes[Math.floor(Math.random() * quotes.length)];
-            this._addPopup(gp.x, gp.y - 118, q, "#9b4333");
+            this._addPopup(gp.x, gp.y - 118 * this.world.view.unit, q, "#9b4333");
             if (this.lives <= 0) {
               this._triggerFinale(false);
               return;
@@ -1677,20 +1708,20 @@
             this.brezelStreakTimer = 1.1;
             this._addComboStep(1);
             if (this.brezels % 2 === 1 || this.brezelSoundStreak >= 4) {
-              this._addPopup(gp.x, gp.y - 104, `+${pts}`, "#2f5734");
+              this._addPopup(gp.x, gp.y - 104 * this.world.view.unit, `+${pts}`, "#2f5734");
             }
           } else if (e.kind === "hay") {
             if (this.lives < 3) {
               this.lives++;
               this.sound.playHeal();
               const q = COLLECT_QUOTES.hayHeal[Math.floor(Math.random() * COLLECT_QUOTES.hayHeal.length)];
-              this._addPopup(gp.x, gp.y - 112, q, "#2f5734");
+              this._addPopup(gp.x, gp.y - 112 * this.world.view.unit, q, "#2f5734");
             } else {
               const pts = 50 * this.multiplier;
               this.score += pts;
               this._addComboStep(2);
               this.sound.playCollect("hay");
-              this._addPopup(gp.x, gp.y - 112, `Fuader! +${pts}`, "#b57e1a");
+              this._addPopup(gp.x, gp.y - 112 * this.world.view.unit, `Fuader! +${pts}`, "#b57e1a");
             }
           }
           for (let i = 0; i < 6; i++) {
@@ -1718,7 +1749,7 @@
             this.score += pts;
             this._addComboStep(2);
             this.sound.playCollect("pretzel");
-            this._addPopup(gp.x, gp.y - 122, `Hopp! +${pts}`, "#2f5734");
+            this._addPopup(gp.x, gp.y - 122 * this.world.view.unit, `Hopp! +${pts}`, "#2f5734");
             continue;
           }
 
@@ -1727,7 +1758,7 @@
             this._resetCombo();
             this.goat.invuln = 1.65;
             this.goat.flash = 0.35;
-            this.shake = 12;
+            this.bump = 1;
             if (e.kind === "bicyclist") this.sound.playBikeBell();
             this.sound.playHit();
             const q =
@@ -1736,7 +1767,7 @@
                 : isJumping && !spec.jumpable
                   ? "Zu hoch!"
                   : HIT_QUOTES[Math.floor(Math.random() * HIT_QUOTES.length)];
-            this._addPopup(gp.x, gp.y - 114, q, "#9b4333");
+            this._addPopup(gp.x, gp.y - 114 * this.world.view.unit, q, "#9b4333");
             if (this.lives <= 0) {
               this._triggerFinale(false);
               return;
@@ -1751,73 +1782,86 @@
       this._updateHUD();
     }
 
-    _updateProps(dz) {
-      for (let i = 0; i < this.props.length; i++) {
-        const prop = this.props[i];
-        prop.z += dz;
-        if (prop.z > 1.24) {
-          if (prop.kind === "station_shed") {
-            prop.remove = true;
-          } else if (prop.layer === "pole") {
-            // Telegrafenmasten exakt im Rhythmus nachrücken lassen (gleichmäßige Leitungsabstände!)
-            prop.z -= 0.96;
-          } else {
-            const nextZ = 0.26 + Math.random() * 0.06;
-            this.props[i] = this._makeProp(prop.layer || "midTree", prop.side, nextZ);
-          }
+    _updateBump(dt) {
+      this.bump = Math.max(0, this.bump - dt * 2.6);
+      const strength = this.bump * this.bump * (this.world.calm ? 2.5 : 7);
+      this.bumpX = Math.sin(this.worldTime * 34) * strength;
+    }
+
+    _initClouds() {
+      const clouds = [];
+      for (let i = 0; i < 6; i++) {
+        const el = 0.17 + ((i * 0.37) % 1) * 0.2; // Höhe über dem Horizont (Radiant)
+        clouds.push({
+          key: i % 2 ? "cloudB" : "cloudA",
+          az: -0.95 + i * 0.38 + Math.random() * 0.16,
+          el,
+          width: 0.2 + (el - 0.17) * 1.1 + Math.random() * 0.06,
+          alpha: 0.5 + Math.random() * 0.25,
+          drift: 0.0024 + el * 0.011
+        });
+      }
+      return clouds;
+    }
+
+    _updateClouds(dt) {
+      for (const c of this.clouds) {
+        c.az += c.drift * dt;
+        if (c.az > 1.35) c.az -= 2.7;
+      }
+    }
+
+    /** Dampf der Lok & Ofenrauch des Waggons: bleibt an Ort und Stelle in der Landschaft stehen. */
+    _updateSteam(dt) {
+      const train = this.world.S + this.world.wagonDist - GOAT_DIST;
+      const puff = (S, x, y, r, life, alpha, rise, near) =>
+        this.steam.push({
+          key: Math.random() < 0.8 ? "smoke" : "smoke2",
+          S,
+          x: x + (Math.random() - 0.5) * 0.3,
+          y,
+          r: r * (0.8 + Math.random() * 0.4),
+          rise,
+          wind: 0.25 + Math.random() * 0.3,
+          rot: (Math.random() - 0.5) * 0.7,
+          vr: (Math.random() - 0.5) * 0.35,
+          life,
+          maxLife: life,
+          alpha,
+          near
+        });
+      if (this.mode !== "finale") {
+        this.locoPuff = (this.locoPuff || 0) - dt;
+        if (this.locoPuff <= 0) {
+          this.locoPuff = 0.26 + Math.random() * 0.08;
+          puff(train + 39, 0, 4.4, 0.95, 4.2, 0.7, 2.1, 17);
         }
+        if (Math.random() < dt * 1.7) puff(train - 0.2, 0.42, 3.75, 0.17, 1.1, 0.7, 0.9, 7);
       }
-      this.props = this.props.filter((p) => !p.remove);
+      for (const s of this.steam) {
+        s.life -= dt;
+        s.y += s.rise * dt;
+        s.rise *= 1 - dt * 0.35;
+        s.x += s.wind * dt;
+        s.rot += s.vr * dt;
+      }
+      this.steam = this.steam.filter((s) => s.life > 0);
     }
 
-    _spawnWagonSmoke(dt, rate) {
-      const wp = this._project(0, WAGON_Z);
-      const wh = this._wagonDrawHeight();
-      if (Math.random() < dt * rate) {
-        this.particles.push({
-          sprite: Math.random() < 0.65 ? "smoke" : "smoke2",
-          x: wp.x + 14 + (Math.random() - 0.5) * 10,
-          y: wp.y - wh * 0.96,
-          vx: (Math.random() - 0.5) * 32,
-          vy: -36 - Math.random() * 24,
-          r: 13 + Math.random() * 9,
-          rot: (Math.random() - 0.5) * 0.8,
-          vr: (Math.random() - 0.5) * 0.7,
-          life: 1.25,
-          maxLife: 1.25,
-          color: "rgba(238,229,207,0.75)"
-        });
-      }
-      if (Math.random() < dt * (rate * 2.1)) {
-        const side = Math.random() < 0.5 ? -1 : 1;
-        this.particles.push({
-          sprite: "smoke",
-          x: wp.x + side * (wh * 0.24 + Math.random() * 14),
-          y: wp.y - 2 + Math.random() * 6,
-          vx: side * (16 + Math.random() * 24),
-          vy: 4 + Math.random() * 12,
-          r: 10 + Math.random() * 8,
-          rot: Math.random() * Math.PI * 2,
-          vr: side * (0.4 + Math.random() * 0.5),
-          life: 0.78 + Math.random() * 0.25,
-          maxLife: 1.03,
-          color: "rgba(214,202,174,0.48)",
-          alphaScale: 0.58
-        });
-      }
-    }
-
-    _farmerWindowMetrics() {
+    /** Lage des letzten Waggons samt Fenster. Alle Maße in Bildpunkten, y relativ zur Schienenoberkante. */
+    _wagonMetrics() {
       const p = this._project(0, WAGON_Z);
-      const bob = Math.sin(this.worldTime * 16) * 1.8;
       const dh = this._wagonDrawHeight();
       const wagonImg = this.images.wagon;
       const dw = wagonImg ? (wagonImg.width / wagonImg.height) * dh : dh;
+      const jolt = this.mode === "finale" ? this.bumpX * 0.5 : 0;
+      const top = -dh * 0.925;
       return {
-        x: p.x,
-        y: p.y + bob,
+        x: p.x + jolt,
+        y: p.y + Math.sin(this.worldTime * 9) * 0.006 * dh,
+        top,
         winX: -dw * 0.088,
-        winY: -dh * 0.728 + 6,
+        winY: top + dh * 0.272,
         winW: dw * 0.176,
         winH: dh * 0.196,
         dh,
@@ -1853,7 +1897,9 @@
       if (!gm.active) {
         gm.nextIn -= dt;
         if (gm.nextIn <= 0) {
-          this.triggerGrandma();
+          // Der Wurf folgt 0,85 s später: nur loslegen, wenn dann kein Hindernis gleichzeitig ankommt
+          if (this._isGapAt(WAGON_Z + 0.02 - this.zSpeed * 0.85, 0.22)) this.triggerGrandma();
+          else gm.nextIn = 0.08;
         }
         return;
       }
@@ -1872,8 +1918,6 @@
           rot: -0.6,
           hit: false
         });
-        // Kurz Luft lassen, damit kein Boden-Hindernis direkt darunter spawnt
-        this.spawnTimer = Math.max(this.spawnTimer, 0.72);
       }
 
       if (gm.timer >= gm.dur) {
@@ -1900,7 +1944,7 @@
         f.smokeTimer -= dt;
         if (f.smokeTimer <= 0) {
           f.smokeTimer = 0.2 + Math.random() * 0.14;
-          const m = this._farmerWindowMetrics();
+          const m = this._wagonMetrics();
           const farmerImg = this.images.farmer;
           if (farmerImg) {
             const fh = m.winH * 1.18;
@@ -1936,10 +1980,16 @@
       }
     }
 
+    /** Tempo des Bodens unter der Ziege in Bildpunkten pro Sekunde. */
+    _groundFlow() {
+      const v = this.world.view;
+      return this.mode === "playing" ? ((v.goatY - v.horizonY) * this.zSpeed * M_PER_Z) / GOAT_DIST : 0;
+    }
+
     _updateParticles(dt) {
       for (const p of this.particles) {
         p.x += p.vx * dt;
-        p.y += p.vy * dt;
+        p.y += p.vy * dt + (p.dust ? this._groundFlow() * 0.35 * dt : 0);
         if (p.rot !== undefined && p.vr) p.rot += p.vr * dt;
         p.life -= dt;
       }
@@ -1955,11 +2005,13 @@
     }
 
     _wagonDrawHeight() {
-      return Math.min(this.h * 0.255, 168);
+      // Bildhöhe inkl. Rand: der Waggon selbst ist rund 3,4 m hoch, im Hochformat etwas größer
+      const v = this.world.view;
+      return (3.65 + (2 - v.laneM) * 0.9) * (v.focal / this.world.wagonDist);
     }
 
     _goatDrawHeight() {
-      return Math.min(this.h * 0.25, 162);
+      return 162 * this.world.view.unit;
     }
 
     _goatMotion() {
@@ -1989,7 +2041,7 @@
       }
 
       const hopOffset = jumpT * 155 + laneHopT * 24;
-      const boundY = air * 15 * (1 - duckT);
+      const boundY = air * 11 * (1 - duckT);
       const totalY = boundY + hopOffset;
 
       // Echte handgezeichnete Lauf-, Sprung- und Slide-Frames – nur noch dezentes organisches Squash & Stretch!
@@ -2033,10 +2085,34 @@
     _loop(ts) {
       requestAnimationFrame((next) => this._loop(next));
       if (!this.lastTime) this.lastTime = ts;
-      const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTime) / 1000));
+      const raw = Math.min(0.05, Math.max(0.001, (ts - this.lastTime) / 1000));
       this.lastTime = ts;
-      this._update(dt);
+      this._update(this._steadyStep(raw));
       this.renderer.render(this.ctx);
+      this._watchFrameRate(raw);
+    }
+
+    /**
+     * Gleichmäßiger Zeitschritt: Browser melden Bildabstände mit kleinen Schwankungen, die man bei
+     * gleitender Landschaft als Ruckeln sieht. Die Differenz zur echten Uhr wird unmerklich nachgeholt.
+     */
+    _steadyStep(raw) {
+      this.frameTime += (raw - this.frameTime) * 0.08;
+      let dt = Math.abs(raw - this.frameTime) < this.frameTime * 0.45 ? this.frameTime : raw;
+      this.timeDebt += raw - dt;
+      const fix = Math.max(-dt * 0.06, Math.min(dt * 0.06, this.timeDebt));
+      this.timeDebt -= fix;
+      return dt + fix;
+    }
+
+    /** Schafft das Gerät keine flüssigen Bilder, lieber etwas weniger Auflösung als Ruckeln. */
+    _watchFrameRate(raw) {
+      if (this.mode !== "playing" || this.maxDpr <= 1 || document.hidden) return;
+      this.slowFrames = raw > 1 / 45 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.5);
+      if (this.slowFrames < 80) return;
+      this.slowFrames = 0;
+      this.maxDpr = Math.max(1, Math.min(this.dpr, this.maxDpr) - 0.5);
+      this._resize();
     }
   }
 
