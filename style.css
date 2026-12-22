@@ -712,8 +712,8 @@ body {
     padding: 9px 20px 8px;
   }
   .station-banner {
-    top: max(10px, env(safe-area-inset-top));
-    z-index: 15;
+    /* Unter Anzeige und Streckenbalken, damit Kraft, Punkte und Pause sichtbar bleiben */
+    top: calc(max(10px, env(safe-area-inset-top)) + 102px);
     width: min(390px, 94vw);
   }
   .station-sign.enamel-banner {
@@ -779,6 +779,7 @@ body {
 /* Handy im Querformat: kompakte Ansage, damit Waggon und Hindernisse sichtbar bleiben, und engere Menüs */
 @media (max-height: 480px) and (orientation: landscape) {
   .station-banner {
+    top: max(76px, calc(env(safe-area-inset-top) + 64px));
     width: 250px;
   }
   .settings-list {
