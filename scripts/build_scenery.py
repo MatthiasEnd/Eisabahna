@@ -174,17 +174,17 @@ FIELD_COLORS = {
 }
 
 
-def build_hill(name, seed, w=1300, h=360, bumps=None, kinds=None, vineyard=False, crown="trees"):
+def build_hill(name, seed, w=1300, h=236, bumps=None, kinds=None, vineyard=False, crown="trees"):
     rng = random.Random(seed)
     W, H = w * SS, h * SS
     xs = np.arange(W) / W
     crest = np.zeros(W)
     for cx, amp, width in bumps:
         crest += amp * np.exp(-(((xs - cx) / width) ** 2))
-    taper = np.clip(np.minimum(xs, 1 - xs) / 0.2, 0, 1)
+    taper = np.clip(np.minimum(xs, 1 - xs) / 0.34, 0, 1)
     taper = taper * taper * (3 - 2 * taper)
     # Kleine Unregelmäßigkeiten im Kamm, damit die Kuppe nicht wie gezirkelt wirkt
-    crest += 0.05 * np.sin(xs * 23 + seed) + 0.03 * np.sin(xs * 51 + seed * 2)
+    crest += 0.035 * np.sin(xs * 23 + seed) + 0.02 * np.sin(xs * 51 + seed * 2)
     crest = crest / crest.max() * 0.80 * taper
     crest_y = (H * (1 - crest) - 2).astype(np.float32)
 
@@ -265,7 +265,7 @@ def build_hill(name, seed, w=1300, h=360, bumps=None, kinds=None, vineyard=False
         tt = rng.choice([0.2, 0.44, 0.7]) + rng.uniform(-0.02, 0.02)
         x, y = at(u, tt)
         if h - crest_small[x] > 60:
-            items.append((y, x, rng.choice(["tree_oak", "tree_apple", "tree_birch", "pine"]), rng.uniform(17, 30) * (0.8 + tt * 0.5)))
+            items.append((y, x, rng.choice(["tree_oak", "tree_apple", "tree_birch", "pine"]), rng.uniform(15, 25) * (0.8 + tt * 0.5)))
     if crown == "trees":
         for i in range(24):
             x, y = at(rng.uniform(0.2, 0.8), 0.015)
@@ -533,11 +533,11 @@ if __name__ == "__main__":
     build_forest("forest_mixed", 11, [("tree_oak", 4), ("pine", 3), ("tree_birch", 2)])
     build_forest("forest_pine", 23, [("pine", 7), ("tree_oak", 1), ("tree_birch", 1)])
     build_hedge()
-    build_hill("hill_fields", 3, bumps=[(0.24, 0.62, 0.11), (0.44, 0.8, 0.12), (0.68, 1.0, 0.13)])
-    build_hill("hill_vineyard", 8, bumps=[(0.26, 0.55, 0.10), (0.47, 1.0, 0.13), (0.72, 0.72, 0.10)], kinds=["meadow", "light", "clover"], vineyard=True)
+    build_hill("hill_fields", 3, bumps=[(0.3, 0.62, 0.17), (0.66, 1.0, 0.2)], kinds=["meadow", "clover", "light", "wheat", "meadow", "stubble"])
+    build_hill("hill_vineyard", 8, bumps=[(0.36, 1.0, 0.18), (0.7, 0.66, 0.17)], kinds=["meadow", "light", "clover"], vineyard=True)
     for hill in ALB_HILLS:
         build_alb_hill(hill)
-    build_hill("hill_forest", 14, bumps=[(0.24, 0.6, 0.1), (0.5, 1.0, 0.15), (0.76, 0.66, 0.09)], kinds=["meadow", "clover", "light", "wheat"], crown="forest")
+    build_hill("hill_forest", 14, bumps=[(0.26, 0.6, 0.15), (0.54, 1.0, 0.2), (0.8, 0.6, 0.12)], kinds=["meadow", "clover", "light", "wheat"], crown="forest")
     build_village("village_spire", 41)
     build_village("village_onion", 59, onion=True)
     build_farm()

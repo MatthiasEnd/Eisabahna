@@ -153,8 +153,6 @@
     SPAWN_Z: -3.7, // rund 68 m vor der Kamera, dort noch winzig und im Dunst
     BIKE_SPAWN_Z: -2.4,
     HAY_SPAWN_Z: -1.9,
-    NUM_TIES: 17,
-    TIE_Z_SPAN: 1.12,
 
     // Welt in Metern: eine Schwelle alle TIE_M, daraus folgt M_PER_Z = Meter pro z-Einheit
     TIE_M: 0.9,
