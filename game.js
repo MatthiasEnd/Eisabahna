@@ -352,7 +352,7 @@
       }
       // Hinter den übrigen Stationen liegt jeweils der passende Ort
       if (index === 2) this._placeBiberach(S);
-      const town = { 3: "villageSpire", 4: "farm" }[index];
+      const town = { 3: "farm", 4: "villageSpire" }[index];
       if (town) world.place({ kind: town, side: -side, S: S + 34, off: town === "farm" ? 14 : 24, size: 1.05, far: 290, reach: 60, clear: 40, wideOnly: true });
     }
 
@@ -1056,7 +1056,7 @@
     }
 
     _getDifficulty(distance = this.distance) {
-      // Rein monoton auf der Gesamtstrecke: wird nach Durlesbach / pro Runde NIE langsamer!
+      // Rein monoton auf der Gesamtstrecke: wird nach der letzten Station / pro Runde NIE langsamer!
       const totalProgress = distance / RAMP_DISTANCE;
       return totalProgress <= 1
         ? totalProgress
@@ -1536,12 +1536,12 @@
       this._updateGrandma(dt);
       this._updateFarmer(dt);
 
-      // Endlos-Stationen (Schtuegert → Ulm → Biberach → Meckabeira → Durlesbach → Runde 2…)
+      // Endlos-Stationen (Schtuegert → Ulm → Biberach → Durlesbach → Meckebeure → Runde 2…)
       for (let i = STATIONS.length - 1; i >= 1; i--) {
         if (lapProgress >= STATIONS[i].progress && i > this.stationIndex) {
           this.stationIndex = i;
-          const isDurlesbach = i === STATIONS.length - 1;
-          const bonus = (isDurlesbach ? 200 : 100) * this.multiplier;
+          const isLast = i === STATIONS.length - 1;
+          const bonus = (isLast ? 200 : 100) * this.multiplier;
           this.score += bonus;
           this._showStationBanner(STATIONS[i]);
           this.sound.playStation();

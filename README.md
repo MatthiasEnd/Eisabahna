@@ -8,11 +8,11 @@ Ein humorvoller **2D Third-Person Station-Runner** (Minion-Rush-Perspektive) im 
 
 Du spielst **’s Böckle**, das mit seinem roten Lederhalsband hinten an der schwäbischen Eisenbahn angebunden ist. Die Strecke rast dir über 3 Spuren entgegen:
 
-- **5 Stationen im Endlos-Modus:** *Stuegert → Ulm → Biberach → Meckebeure → Durlesbach* (läuft in Runden weiter, solange die Kraft reicht)
+- **5 Stationen im Endlos-Modus:** *Stuegert → Ulm → Biberach → Durlesbach → Meckebeure*, wie auf der echten Strecke (läuft in Runden weiter, solange die Kraft reicht)
 - **Ausweichen, Springen & Ducken:** Prellböcke, rollende Holzfässer, Reisekoffer, E-Bike-Opa auf den Seitenwegen und die wütende Oma mit fliegendem Nudelholz
 - **Sammeln (Subway-Surfers-Stil):** *Brezel*-Reihen, Diagonalen & Sprung-Bögen (inkl. ansteigender Tonleiter & Kombo-Multiplikator `×1`–`×4`) sowie *Fuader*-Strohballen für `+1 Kraft` (Heilung)
 - **Details:** Der *Bäurle* schaut bei jedem Zugpfiff wippend aus dem Waggonfenster und pafft Dampfwölkchen aus seiner Pfeife
-- **Durlesbach-Finale:** *„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“*
+- **Finale:** *„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“*
 
 ## 🕹️ Steuerung
 
@@ -37,7 +37,7 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Biberach und das Jordanbad ([spa.js](spa.js)):** Hinter dem Bahnhof *Biberach* ragt die Stadtpfarrkirche St. Martin auf. Gut zehn Sekunden später fährt der Zug mitten durch die Saunalandschaft des Jordanbads, mit Saunahäusern, dampfenden Becken, Badegästen auf dem Holzdeck und einem Bademeister, der sein Handtuch schwingt
 - **Weite Fahrt über die Schwäbische Alb:** Am Horizont steht durchgehend der Albtrauf mit seinen weißen Felsen. Davor liegen weite Felder, Wacholderheiden mit Schafherden und Kalkfelsen, Streuobstwiesen und einzelne Waldstücke. Zwischen zwei Bahnhöfen fährt man fast 600 m, am Anfang gut eine Minute lang. Was wie oft an der Strecke steht, regeln die `REGIONS` in [world.js](world.js), die Länge einer Runde `LAP_DISTANCE` in [config.js](config.js)
 - **Nebel vor Ulm ([mist.js](mist.js)):** Kurz vor *Ulm* zieht Nebel über den Wiesen auf, nur das Münster ragt als Schatten heraus, und direkt vor dem Bahnhof lichtet er sich wieder. Er liegt in echten Bänken auf der Strecke und lässt die Hindernisse nahe am Zug immer frei
-- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Durlesbach*, Dämmerung auf dem Rückweg
+- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Meckebeure*, Dämmerung auf dem Rückweg
 - **Optimierte Kupferstich-Assets (`assets/web/`):** Himmel, Alb, Dörfer, Brücke, Hindernisse, Sammelobjekte, Dampf, Bauer und Böckle-Galopp als schlanke WebP-Grafiken
 
 ## 🚀 Lokal starten

@@ -3,12 +3,14 @@
  */
 (function () {
   window.EisebahneConfig = {
+    // Reihenfolge wie auf der echten Strecke. Im Volkslied kommt Meckebeure des Reimes wegen vor Durlesbach.
+    // Die Verse erzählen das Lied der Reihe nach und hängen deshalb am Platz in der Runde, nicht am Ort.
     STATIONS: [
       { name: "Schtuegert", progress: 0.0, verse: "„Auf de schwäbsche Eisebahne geit es viele Statione!“" },
       { name: "Ulm", progress: 0.2, verse: "„Oi Billetle, send so guet!“ – ’s Bäurle bindet d’ Geiß na." },
       { name: "Biberach", progress: 0.4, verse: "„Böckle, tue nor woidle springe, ’s Fuader will i der scho bringe!“" },
-      { name: "Meckebeure", progress: 0.6, verse: "„Setzt si zu seim Weible na ond brennt ’s stinket Pfeifle a!“" },
-      { name: "Durlesbach", progress: 0.8, verse: "„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“" }
+      { name: "Durlesbach", progress: 0.6, verse: "„Setzt si zu seim Weible na ond brennt ’s stinket Pfeifle a!“" },
+      { name: "Meckebeure", progress: 0.8, verse: "„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“" }
     ],
 
     // Wahrzeichen zwischen den Bahnhöfen (progress wie oben): das Jordanbad (spa) und Windräder [Meter nach dem Start, Seite, Abstand, Größe]

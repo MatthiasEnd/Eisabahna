@@ -14,7 +14,7 @@
   const BRIDGE_SHADOW_M = 5;
   const TRAIN_CARS = 4; // Wagen vor dem letzten Waggon, dahinter die Lok
 
-  // Lichtstimmung über eine Runde: Morgen in Schtuegert bis Abendrot in Durlesbach
+  // Lichtstimmung über eine Runde: Morgen in Schtuegert bis Abendrot in Meckebeure
   const LIGHT = [
     { at: 0.0, mul: [255, 250, 240], sun: [255, 236, 196], glow: 0.26, dusk: 0 },
     { at: 0.13, mul: [255, 255, 252], sun: [255, 246, 222], glow: 0.12, dusk: 0 },

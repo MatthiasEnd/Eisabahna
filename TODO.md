@@ -8,7 +8,7 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [ ] **Risiko-Belohnung**: Knappe Ausweichmanöver („Knapp!“) lösen ein kurzes fröhliches *Määh!* und extra Gold-Funken aus.
 
 ## 2. Visuelle Abwechslung zwischen den 5 Stationen
-- [x] **Tageszeit- & Lichtstimmung**: Sanfter Farbverlauf von *Stuegert* (heller Morgen) über *Ulm* & *Biberach* (Mittagssonne) bis *Meckebeure* & *Durlesbach* (warmes Abendrot).
+- [x] **Tageszeit- & Lichtstimmung**: Sanfter Farbverlauf von *Stuegert* (heller Morgen) über *Ulm* & *Biberach* (Mittagssonne) bis *Durlesbach* & *Meckebeure* (warmes Abendrot).
 - [x] **Ulmer Münster am Horizont**: Steht hinter der Station *Ulm* und wächst während der Anfahrt (`assets/web/ulm_church.webp`).
 - [x] **Landschaft mit echter Tiefe**: Albberge, Weinberge, Dörfer, Wälder, Felder und Brücken entlang der Strecke, je nach Station verschieden.
 - [x] **Hauptbahnhof Stuttgart**: Bogenhalle, Seitenbau und Uhrturm mit drehendem Stern als räumlicher Bau hinter der Baugrube (`station.js`).
@@ -18,8 +18,8 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [x] **Hauptbahnhof Ulm**: Empfangsgebäude, Bahnsteige und Halle als räumliche Körper (`station.js`).
 - [x] **Nebel vor Ulm**: Zieht auf und lichtet sich kurz vor dem Bahnhof (`mist.js`).
 - [x] **Biberach und Jordanbad**: Stadtpfarrkirche St. Martin am Bahnhof, kurz danach die Fahrt durch die Saunalandschaft (`spa.js`).
-- [ ] **Eigene Bahnhöfe auch für die übrigen Orte**: *Biberach*, *Meckebeure* und *Durlesbach* teilen sich noch das kleine Fachwerkhaus.
-- [ ] **Weitere Horizont-Wahrzeichen**: Z. B. Bodensee-Ausblick Richtung *Durlesbach*.
+- [ ] **Eigene Bahnhöfe auch für die übrigen Orte**: *Biberach*, *Durlesbach* und *Meckebeure* teilen sich noch das kleine Fachwerkhaus.
+- [ ] **Weitere Horizont-Wahrzeichen**: Z. B. Bodensee-Ausblick Richtung *Meckebeure*.
 - [ ] **Kurze Tunnel-Passagen**: Beim Einfahren in einen Tunnel kurzes Abdunkeln der Szene mit warmem Laternenlicht am Waggonheck und anschließendem Hellwerden.
 - [ ] **Spürbarere Beschleunigung**: Bei steigendem Tempo dichterer Dampf, leichte Funken aus dem Schornstein und dezentes Seil-Rucken bei Treffern.
 
