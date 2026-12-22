@@ -133,16 +133,16 @@ def lower_hull(points):
     return hull
 
 
-def plant(piece, ppm, solid=True, span=None, inner=(), mud=1.0):
+def plant(piece, ppm, floor=(), span=None, mud=1.0, contact=0.8):
     """Stellt ein Teil auf den Boden.
 
-    Gesucht wird die Linie, auf der es steht. Darunter fällt sein Schatten zur Kamera hin (die Sonne steht vorne),
-    direkt an der Linie ist er am dunkelsten, und die Füße stecken ein paar Zentimeter im Lehm.
-    ppm: Pixel pro Meter. solid: unten geschlossen (Kisten) oder offen (Böcke). span: Bereich mit Bodenkontakt (x0, x1).
-    inner: weitere Standlinien im Bild, zum Beispiel von Kisten hinter einer Absperrung.
+    Gesucht wird die Linie, auf der es steht. Dicht an ihr liegt ein schmaler dunkler Schatten, und die Füße stecken
+    ein paar Zentimeter im Lehm. Ein breiter weicher Schatten sähe aus, als schwebte das Teil darüber.
+    ppm: Pixel pro Meter. span: Bereich mit Bodenkontakt (x0, x1). floor: Vielecke im Bild, unter denen es dunkel ist.
+    contact: Stärke des Schattens, bei Kieshaufen klein, weil sie flach auslaufen.
     """
-    side = round(0.35 * ppm)
-    out = piece.expand(left=side, right=side, bottom=round(0.9 * ppm))
+    side = round(0.3 * ppm)
+    out = piece.expand(left=side, right=side, bottom=round(0.4 * ppm))
     alpha = np.asarray(out.im.getchannel("A"), dtype=np.float32) / 255
     rows, cols = alpha.shape
     xs = np.arange(cols)
@@ -151,40 +151,28 @@ def plant(piece, ppm, solid=True, span=None, inner=(), mud=1.0):
     low = rows - 1 - np.argmax(solid_px[::-1], axis=0)
     # Ausleger, Dächer und Schilder ragen seitlich über, stehen aber nicht auf dem Boden
     deepest = max(int(low[x]) for x in xs if solid_px[:, x].any())
-    used = [int(x) for x in xs if solid_px[:, x].any() and x0 <= x <= x1 and deepest - low[x] < 1.1 * ppm]
-    hull = lower_hull([(x, int(low[x])) for x in used])
-    line = np.interp(xs, *zip(*hull))
-    feet = [x for x in used if line[x] - low[x] < 0.3 * ppm]
+    used = [int(x) for x in xs if solid_px[:, x].any() and x0 <= x <= x1 and deepest - low[x] < 0.7 * ppm]
+    line = np.interp(xs, *zip(*lower_hull([(x, int(low[x])) for x in used])))
+    feet = [x for x in used if line[x] - low[x] < 0.16 * ppm]
     ground = np.interp(xs, feet, low[feet])
     pad = np.pad(ground, 3 * side, mode="edge")
-    kernel = np.exp(-0.5 * (np.arange(-side, side + 1) / (0.07 * ppm)) ** 2)
+    kernel = np.exp(-0.5 * (np.arange(-side, side + 1) / (0.03 * ppm)) ** 2)
     ground = np.convolve(pad, kernel / kernel.sum(), "same")[3 * side:-3 * side]
     touch = np.zeros(cols)
     touch[feet] = 1
 
     rel = np.arange(rows)[:, None] - ground[None, :]
-    # Schlagschatten: das Teil an der Standlinie gespiegelt und stark gestaucht
-    reach = 0.62 * ppm
-    src = np.clip(np.round(ground[None, :] - rel / 0.3), 0, rows - 1).astype(int)
-    cast = np.where((rel >= 0) & (rel < reach), alpha[src, xs[None, :]] * np.clip(1 - rel / reach, 0, 1) ** 1.2, 0)
-    dark = blur(cast, 0.05 * ppm) * 0.6
-    contact = np.exp(-((rel - 0.02 * ppm) / (0.085 * ppm)) ** 2) * touch[None, :]
-    dark = 1 - (1 - dark) * (1 - 0.72 * blur(contact, 0.035 * ppm))
-    if solid:
-        (lx, ly), (rx, ry) = hull[0], hull[-1]
-        fx, fy = max(hull, key=lambda p: p[1])
+    edge = np.exp(-(np.where(rel > 0, rel / 0.085, rel / 0.05) / ppm) ** 2) * touch[None, :]
+    dark = contact * blur(edge, 0.03 * ppm)
+    for shape in floor:
         base = Image.new("L", (cols, rows), 0)
-        ImageDraw.Draw(base).polygon([*hull, (lx + rx - fx, max(0, ly + ry - fy))], fill=255)
-        dark = 1 - (1 - dark) * (1 - 0.42 * blur(np.asarray(base, dtype=np.float32) / 255, 0.09 * ppm))
-    for path in inner:
-        strip = Image.new("L", (cols, rows), 0)
-        ImageDraw.Draw(strip).line([(x - out.x, y - out.y) for x, y in path], fill=255, width=max(2, round(0.2 * ppm)))
-        dark = 1 - (1 - dark) * (1 - 0.6 * blur(np.asarray(strip, dtype=np.float32) / 255, 0.06 * ppm))
+        ImageDraw.Draw(base).polygon([(x - out.x, y - out.y) for x, y in shape], fill=255)
+        dark = 1 - (1 - dark) * (1 - 0.55 * blur(np.asarray(base, dtype=np.float32) / 255, 0.08 * ppm))
 
     if mud:
         rnd = np.random.default_rng(cols * 7 + rows)
         knots = np.arange(0, cols + ppm * 0.06, max(2, ppm * 0.06))
-        height = np.interp(xs, knots, 0.03 + 0.09 * rnd.random(len(knots)) ** 1.5) * ppm * mud
+        height = np.interp(xs, knots, 0.03 + 0.1 * rnd.random(len(knots)) ** 1.5) * ppm * mud
         cover = np.clip(1 + rel / np.maximum(height, 1), 0, 1) * touch[None, :]
         cover = (blur(cover, 0.008 * ppm) * 0.85)[..., None]
         arr = np.asarray(out.im, dtype=np.float32).copy()
@@ -197,7 +185,7 @@ def plant(piece, ppm, solid=True, span=None, inner=(), mud=1.0):
     under = Image.fromarray(shade, "RGBA")
     under.alpha_composite(out.im)
     out.im = under
-    out.ground = out.y + float(ground.max())
+    out.ground = out.y + float(np.median(np.sort(ground[feet])[-max(1, len(feet) // 3):]))
     out.ppm = ppm
     return out
 
@@ -239,6 +227,16 @@ def save(name, piece, scale=1.0, quality=86):
     print(f"{path.relative_to(ROOT)}  {im.size[0]}x{im.size[1]}  {path.stat().st_size // 1024} KB")
 
 
+def save_part(name, im, zoom=1):
+    im = im.crop(im.getchannel("A").point(lambda a: 255 if a > 20 else 0).getbbox())
+    if zoom > 1:
+        im = im.resize((im.width * zoom, im.height * zoom), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.6, 120, 2))
+    path = ROOT / "assets" / "web" / "props" / f"{name}.webp"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path, "WEBP", quality=88, method=6)
+    print(f"{path.relative_to(ROOT)}  {im.width}x{im.height}")
+
+
 def write_data():
     rows = ",\n".join(f"  {key}: {json.dumps(part)}" for key, part in PARTS.items())
     DATA.write_text(
@@ -266,6 +264,19 @@ def gravel():
 
 
 GRAVEL = None
+
+
+def ink_only(piece, shape, paper=196):
+    """Macht den gemalten Untergrund in einem Vieleck durchsichtig und behält nur dessen dunkle Striche."""
+    mask = Image.new("L", piece.im.size, 0)
+    ImageDraw.Draw(mask).polygon([(x - piece.x, y - piece.y) for x, y in shape], fill=255)
+    arr = np.array(piece.im)
+    inside = np.asarray(mask) > 0
+    lum = arr[..., :3].astype(np.float32) @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
+    ink = np.clip((paper - lum) / (paper - 40) * 1.15 - 0.12, 0, 1) * arr[..., 3]
+    arr[inside, :3] = SHADE
+    arr[inside, 3] = ink[inside].astype(np.uint8)
+    piece.im = Image.fromarray(arr, "RGBA")
 
 
 def heap(piece, x, y, width, flip=False):
@@ -312,7 +323,7 @@ def build_gate():
         save(name, cut("construction_big", shape), quality=88)
     # Dritter Wert: Die Fahne wandert mit ihrem Mast, sonst würde sie verzerrt
     gate.marks = {"lampL": (774, 785), "lampR": (1233, 852), "flagL": (711, 612, 780), "flagLend": (780, 691, 780), "flagR": (1251, 672, 1251), "flagRend": (1329, 756, 1251)}
-    save("site_gate", plant(gate.shear((688, 112), (1545, 0)), 126, solid=False))
+    save("site_gate", plant(gate.shear((688, 185), (1545, 0)), 126))
 
 
 def build_ram():
@@ -341,7 +352,7 @@ def build_ram():
     patch.putalpha(ImageChops.multiply(patch.getchannel("A"), mask))
     clear.alpha_composite(patch)
     marks = {"bear": (bear.x + 2, bear.y + 2), "bearEnd": (bear.x + bear.im.width - 2, bear.y + bear.im.height - 2), "smoke": (438, 650)}
-    save("site_ram", plant(Piece(clear, rig.x, rig.y, marks), 48))
+    save("site_ram", plant(Piece(clear, rig.x, rig.y, marks).shear((362, 34), (690, 0)), 48))
     save("site_ram_bear", bear)
 
 
@@ -355,7 +366,7 @@ def build_tower():
     for x, w, flip in ((900, 210, False), (1160, 250, True), (1030, 190, True), (832, 190, True)):
         heap(tower, x, foot + (4 if flip else 0), w, flip)
     tower.marks = {"smoke": (1049, 206)}
-    save("site_tower", plant(tower, 41, mud=0.5))
+    save("site_tower", plant(tower, 41, mud=0.5, contact=0.4))
 
 
 def build_shed():
@@ -364,8 +375,9 @@ def build_shed():
     shed = cut("construction_big", g((60, 56), (790, 90), (1008, 143), (1004, 168), (986, 176), (986, 288), (1118, 298), (1114, 452), (1050, 474), (960, 510), (870, 508), (790, 524))
                                    + [(1470, 703), (1440, 698), (1415, 691), (1400, 687), (1330, 676), (1300, 673), (1275, 671)] + g((92, 108), (84, 80)))
     shed = shed.expand(left=60, bottom=26)
-    heap(shed, 1312, 706, 150)
-    save("site_shed", plant(shed, 50))
+    heap(shed, 1312, 678, 130)
+    shed = shed.shear((1240, 36), (1541, 0), (1670, 24))
+    save("site_shed", plant(shed, 50, floor=[[(1290, 690), (1541, 690), (1541, 712), (1290, 712)]]))
 
 
 def build_crane():
@@ -386,7 +398,7 @@ def build_crane():
     # Umlenkrolle liegt vor den Seilen: Die Last hängt leicht unter ihr
     crane.marks = {"pivot": (1431, 112), "smoke": (1921, 402)}
     load.marks = {"pivot": (1431, 112)}
-    save("site_crane", plant(crane, 41, span=(1590, 2011)))
+    save("site_crane", plant(crane.shear((1905, 0), (2015, 34)), 41, span=(1590, 2020)))
     save("site_crane_load", load)
 
 
@@ -402,50 +414,30 @@ def build_hut():
     )
     hut.marks = {"smoke": (1840 + 899 / 1.8, 440 + 60 / 1.8)}
     # Knick am vorderen Eckpfosten: Nur die rechte Hausseite läuft im Bild zu steil nach hinten
-    save("site_hut", plant(hut.shear((2245, 0), (2541, 47)), 64))
+    save("site_hut", plant(hut.shear((1850, 62), (2245, 0), (2541, 82)), 64, floor=[[(1945, 985), (2245, 985), (2245, 1000), (1945, 1000)]]))
 
 
 def build_stores():
+    """Offenes Lager. Der Trägerstapel davor kommt als räumlicher Körper aus props.js."""
     g = grid(1480, 770, 1.8)
-    beams_edge = [(1636, 1084), (1893, 935)]
-    rack = cut("construction_big", g((18, 180), (160, 112), (168, 94), (184, 98), (184, 108), (218, 104), (240, 104), (385, 36), (674, 36), (658, 78), (648, 372)) + [(1840, 966)]
-                                   + beams_edge[:1] + [(1632, 1098)] + g((242, 604), (176, 594), (156, 632), (74, 612), (74, 560), (50, 526), (40, 206)))
-    beams = cut("construction_big", beams_edge + [(1918, 934), (1940, 938), (2006, 950), (2038, 958), (2044, 984), (2052, 1010), (2054, 1022), (2046, 1034), (1848, 1190), (1836, 1194), (1802, 1184),
-                                                  (1614, 1136), (1614, 1110), (1636, 1100)]).squash(0.62)
-    rack = rack.shear((1642, 0), (1840, 67)).expand(right=230, bottom=90)
-    heap(rack, 1745, 1118, 190)
-    rack.over(beams.im, beams.x, beams.y - 14)
-    save("site_stores", plant(rack, 83))
-    s = grid(1240, 510, 2.6)
-    girders = cut("construction_big", s((202, 806), (208, 742), (252, 690), (508, 582), (540, 570), (600, 575), (760, 534), (808, 548), (908, 568), (930, 660), (940, 690), (930, 718),
-                                        (770, 800), (762, 832), (738, 838), (690, 800), (665, 830), (560, 812), (410, 850)))
-    save("site_girders", plant(girders.squash(0.7), 90))
-    d = lambda *pts: [(100 + x, 540 + y) for x, y in pts]
-    timber = cut("construction_big", d((77, 432), (77, 404), (112, 388), (116, 344), (142, 330), (142, 269), (240, 256), (302, 267), (303, 290), (345, 280), (471, 291), (471, 374),
-                                       (400, 403), (322, 427), (306, 455), (314, 474), (292, 506), (255, 507), (235, 482), (215, 497), (103, 462))).squash(0.8).expand(right=20, bottom=14)
-    heap(timber, 515, 1052, 205)
-    save("site_timber", plant(timber, 114))
-    e = grid(1540, 1150, 1.6)
-    boxes = cut("construction_big", e((16, 199), (46, 206), (46, 176), (52, 176), (47, 122), (62, 116), (110, 92), (140, 63), (155, 60), (165, 22), (202, 22), (216, 70), (250, 90), (272, 54), (345, 64),
-                                      (346, 88), (406, 92), (446, 114), (447, 262), (418, 278), (420, 412), (396, 412), (362, 466), (338, 466), (346, 345), (200, 398), (120, 392), (104, 372), (80, 330), (48, 424),
-                                      (14, 424), (40, 254), (16, 246)))
-    boxes.marks = {"lamp": (1650, 1202)}
-    save("site_boxes", plant(boxes, 132, solid=False, inner=[[(1582, 1334), (1676, 1351), (1716, 1342), (1816, 1308)]]))
-    for name, shape, drop in (
-        ("site_barrier_a", e((483, 214), (510, 204), (511, 189), (533, 188), (537, 206), (857, 145), (863, 188), (838, 201), (874, 366), (850, 373), (772, 326), (770, 318), (798, 216), (546, 256), (580, 436), (555, 441), (476, 386), (508, 264), (485, 270)), 35),
-        ("site_barrier_b", e((902, 124), (925, 114), (927, 94), (951, 96), (954, 108), (1216, 26), (1220, 72), (1200, 80), (1240, 231), (1215, 237), (1128, 198), (1164, 86), (960, 166), (1000, 326), (975, 334), (886, 290), (924, 172), (904, 174)), 52),
-    ):
-        barrier = cut("construction_big", shape)
-        save(name, plant(barrier.shear((barrier.x, 0), (barrier.x + barrier.im.width, drop)), 161, solid=False))
-    # Die große Kiste steht in der Vorlage weit hinten und schwebte sonst: Sie rückt dicht hinter Fässer und Steine
-    drums = cut("construction_big", [(2203, 1095), (2212, 1086), (2230, 1080), (2256, 1082), (2256, 1072), (2268, 1064), (2290, 1060), (2306, 1064), (2318, 1074), (2318, 1130), (2334, 1140), (2362, 1127),
-                                     (2368, 1118), (2392, 1111), (2414, 1118), (2416, 1130), (2428, 1134), (2430, 1140), (2450, 1146), (2452, 1166), (2456, 1170), (2456, 1190), (2410, 1210), (2366, 1204),
-                                     (2368, 1212), (2348, 1222), (2314, 1212), (2310, 1160), (2268, 1167), (2262, 1172), (2236, 1184), (2203, 1184)])
-    crate = cut("construction_big", [(2249, 1021), (2292, 991), (2436, 1013), (2436, 1093), (2405, 1117), (2380, 1125), (2316, 1117), (2249, 1100)])
-    drums = drums.expand(top=60)
-    drums.under(crate.im, crate.x, crate.y + 44)
-    heap(drums, 2290, 1204, 120)
-    save("site_drums", plant(drums, 122))
+    rack = cut("construction_big", g((18, 180), (160, 112), (168, 94), (184, 98), (184, 108), (218, 104), (240, 104), (385, 36), (674, 36), (658, 78), (648, 372)) + [(1840, 966), (1645, 1080), (1645, 1096), (1632, 1098)]
+                                   + g((242, 604), (176, 594), (156, 632), (74, 612), (74, 560), (50, 526), (40, 206)))
+    # Knick am Eckpfosten, danach liegen beide Seiten fast waagrecht auf dem Boden
+    rack = rack.shear((1495, 34), (1642, 0), (1845, 88)).expand(bottom=20)
+    back = Image.new("RGBA", rack.im.size)
+    ImageDraw.Draw(back).polygon([(x - rack.x, y - rack.y) for x, y in ((1650, 1060), (1834, 1030), (1834, 1074), (1650, 1078))], fill=(66, 51, 36, 255))
+    post = rack.im.crop((1822 - rack.x, 930 - rack.y, 1840 - rack.x, 1030 - rack.y))
+    paste(back, post, 1822 - rack.x, 990 - rack.y)
+    back.alpha_composite(rack.im)
+    rack.im = back
+    heap(rack, 1784, 1090, 128, True)
+    heap(rack, 1700, 1096, 136)
+    save("site_stores", plant(rack, 83, floor=[[(1520, 1075), (1642, 1075), (1642, 1100), (1520, 1100)]]))
+    # Einzelne Kleinteile für die räumlichen Körper
+    drum = cut("construction_big", [(2203, 1095), (2212, 1086), (2230, 1080), (2250, 1082), (2262, 1090), (2265, 1100), (2264, 1168), (2256, 1176), (2236, 1183), (2214, 1180), (2203, 1170)])
+    lantern = cut("construction_mid", [(1124, 396), (1121, 372), (1126, 330), (1124, 300), (1138, 274), (1160, 264), (1183, 278), (1195, 308), (1192, 336), (1198, 372), (1196, 396), (1160, 402)])
+    save_part("barrel", drum.im, 2)
+    save_part("lantern", lantern.im)
     build_lamp()
 
 
@@ -463,7 +455,7 @@ def build_lamp():
     out.over(lantern, x - lantern.width / 2, y)
     heap(out, 60 + 12 * k, post.height + 34, 190)
     out.marks = {"lamp": (x, y + lantern.height * 0.62)}
-    save("site_lamp", plant(out, 217, mud=0))
+    save("site_lamp", plant(out, 217, mud=0, contact=0.3))
 
 
 # --- Mittleres und kleines Bild ---------------------------------------------------------------------
@@ -477,32 +469,24 @@ def build_near():
     warn.under(legs, 1062 - 82, 345)
     heap(warn, 1040, 690, 530)
     heap(warn, 800, 672, 240, True)
-    save("site_warn", plant(warn, 183, mud=0.4), 480 / 550)
-
-    g = grid(940, 220, 1.35)
-    stack = [(1000, 470), (1032, 458), (1033, 425), (1062, 418), (1100, 408), (1126, 398), (1122, 300), (1140, 276), (1160, 266), (1182, 280), (1194, 330), (1196, 378)]
-    stack += g((354, 212), (352, 90), (400, 72), (440, 72), (720, 34), (755, 34), (800, 44), (802, 100), (780, 110), (792, 190), (868, 208), (900, 100), (864, 100), (864, 42), (910, 28), (946, 32),
-               (1205, 60), (1216, 18), (1242, 20), (1240, 62), (1280, 58), (1318, 62), (1370, 80), (1368, 144), (1346, 152), (1366, 336), (1340, 390), (1270, 405), (1120, 470), (1020, 480), (1015, 506), (950, 505),
-               (905, 520), (858, 556), (770, 585), (685, 605), (620, 628), (590, 628), (530, 645), (490, 640), (440, 628), (350, 612), (260, 590), (180, 562), (82, 518))
-    stack = cut("construction_mid", stack)
-    stack.marks = {"lampA": (1160, 366), "lampB": (1658, 547)}
-    save("site_stack", plant(stack, 193))
+    save("site_warn", plant(warn, 183, mud=0.6, contact=0.3), 480 / 550)
 
     w = grid(2020, 360, 1.9)
-    barrow = cut("construction_mid", w((62, 458), (150, 432), (415, 350), (508, 364), (516, 334), (566, 168), (572, 60), (596, 44), (676, 64), (650, 120), (612, 150), (560, 320), (620, 285), (672, 262), (686, 282),
-                                       (590, 368), (706, 416), (706, 440), (690, 500), (830, 366), (912, 322), (936, 330), (936, 362), (850, 400), (712, 555), (780, 548), (860, 590), (1040, 722), (1040, 1030), (980, 1100), (780, 1125), (715, 1088),
-                                       (612, 1052), (540, 1030), (400, 1018), (300, 960), (110, 888), (100, 830), (46, 790), (46, 760), (100, 720), (130, 655), (166, 640), (168, 556), (125, 525), (62, 478)))
-    save("site_barrow", plant(barrow, 330), 460 / 577)
+    barrow = cut("construction_mid", w((60, 474), (60, 454), (95, 437), (415, 350), (510, 356), (566, 168), (580, 150), (576, 60), (598, 44), (676, 64), (650, 124), (606, 162), (548, 356), (585, 310), (610, 290),
+                                       (680, 262), (688, 285), (625, 320), (580, 376), (702, 408), (708, 434), (660, 536), (790, 395), (850, 355), (922, 326), (930, 352), (860, 388), (800, 408), (630, 602),
+                                       (628, 780), (608, 814), (420, 866), (320, 890), (200, 904), (150, 888), (108, 842), (96, 826), (46, 790), (46, 762), (78, 734), (102, 730), (120, 686), (164, 640), (172, 590), (166, 548), (98, 482)))
+    # Der gemalte Boden zwischen Rad und Stützen: Nur seine Schraffur bleibt, als Schatten auf dem Lehm
+    ink_only(barrow, w((302, 706), (330, 700), (388, 690), (402, 756), (440, 752), (456, 700), (470, 700), (560, 798), (600, 816), (320, 895), (262, 890), (318, 800)))
+    ink_only(barrow, w((498, 672), (560, 640), (604, 664), (602, 786), (566, 780)))
+    ink_only(barrow, w((166, 816), (226, 802), (224, 862), (196, 864)))
+    save("site_barrow", plant(barrow, 330, span=(2072, 2352), mud=0.5, contact=0.4), 460 / 577)
 
     b = grid(1180, 820, 1.1)
     bench = cut("construction_mid", b((0, 370), (75, 366), (130, 336), (200, 326), (260, 276), (330, 240), (425, 202), (520, 222), (590, 240), (584, 195), (530, 200), (530, 152), (640, 142), (664, 66), (666, 28), (735, 16),
                                       (800, 18), (960, 44), (1040, 66), (1150, 93), (1196, 102), (1256, 84), (1272, 92), (1262, 108), (1340, 122), (1344, 160), (1402, 194), (1510, 280), (1500, 332), (1420, 342), (1388, 376),
                                       (1330, 384), (1322, 520), (1290, 545), (1192, 545), (1192, 575), (1040, 600), (965, 588), (965, 545), (900, 555), (840, 632), (650, 636), (540, 582), (450, 605), (380, 630), (80, 592), (0, 520)))
     save("site_bench", plant(bench, 325), 460 / 569)
-    save("site_gravel", plant(GRAVEL, 170, mud=0.5))
-
-    im = source("construction_small")
-    save("site_tools", plant(Piece(im.copy(), 0, 0, {"lamp": (1380, 868)}), 700), 620 / 1400)
+    save("site_gravel", plant(GRAVEL, 170, contact=0.25))
 
 
 def build_exit():
@@ -511,7 +495,7 @@ def build_exit():
     sign = Piece(im.copy(), 0, 0)
     heap(sign, 850, 2170, 620)
     heap(sign, 1010, 2190, 420, True)
-    save("site_exit", plant(sign, 560, mud=0), 760 / 1960)
+    save("site_exit", plant(sign, 560, mud=0, contact=0.3), 760 / 1960)
 
 
 if __name__ == "__main__":

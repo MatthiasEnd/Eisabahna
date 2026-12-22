@@ -36,6 +36,7 @@
   } = CFG;
 
   const Site = window.EisebahneSite;
+  const Ulm = window.EisebahneUlm;
   // Alles, was fest zur Strecke gehört, in der Reihenfolge einer Runde
   const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
   const MAX_DPR = 2; // mehr als doppelte Pixeldichte sieht man bei dem Tempo nicht
@@ -334,6 +335,12 @@
     _placeStation(index, S) {
       const side = index % 2 === 0 ? 1 : -1;
       const world = this.world;
+      if (index === 1) {
+        // Ulm hat einen großen Bahnhof. Das Münster steht dahinter und wächst während der ganzen Anfahrt.
+        world.placeYard({ from: S + Ulm.FROM, to: S + Ulm.TO, reach: Ulm.REACH, parts: Ulm.layout(S) });
+        world.place({ kind: "ulmChurch", side: 1, S: S + 118, off: 30, size: 1.5, far: 420, reach: 90, clear: 150, wideOnly: true });
+        return;
+      }
       world.place({ kind: "station_shed", side, S, off: 3.4, size: 1, far: 260, reach: 15, clear: 30, flip: side > 0 ? -1 : 1 });
       // Ortsschild immer rechts, links stehen die Telegrafenmasten davor
       world.place({ kind: "sign", side: 1, S: S - 9, off: 0.25, far: 200, reach: 5, clear: 14, name: STATIONS[index].name });
@@ -342,8 +349,6 @@
         const S0 = S - 17;
         world.placeSite({ from: S0 + Site.FROM, to: S0 + Site.TO, reach: Site.REACH, parts: Site.layout(S0, world.view.spread < 0.7) });
       }
-      // Das Ulmer Münster steht hinter der Station und wächst während der ganzen Anfahrt
-      if (index === 1) world.place({ kind: "ulmChurch", side: 1, S: S + 72, off: 17, far: 210, reach: 70, clear: 130, wideOnly: true });
       // Hinter den übrigen Stationen liegt jeweils der passende Ort
       const town = { 2: "villageOnion", 3: "villageSpire", 4: "farm" }[index];
       if (town) world.place({ kind: town, side: -side, S: S + 34, off: town === "farm" ? 14 : 24, size: 1.05, far: 290, reach: 60, clear: 40, wideOnly: true });
@@ -352,7 +357,7 @@
     /** Windräder stehen frei in den Feldern, nur direkt an ihrem Fuß wächst nichts. */
     _placeTurbines(turbines, S) {
       turbines.forEach(([at, side, off, size], i) => {
-        this.world.place({ kind: "windTurbine", side, S: S + at, off, size, far: 300, reach: off + 6, clear: 5, wideOnly: true, afield: true, flip: side, phase: i * 2.1 });
+        this.world.place({ kind: "windTurbine", side, S: S + at, off, size, far: 420, reach: off + 6, clear: 5, wideOnly: true, afield: true, flip: side, phase: i * 2.1 });
       });
     }
 
@@ -362,7 +367,7 @@
         const { lap, index } = this.nextStop;
         const { progress, station, turbines } = ROUTE[index];
         const ahead = this._metersUntil((lap + progress) * LAP_DISTANCE) + 16;
-        if (ahead > 400) return;
+        if (ahead > 520) return;
         if (turbines) this._placeTurbines(turbines, this.world.S + ahead);
         else this._placeStation(station, this.world.S + ahead);
         this.nextStop = index + 1 < ROUTE.length ? { lap, index: index + 1 } : { lap: lap + 1, index: 0 };
@@ -1044,12 +1049,12 @@
 
     /** Punkte-Tempo (Streckeneinheiten pro Sekunde). */
     _speedAt(difficulty) {
-      return 215 + Math.min(390, Math.pow(difficulty, 1.12) * 135);
+      return 275 + Math.min(440, Math.pow(difficulty, 1.12) * 172);
     }
 
     /** Fahrtempo in Spiel-Tiefe pro Sekunde: kinderfreundlicher Start, sanfte Steigerung über alle Runden. */
     _zSpeedAt(difficulty) {
-      return 0.34 + Math.min(0.62, Math.pow(difficulty, 1.12) * 0.25);
+      return 0.435 + Math.min(0.7, Math.pow(difficulty, 1.12) * 0.32);
     }
 
     _spawnObstacle() {

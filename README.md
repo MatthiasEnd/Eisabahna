@@ -30,8 +30,10 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Eine Kamera für alles ([world.js](world.js)):** Boden, Schienen, Bäume, Dörfer, Albberge und Hindernisse werden in Metern gerechnet und durch dieselbe Lochkamera gezeichnet. Alles läuft auf einen gemeinsamen Fluchtpunkt zu, Nahes zieht schnell vorbei, Fernes langsam, und der Himmel schwenkt in Kurven mit
 - **Ruhig fürs Auge:** Die Landschaft taucht weit vorne aus dem Dunst auf, statt neben dem Waggon aufzuploppen. Die Kamera wackelt nie, bei Treffern schüttelt es nur ’s Böckle. Wer empfindlich ist, schaltet unter *Einschdellunga* die **Ruhige Kamera** ein (bei „Bewegung reduzieren“ im Betriebssystem automatisch an)
 - **Bodenebene per Shader ([ground.js](ground.js)):** Wiesen, Felder, Schotter und Schwellen mit Mipmaps und leichter Bewegungsunschärfe gegen Flimmern. Ohne WebGL oder auf schwachen Geräten springt ein einfacher gezeichneter 2D-Boden ein
-- **Großbaustelle Stuttgart 21 ([site.js](site.js)):** Jede Runde beginnt mitten auf der Baustelle. Dampfkran, Dampframme, Gerüstturm, Bauleitung und Materiallager stehen als einzelne Bauteile in echter Tiefe an der Strecke. Der Rammbär schlägt, die Kranlast pendelt, die Fahnen wehen, und vor der ersten Brücke steht das Ortsende-Schild
-- **Lange Fahrt durchs Ländle:** Zwischen zwei Bahnhöfen liegen rund 250 m Landschaft, also etwa 30 bis 45 Sekunden Fahrt: Weinberge und Windräder hinter *Stuegert*, der bewaldete Albaufstieg vor *Ulm*, weite Felder, Obstgärten und Tannenwald. Eine Runde endet wieder in *Stuegert*. Die Länge steht als `LAP_DISTANCE` in [config.js](config.js), die Windräder als `LANDMARKS`
+- **Großbaustelle Stuttgart 21 ([site.js](site.js)):** Jede Runde beginnt mitten auf der Baustelle. Dampfkran, Dampframme, Gerüstturm, Bauleitung und Materiallager stehen als einzelne Bauteile in echter Tiefe an der Strecke. Der Rammbär schlägt, die Kranlast pendelt, die Fahnen wehen und aus den Schloten steigt Kohlenrauch
+- **Räumliche Körper ([props.js](props.js)):** Kisten, Balkenstapel, Stahlträger, Absperrungen und der ganze Ulmer Bahnhof sind keine flachen Bilder, sondern Quader und Flächen, die Punkt für Punkt durch die Kamera gerechnet werden. Deshalb stehen sie aus jeder Entfernung fest auf dem Boden und drehen beim Vorbeifahren ihre Seite ins Bild
+- **Hauptbahnhof Ulm ([station.js](station.js)):** Empfangsgebäude aus Sandstein, zwei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster
+- **Weite Fahrt über die Schwäbische Alb:** Am Horizont steht durchgehend der Albtrauf mit seinen weißen Felsen. Davor liegen weite Felder, Wacholderheiden mit Schafherden und Kalkfelsen, Streuobstwiesen und einzelne Waldstücke. Zwischen zwei Bahnhöfen fährt man rund 320 m, am Anfang gut 40 Sekunden lang. Was wie oft an der Strecke steht, regeln die `REGIONS` in [world.js](world.js), die Länge einer Runde `LAP_DISTANCE` in [config.js](config.js)
 - **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Durlesbach*, Dämmerung auf dem Rückweg
 - **Optimierte Kupferstich-Assets (`assets/web/`):** Himmel, Alb, Dörfer, Brücke, Hindernisse, Sammelobjekte, Dampf, Bauer und Böckle-Galopp als schlanke WebP-Grafiken
 
@@ -67,6 +69,14 @@ Turm, Flügel und Nabe des Windrads entstehen genauso aus `windmill_tower.png` u
 python3 scripts/build_windmill.py
 ```
 
+Die Flächen der räumlichen Körper, der Ulmer Bahnhof und die Alb kommen ohne Vorlagen aus. Sie werden mit dem kleinen Zeichenkasten `scripts/ink.py` gezeichnet oder aus vorhandenen Bildern zusammengesetzt:
+
+```bash
+python3 scripts/build_props.py
+python3 scripts/build_station.py
+python3 scripts/build_alb.py
+```
+
 ## 📁 Projektstruktur
 
 ```text
@@ -76,6 +86,8 @@ python3 scripts/build_windmill.py
 ├── audio.js         # Web-Audio-Melodie & Soundeffekte
 ├── world.js         # Kamera, Kurven & Landschaft entlang der Strecke
 ├── site-parts.js    # Maße der Baustellenteile (erzeugt)
+├── props.js         # Räumliche Körper: Kisten, Balken, Absperrungen, Hausflächen
+├── station.js       # Hauptbahnhof Ulm: Gebäude, Bahnsteige & Halle
 ├── site.js          # Großbaustelle Stuttgart 21: Aufstellplan & bewegte Teile
 ├── ground.js        # Bodenebene (WebGL-Shader mit 2D-Ersatz)
 ├── sprites.js       # Verkleinerte, dunstige Fassungen der Sprites
@@ -85,7 +97,7 @@ python3 scripts/build_windmill.py
 ├── ground-assets.js # Bodenbilder als Data-URLs (nur beim direkten Öffnen geladen)
 ├── game.js          # Spielzustand, Eingabe, Physik & faires Spawning
 ├── TODO.md          # Roadmap & Erweiterungsideen
-├── scripts/         # Hilfsskripte für eingebettete Bilder, Landschaftskulissen und Baustelle
+├── scripts/         # Hilfsskripte für eingebettete Bilder, Landschaft, Baustelle und Bahnhof
 └── assets/web/      # Web-optimierte WebP-Sprites & Layer
 ```
 

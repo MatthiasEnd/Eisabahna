@@ -5,7 +5,7 @@
  * Deshalb wird jede Größe einmal sauber vorgerechnet und gleich mit Dunst (Luftperspektive) eingefärbt.
  */
 (function () {
-  const { HAZE } = window.EisebahneConfig;
+  const { HAZE, CLEAR_M } = window.EisebahneConfig;
   const FOG_STEPS = 20;
   const MAX_IDLE_FRAMES = 300;
 
@@ -26,7 +26,7 @@
 
     /** Dunstanteil 0..1 für eine Entfernung in Metern (gleiche Kurve wie im Boden-Shader). */
     fogAt(dist) {
-      return 1 - Math.exp(-Math.max(0, dist - 6) / 250);
+      return 1 - Math.exp(-Math.max(0, dist - 6) / CLEAR_M);
     }
 
     /**

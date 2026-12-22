@@ -6,12 +6,12 @@
  * Flimmern und Stroboskop-Effekte.
  */
 (function () {
-  const { TIE_M, HAZE, GOAT_DIST } = window.EisebahneConfig;
+  const { TIE_M, HAZE, CLEAR_M, GOAT_DIST } = window.EisebahneConfig;
   const { smooth, lerp } = window.EisebahneWorldSpecs;
 
   // Alle Muster wiederholen sich spätestens nach WRAP_M Metern, damit der Shader mit kleinen Zahlen rechnet
   const WRAP_M = 1152;
-  const FIELD_LEN_M = 36;
+  const FIELD_LEN_M = 72;
   const FIELD_ROWS = WRAP_M / FIELD_LEN_M;
   const FIELD_COLS = 8; // 4 Feldstreifen je Seite
   const ROWS = 80;
@@ -87,7 +87,7 @@
       // Felder: vier Streifen je Seite, Grenzen leicht schräg
       float side = step(0.0, X);
       float o = (ax - uEdge) / uSpread;
-      float c = step(21.0, o) + step(46.0, o) + step(92.0, o);
+      float c = step(36.0, o) + step(84.0, o) + step(170.0, o);
       float lane = c + side * 4.0;
       float skew = S + X * (0.12 - 0.07 * c) + lane * 9.0;
       float cell = skew / ${FIELD_LEN_M.toFixed(1)};
@@ -95,11 +95,11 @@
       // Furchen laufen in Fahrtrichtung: Sie zeigen zum Fluchtpunkt und stehen beim Fahren still
       float furrow = cos(ax * PI2 / 1.25) * (1.0 - smoothstep(0.18, 0.6, fx));
       vec3 crop = field.rgb * (0.5 + 1.05 * lum) * (1.0 + furrow * field.a * 0.13);
-      float inField = smoothstep(4.6, 6.4, o);
+      float inField = smoothstep(7.6, 9.4, o);
       vec3 col = mix(grass, crop, inField * 0.86);
 
       // Grasrain zwischen den Feldern
-      float across = min(min(abs(o - 5.4), abs(o - 21.0)), min(abs(o - 46.0), abs(o - 92.0))) * uSpread;
+      float across = min(min(abs(o - 8.4), abs(o - 36.0)), min(abs(o - 84.0), abs(o - 170.0))) * uSpread;
       float fr = fract(cell);
       float along = min(fr, 1.0 - fr) * ${FIELD_LEN_M.toFixed(1)};
       float rainX = (1.0 - smoothstep(0.35, 0.55 + fx * 1.5, across)) * min(1.0, 0.7 / fx);
@@ -156,7 +156,7 @@
       col *= 1.0 - 0.13 * smoothstep(0.08, 0.62, cloud);
 
       // Dunst zur Ferne hin, am Horizont vollständig
-      float haze = 1.0 - exp(-d / 250.0);
+      float haze = 1.0 - exp(-d / ${CLEAR_M.toFixed(1)});
       haze = max(haze, 1.0 - smoothstep(1.0, 7.0, y));
       gl_FragColor = vec4(mix(col, uHaze, haze), 1.0);
     }

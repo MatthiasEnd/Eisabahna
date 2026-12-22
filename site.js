@@ -1,12 +1,14 @@
 /**
  * Großbaustelle „Stuttgart 21“ rund um den Bahnhof Schtuegert.
  *
- * Kran, Dampframme, Gerüst, Bauleitung und Kleinkram sind einzelne Bilder (scripts/build_site.py). Jedes steht
- * an seinem eigenen Platz in Metern und läuft durch dieselbe Kamera wie die übrige Landschaft (world.js).
+ * Kran, Dampframme, Gerüst und Bauleitung sind einzelne Bilder (scripts/build_site.py), Balken, Kisten und
+ * Absperrungen räumliche Körper (props.js). Jedes Teil steht an seinem eigenen Platz in Metern und läuft durch
+ * dieselbe Kamera wie die übrige Landschaft (world.js).
  * Bewegung kommt nur aus der Uhrzeit des Spiels, deshalb muss nichts mitgezählt oder zurückgesetzt werden.
  */
 (function () {
   const { SPECS, lerp, clamp } = window.EisebahneWorldSpecs;
+  const Props = window.EisebahneProps;
 
   // Baufeld in Metern vor und hinter dem Startpunkt sowie seitliche Ausdehnung neben dem Bahndamm
   const FROM = -16;
@@ -32,10 +34,7 @@
     siteRam: { bear: { img: "siteRamBear", box: [...DATA.siteRam.bear, ...DATA.siteRam.bearEnd], stroke: 0.095 }, smoke: smoke("siteRam", 0.03, 0.6) },
     siteTower: { smoke: smoke("siteTower", 0.024, 0.55) },
     siteHut: { smoke: smoke("siteHut", 0.05, 0.5) },
-    siteBoxes: { lamps: [lamp("siteBoxes", "lamp", 0.1)] },
-    siteLamp: { lamps: [lamp("siteLamp", "lamp", 0.1)] },
-    siteStack: { lamps: [lamp("siteStack", "lampA", 0.11), lamp("siteStack", "lampB", 0.1)] },
-    siteTools: { lamps: [lamp("siteTools", "lamp", 0.09)] }
+    siteLamp: { lamps: [lamp("siteLamp", "lamp", 0.1)] }
   };
   for (const [kind, p] of Object.entries(DATA)) {
     if (p.h) SPECS[kind] = { ax: 0.5, sway: 0, shadow: 0, ...p, ...EXTRAS[kind], img: kind, src: null, w: (p.px[0] / p.px[1]) * p.h };
@@ -43,49 +42,52 @@
 
   // Aufstellplan: Bild, Streckenmeter ab Startpunkt, Seite (-1 links, 1 rechts), Abstand vom Bahndamm, Größe, gespiegelt
   // Beschriftete Teile nie spiegeln. Absperrungen bleiben neben den Laufspuren, damit sie niemand für ein Hindernis hält.
+  // Namen ohne „site“ sind räumliche Körper aus props.js: Dort zählt die nahe Ecke, und Größe und Spiegelung entfallen.
   const L = -1;
   const R = 1;
   const PLAN = [
     // Einfahrt, sichtbar ab der zweiten Runde
     ["siteWarn", -13, R, 1.6],
-    ["siteBarrierA", -11, L, 1.7],
+    ["barrierPair", -12, L, 0.9],
     ["siteGravel", -8, L, 3.4, 1.3],
-    ["siteTimber", -5, R, 4.2, 1, true],
+    ["timber", -6, R, 2.6],
     // Rund um den Bahnhof
-    ["siteTools", 5.5, L, 1.6],
-    ["siteDrums", 4.5, R, 4.6],
+    ["crates", 5.2, L, 1.3],
+    ["drums", 4.5, R, 4.4],
     ["siteGate", 13.5, L, 2.9],
     ["siteLamp", 11.5, R, 1.0],
     ["siteBarrow", 21, L, 2.2],
     ["siteHut", 27, L, 5.6],
-    ["siteBoxes", 24, R, 1.5],
-    ["siteStores", 31, R, 5.0],
-    ["siteGirders", 29, R, 2.0, 1.2],
-    ["siteBarrierB", 26.5, L, 1.8],
+    ["barrierLantern", 22.2, R, 0.9],
+    ["crates", 24.2, R, 1.5],
+    ["siteStores", 33, R, 5.2],
+    ["girders", 27.5, R, 1.9],
+    ["barrierPair", 25.4, L, 0.9],
     ["siteLamp", 31.5, L, 1.1, 1, true],
     // Schweres Gerät
     ["siteCrane", 43, R, 6.5],
     ["siteRam", 41, L, 7.5],
-    ["siteStack", 36.5, L, 2.0],
+    ["ties", 34.6, L, 1.5],
+    ["tiesLow", 37.7, L, 1.7],
     ["siteBench", 37, R, 2.4],
     ["siteGravel", 40, R, 4.4, 1.6],
-    ["siteShed", 50, R, 5.5],
-    ["siteTimber", 47, L, 3.4, 1.05],
-    ["siteBarrierA", 44, L, 1.7, 1, true],
+    ["siteShed", 50, R, 5.5, 1, true],
+    ["timberCrate", 45.5, L, 2.4],
+    ["barrierPair", 42.4, L, 0.9],
     ["siteTower", 57, L, 9],
-    ["siteLamp", 47.5, R, 1.0],
-    ["siteDrums", 52, L, 3.2, 1, true],
-    ["siteBarrierB", 51, R, 1.7, 1, true],
-    ["siteGirders", 57, R, 3.0, 1.4, true],
-    ["siteTools", 57.5, L, 2.2, 1, true],
-    ["siteBarrow", 60, R, 5.6, 1.05, true],
+    ["siteLamp", 45.5, R, 1.0],
+    ["drums", 52, L, 2.4],
+    ["barrierPair", 48.6, R, 0.9],
+    ["girders", 54, R, 2.0],
+    ["crates", 56.5, L, 1.8],
+    ["siteBarrow", 62, R, 1.5, 1.05, true],
     ["siteRam", 63, R, 13, 0.95, true],
     ["siteGravel", 63, L, 3.0, 1.5],
-    ["siteBarrierA", 66, L, 1.6],
+    ["barrierLantern", 65, L, 0.9],
     // Zweite Reihe in der Ferne, damit die Baustelle Tiefe bekommt
     ["siteTower", 33, R, 24, 1, true],
     ["siteCrane", 62, L, 24, 1, true],
-    ["siteShed", 45, L, 22, 1.1, true],
+    ["siteShed", 45, L, 22, 1.1],
     ["siteCrane", 88, R, 36, 1.05],
     ["siteRam", 84, L, 40],
     // Ortsende: Danach beginnt wieder die Landschaft
@@ -98,6 +100,7 @@
   /** Alle Bauteile der Baustelle, deren Startpunkt bei Streckenmeter S0 liegt. */
   function layout(S0, narrow) {
     return (narrow ? NARROW_PLAN : PLAN).map(([kind, at, side, off, size = 1, mirrored = false], i) => {
+      if (Props.KINDS[kind]) return Props.make(kind, S0 + at, side, off);
       const big = SPECS[kind].h * size > 4;
       return { kind, S: S0 + at, side, off, size, flip: mirrored ? -1 : 1, far: big ? 290 : 190, phase: i * 1.7 };
     });
@@ -216,5 +219,5 @@
     }
   }
 
-  window.EisebahneSite = { FROM, TO, REACH, layout, drawBehind, drawFront };
+  window.EisebahneSite = { FROM, TO, REACH, layout, drawBehind, drawFront, lampGlow };
 })();
