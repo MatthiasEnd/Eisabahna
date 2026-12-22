@@ -5,7 +5,12 @@
  * Kulissen, Hindernisse, Zug und Ziege streng nach Entfernung sortiert. Positionen kommen immer aus world.js.
  */
 (function () {
-  const { PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE } = window.EisebahneConfig;
+  const { PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE, TOSS_WINDUP, TOSS_FOLLOW } = window.EisebahneConfig;
+
+  // cask.webp in Objekt-Einheiten: Bildhöhe, sichtbare Länge und halbe Dicke des Fasses
+  const CASK_IMG_H = 162;
+  const CASK_LEN = CASK_IMG_H * 0.82;
+  const CASK_RADIUS = CASK_IMG_H * 0.3;
   const { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TURN_ANGLE, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
   const Site = window.EisebahneSite;
   const Sheep = window.EisebahneSheep;
@@ -731,6 +736,11 @@
         return;
       }
 
+      if (g.toss) {
+        this._drawToss(ctx, m);
+        return;
+      }
+
       const f = g.farmer;
       const fImg = g.images.farmer;
       if (!f || !f.active || !fImg) return;
@@ -751,6 +761,100 @@
       ctx.rotate(sway);
       ctx.drawImage(fImg, -fw * 0.5, -fh * 0.5, fw, fh);
       ctx.restore();
+    }
+
+    /** Bäurle stemmt ein Fass aus dem Fenster über den Kopf und wirft es aufs Gleis. */
+    _drawToss(ctx, m) {
+      const g = this.game;
+      const img = g.images.farmer;
+      const caskImg = g.images.cask;
+      if (!img || !caskImg) return;
+      const { cask, t, fromPeek } = g.toss;
+      const u = m.dh / 168;
+      const sill = m.winY + m.winH;
+      const start = -TOSS_WINDUP;
+      const rise = fromPeek ? 1 : smooth(start, start + 0.25, t);
+      const lift = smooth(start + 0.12, -0.24, t); // Fass hoch über den Kopf
+      const back = smooth(-0.26, -0.1, t) * (1 - smooth(-0.1, 0, t)); // Schwung holen
+      const swing = smooth(-0.1, 0.12, t); // Oberkörper und Arme nach vorne
+      const leave = smooth(TOSS_FOLLOW - 0.25, TOSS_FOLLOW, t);
+
+      const fh = m.winH * lerp(1.18, 1.62, Math.min(smooth(start, -0.3, t), 1 - leave));
+      const fw = (img.width / img.height) * fh;
+      const bodyY = sill + (1 - rise + leave) * fh * 0.95 + (swing * (1 - leave) * 0.1 - back * 0.05) * fh;
+
+      ctx.save();
+      // Nur an der Fensterbank abschneiden, Hut und Arme ragen frei heraus
+      ctx.beginPath();
+      ctx.rect(-m.dw * 0.65, -m.dh * 1.8, m.dw * 1.3, sill + m.dh * 1.8);
+      ctx.clip();
+      ctx.drawImage(img, -fw * 0.5, bodyY - fh * 0.9, fw, fh);
+
+      // Fass in den Händen, solange es noch nicht fliegt
+      const scale = this._caskScale(WAGON_Z);
+      const held = this._tossHold(m);
+      const caskW = CASK_LEN * scale;
+      const caskR = CASK_RADIUS * scale;
+      const caskY = lerp(sill + caskR * 1.2, -held, lift) - back * 3 * u;
+      const holding = !cask.flight;
+      if (holding) {
+        ctx.save();
+        ctx.translate(0, caskY);
+        ctx.rotate(Math.PI * 0.5 + Math.sin(t * 21) * 0.03);
+        this._caskAt(ctx, scale, 6);
+        ctx.restore();
+      }
+
+      // Arme: erst am Fass, nach dem Abwurf nach vorne unten gestreckt
+      const handY = holding ? caskY + caskR * 0.72 : lerp(-held + caskR, sill - fh * 0.08, smooth(0, 0.16, t)) + leave * fh;
+      const handX = holding ? caskW * 0.36 : lerp(caskW * 0.36, fw * 0.5, smooth(0, 0.16, t));
+      for (const side of [-1, 1]) this._drawArm(ctx, side * fw * 0.43, bodyY - fh * 0.1, side * handX, handY, side, fh);
+      ctx.restore();
+    }
+
+    /** Arm im Tuschestil: kurzer Ärmel, Unterarm und zupackende Hand. */
+    _drawArm(ctx, x0, y0, x1, y1, side, fh) {
+      const ex = (x0 + x1) * 0.5 + side * fh * 0.075; // Ellbogen
+      const ey = y0 + (y1 - y0) * 0.42 + fh * 0.03;
+      const ink = Math.max(0.7, fh * 0.014);
+      const line = (color, w, ...pts) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(pts[0], pts[1]);
+        for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+        ctx.stroke();
+      };
+      const wide = fh * 0.085;
+      const sx = lerp(x0, ex, 0.75);
+      const sy = lerp(y0, ey, 0.75);
+      ctx.lineCap = ctx.lineJoin = "round";
+      line("#2a1f18", wide + ink * 2, x0, y0, ex, ey, x1, y1);
+      line("#b5835f", wide, x0, y0, ex, ey, x1, y1);
+      line("rgba(232, 188, 150, 0.7)", wide * 0.35, ex - side * wide * 0.2, ey, x1 - side * wide * 0.2, y1);
+      line("#1d1c19", wide * 1.45 + ink * 2, x0, y0, sx, sy);
+      line("#3f3f38", wide * 1.45, x0, y0, sx, sy);
+      // Finger greifen nach innen um das Fass
+      line("#2a1f18", wide * 1.15 + ink * 2, x1, y1, x1 - side * wide * 0.7, y1 - wide * 0.25);
+      line("#c08e69", wide * 1.15, x1, y1, x1 - side * wide * 0.7, y1 - wide * 0.25);
+    }
+
+    /** Höhe des Fasses über den Schienen, wenn das Bäurle es über dem Kopf hält (Pixel am Waggon). */
+    _tossHold(m) {
+      return -(m.winY + m.winH) + m.winH * 1.62 * 0.92 + CASK_RADIUS * this._caskScale(WAGON_Z) * 0.8;
+    }
+
+    _caskScale(z) {
+      const g = this.game;
+      return g._project(0, z).scale * g.world.view.entityScale;
+    }
+
+    /** Fass mit seiner Mitte im Ursprung zeichnen (ungedreht steht es aufrecht). */
+    _caskAt(ctx, s, dist) {
+      const img = this.game.images.cask;
+      const dh = CASK_IMG_H * s;
+      const dw = (img.width / img.height) * dh;
+      ctx.drawImage(this._img("cask", dh, dist), -dw * 0.5, -dh * 0.511, dw, dh);
     }
 
     /** Dampf steht in der Landschaft: Der Zug fährt weiter, die Wölkchen ziehen über uns hinweg. */
@@ -935,6 +1039,8 @@
         fade = clamp((e.z - 0.04) / 0.08, 0, 1);
       } else if (e.type === "high_obstacle") {
         fade = clamp((e.z - WAGON_Z) / 0.06, 0, 1);
+      } else if (e.lane === 0 && e.kind === "cask") {
+        fade = e.flight ? 1 : 0; // bis zum Abwurf hält es das Bäurle
       } else if (e.lane === 0) {
         fade = clamp((e.z - (WAGON_Z - 0.01)) / 0.08, 0, 1);
       } else {
@@ -965,25 +1071,43 @@
 
     _drawObstacle(ctx, e, s, dist) {
       const g = this.game;
-      const isCask = e.kind === "cask";
-      this._groundShadow(ctx, s, isCask ? 84 : e.kind === "buffer_stop" ? 96 : 76, dist, 1);
+      if (e.kind === "cask") {
+        this._drawCask(ctx, e, s, dist);
+        return;
+      }
+      this._groundShadow(ctx, s, e.kind === "buffer_stop" ? 96 : 76, dist, 1);
       const img = g.images[e.kind];
       if (!img) return;
-      if (isCask) {
-        const dh = 162 * s;
-        const dw = (img.width / img.height) * dh;
-        // cask.webp hat 19.8% transparenten Rand links/rechts (nach 90°-Drehung oben/unten) →
-        // bündig auf den Bodenschatten setzen!
-        ctx.translate(0, -dw * 0.265 + Math.sin(g.worldTime * 8 + e.z * 14) * 0.9 * s);
-        ctx.rotate(Math.PI * 0.5 + Math.sin(g.worldTime * 6 + e.z * 10) * 0.045);
-        ctx.drawImage(this._img("cask", dh, dist), -dw * 0.5, -dh * 0.5, dw, dh);
-      } else {
-        const dh = (e.kind === "buffer_stop" ? 200 : 152) * s;
-        const dw = (img.width / img.height) * dh;
-        // Transparente Unterkante ausgleichen (suitcase: 17.4%, buffer_stop: 14.3%) → fest am Boden!
-        const groundSink = e.kind === "buffer_stop" ? dh * 0.165 : dh * 0.21;
-        ctx.drawImage(this._img(e.kind, dh, dist), -dw * 0.5, -dh + groundSink, dw, dh);
+      const dh = (e.kind === "buffer_stop" ? 200 : 152) * s;
+      const dw = (img.width / img.height) * dh;
+      // Transparente Unterkante ausgleichen (suitcase: 17.4%, buffer_stop: 14.3%) → fest am Boden!
+      const groundSink = e.kind === "buffer_stop" ? dh * 0.165 : dh * 0.21;
+      ctx.drawImage(this._img(e.kind, dh, dist), -dw * 0.5, -dh + groundSink, dw, dh);
+    }
+
+    /** Liegendes Fass: seitlich ruht es auf dem Boden, in der Mitte kommt es aus dem Waggonfenster geflogen. */
+    _drawCask(ctx, e, s, dist) {
+      const g = this.game;
+      if (!g.images.cask) return;
+      let up = 0; // Höhe über der Ruhelage
+      let turn = 0;
+      if (e.flight) {
+        const { phase, u } = g._caskFlight(e);
+        const hop = u * (1 - u) * 4;
+        if (phase === 0) {
+          const hand = this._tossHold(g._wagonMetrics()) / this._caskScale(WAGON_Z) - CASK_RADIUS;
+          up = hand * (1 - u * u) + hop * 26;
+          turn = Math.PI * 2 * u;
+        } else if (phase < 3) {
+          up = hop * (phase === 1 ? 40 : 12);
+          turn = hop * (phase === 1 ? 0.2 : -0.07);
+        }
       }
+      const high = clamp(up / 220, 0, 1);
+      this._groundShadow(ctx, s, 84 * (1 - high * 0.3), dist, 1 - high * 0.6);
+      ctx.translate(0, -(CASK_RADIUS * 0.96 + up) * s);
+      ctx.rotate(Math.PI * 0.5 + turn);
+      this._caskAt(ctx, s, dist);
     }
 
     _drawCollectible(ctx, e, s, dist) {

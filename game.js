@@ -27,6 +27,9 @@
     JUMP_BUFFER_WINDOW,
     DUCK_DURATION,
     DUCK_BUFFER_WINDOW,
+    TOSS_WINDUP,
+    TOSS_FOLLOW,
+    TOSS_QUOTES,
     HIT_QUOTES,
     GRANDMA_QUOTES,
     ROLLING_PIN_HIT_QUOTES,
@@ -185,6 +188,8 @@
 
       // Bauer schaut ab und zu wippend aus dem Waggon-Fenster und raucht Pfeife
       this.farmer = { active: false, timer: 0, dur: 3.6, nextIn: 2.6, smokeTimer: 0 };
+      // Fasswurf aus dem Waggonfenster: { cask, t (Sekunden ab Abwurf), fromPeek } oder null
+      this.toss = null;
 
       // Wütende Oma mit Nudelholz (seltener Überraschungsgag ~45-60s)
       this.grandma = { active: false, timer: 0, dur: 2.25, thrown: false, nextIn: 36 };
@@ -757,6 +762,7 @@
       this.grandma.timer = 0;
       this.grandma.thrown = false;
       this.grandma.nextIn = 34 + Math.random() * 12;
+      this.toss = null;
 
       this.entities = [];
       this.particles = [];
@@ -1122,9 +1128,10 @@
         const r = Math.random();
         let kind;
         if (lane === 0) {
-          kind = r < 0.42 ? "buffer_stop" : r < 0.74 ? "cask" : "suitcase";
+          // Hinter dem Zug steht nie ein Prellbock, Fässer wirft dort das Bäurle (_updateToss)
+          kind = r < 0.56 ? "cask" : "suitcase";
         } else {
-          kind = r < 0.44 ? "cask" : r < 0.84 ? "suitcase" : "buffer_stop";
+          kind = r < 0.38 ? "cask" : r < 0.74 ? "suitcase" : "buffer_stop";
         }
         this.entities.push({ type: "obstacle", kind, lane, z: SPAWN_Z, hit: false });
 
@@ -1684,10 +1691,13 @@
         }
       }
 
+      this._updateToss(dt);
+
       // Entities bewegen & Kollision
       const gp = this._project(this.goat.laneX, PLAYER_Z);
       for (const e of this.entities) {
         e.z += zSpeed * this._speedFactor(e) * dt;
+        if (e.flight) this._landCask(e);
         if (e.rang === false && e.z > 0.02) {
           // Faire Vorwarnung per Fahrradklingel, sobald der Opa näher kommt
           e.rang = true;
@@ -1947,12 +1957,88 @@
     }
 
     _triggerFarmerPeek(dur = 3.4) {
-      if (this.grandma.active) return;
+      if (this.grandma.active || this.toss) return;
       this.farmer.active = true;
       this.farmer.timer = 0;
       this.farmer.dur = dur;
       this.farmer.smokeTimer = 0.25;
       this.farmer.nextIn = 7.5 + Math.random() * 4.5;
+    }
+
+    /** Kommt innerhalb der nächsten Sekunden ein Fass, das das Bäurle werfen muss? */
+    _tossWithin(seconds) {
+      if (this.toss) return true;
+      const from = WAGON_Z - this.zSpeed * (seconds + TOSS_WINDUP);
+      return this.entities.some((e) => e.kind === "cask" && e.lane === 0 && e.z > from && e.z < WAGON_Z);
+    }
+
+    /**
+     * Fässer auf dem mittleren Gleis fliegen aus dem Waggonfenster. Sie laufen von Anfang an unsichtbar mit und
+     * kommen dadurch zur selben Zeit an wie jedes andere Hindernis, Abstände und Tempo bleiben also fair.
+     */
+    _updateToss(dt) {
+      if (!this.toss) {
+        const start = WAGON_Z - this.zSpeed * TOSS_WINDUP;
+        const cask = this.entities.find((e) => e.kind === "cask" && e.lane === 0 && e.z >= start && e.z < WAGON_Z);
+        if (!cask) return;
+        if (this.grandma.active) {
+          // Das Fenster ist besetzt: dann liegt eben ein Koffer auf dem Gleis
+          cask.kind = "suitcase";
+          return;
+        }
+        this.toss = { cask, t: -TOSS_WINDUP, fromPeek: this.farmer.active };
+        this.farmer.active = false;
+        this.farmer.nextIn = Math.max(this.farmer.nextIn, 2.5);
+        return;
+      }
+
+      const { cask } = this.toss;
+      this.toss.t += dt;
+      if (!cask.flight && cask.z >= WAGON_Z) {
+        this.toss.t = 0;
+        // Fliegt rund eine halbe Sekunde und hüpft danach noch zweimal
+        cask.flight = { landZ: WAGON_Z + Math.min(0.42, this.zSpeed * 0.55), bounces: 0 };
+        this.sound.playRollingPinThrow();
+        if (Math.random() < 0.5) {
+          const wp = this._project(0, WAGON_Z);
+          const q = TOSS_QUOTES[Math.floor(Math.random() * TOSS_QUOTES.length)];
+          this._addPopup(wp.x, wp.y - this._wagonDrawHeight() * 1.12, q, "#7a5426");
+        }
+      }
+      if (this.toss.t >= TOSS_FOLLOW) this.toss = null;
+    }
+
+    /** Höhe eines geworfenen Fasses über den Schwellen: 1 = Hand des Bäurles, dazu Fortschritt der Flugphase. */
+    _caskFlight(e) {
+      const { landZ } = e.flight;
+      const spans = [[WAGON_Z, landZ], [landZ, landZ + 0.2], [landZ + 0.2, landZ + 0.31]];
+      const phase = spans.findIndex(([, end]) => e.z < end);
+      if (phase < 0) return { phase: 3, u: 1 };
+      const [a, b] = spans[phase];
+      return { phase, u: Math.max(0, (e.z - a) / (b - a)) };
+    }
+
+    /** Aufschlag eines geworfenen Fasses: Poltern und Staub. */
+    _landCask(e) {
+      const { phase } = this._caskFlight(e);
+      if (phase <= e.flight.bounces) return;
+      e.flight.bounces = phase;
+      this.sound.playCaskThud([1, 0.5, 0.25][phase - 1]);
+      if (phase > 2) return;
+      const p = this._project(e.lane, e.z);
+      for (let i = 0; i < 7; i++) {
+        this.particles.push({
+          x: p.x + (Math.random() - 0.5) * 120 * p.scale,
+          y: p.y,
+          vx: (Math.random() - 0.5) * 60,
+          vy: -12 - Math.random() * 20,
+          r: (7 + Math.random() * 7) * p.scale,
+          life: 0.4,
+          maxLife: 0.4,
+          dust: true,
+          color: "rgba(206, 194, 162, 0.72)"
+        });
+      }
     }
 
     triggerGrandma() {
@@ -1975,7 +2061,7 @@
         gm.nextIn -= dt;
         if (gm.nextIn <= 0) {
           // Der Wurf folgt 0,85 s später: nur loslegen, wenn dann kein Hindernis gleichzeitig ankommt
-          if (this._isGapAt(WAGON_Z + 0.02 - this.zSpeed * 0.85, 0.22)) this.triggerGrandma();
+          if (!this._tossWithin(gm.dur) && this._isGapAt(WAGON_Z + 0.02 - this.zSpeed * 0.85, 0.22)) this.triggerGrandma();
           else gm.nextIn = 0.08;
         }
         return;
@@ -2003,7 +2089,7 @@
     }
 
     _updateFarmer(dt) {
-      if (this.grandma.active) return;
+      if (this.grandma.active || this.toss) return;
       const f = this.farmer;
       if (!f.active) {
         f.nextIn -= dt;

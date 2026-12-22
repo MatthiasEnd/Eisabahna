@@ -396,6 +396,11 @@
     DUCK_DURATION: 0.64,
     DUCK_BUFFER_WINDOW: 0.12,
 
+    // Fasswurf des Bäurles: Ausholen vor dem Abwurf, Nachschwung danach (Sekunden)
+    TOSS_WINDUP: 0.8,
+    TOSS_FOLLOW: 0.6,
+
+    TOSS_QUOTES: ["Obacht!", "Hoppla!", "Vorsicht, Fass!", "Weg do!"],
     HIT_QUOTES: ["Määh!", "Autsch!", "Uff!", "Heilandzack!", "Hoppala!"],
     GRANDMA_QUOTES: ["Du Lomp!", "Wart no!", "Sapperlot!", "Saga mol!"],
     ROLLING_PIN_HIT_QUOTES: ["Duck di!", "Aua! Nudelholz!", "Heida Bimbam!"],
