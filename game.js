@@ -37,6 +37,7 @@
 
   const Site = window.EisebahneSite;
   const Spa = window.EisebahneSpa;
+  const Durlesbach = window.EisebahneDurlesbach;
   const Ulm = window.EisebahneUlm;
   // Alles, was fest zur Strecke gehört, in der Reihenfolge einer Runde
   const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
@@ -342,7 +343,8 @@
         world.place({ kind: "ulmChurch", side: 1, S: S + 118, off: 30, size: 1.5, far: 420, reach: 90, clear: 150, wideOnly: true });
         return;
       }
-      if (index > 0) world.place({ kind: "station_shed", side, S, off: 3.4, size: 1, far: 260, reach: 15, clear: 30, flip: side > 0 ? -1 : 1 });
+      if (index === 3) this._placeDurlesbach(S);
+      else if (index > 0) world.place({ kind: "station_shed", side, S, off: 3.4, size: 1, far: 260, reach: 15, clear: 30, flip: side > 0 ? -1 : 1 });
       // Ortsschild immer rechts, links stehen die Telegrafenmasten davor
       world.place({ kind: "sign", side: 1, S: S - 9, off: 0.25, far: 200, reach: 5, clear: 14, name: STATIONS[index].name });
       // In Schtuegert steht der Hauptbahnhof, davor die Großbaustelle „Stuttgart 21“
@@ -352,8 +354,7 @@
       }
       // Hinter den übrigen Stationen liegt jeweils der passende Ort
       if (index === 2) this._placeBiberach(S);
-      const town = { 3: "farm", 4: "villageSpire" }[index];
-      if (town) world.place({ kind: town, side: -side, S: S + 34, off: town === "farm" ? 14 : 24, size: 1.05, far: 290, reach: 60, clear: 40, wideOnly: true });
+      if (index === 4) world.place({ kind: "villageSpire", side: -side, S: S + 34, off: 24, size: 1.05, far: 290, reach: 60, clear: 40, wideOnly: true });
     }
 
     /** Biberach: Die Stadtpfarrkirche St. Martin ragt über die Dächer und wächst während der ganzen Anfahrt. */
@@ -362,6 +363,12 @@
       world.place({ kind: "biberachChurch", side: -1, S: S + 72, off: 15, size: 1, far: 420, reach: 60, clear: 120, wideOnly: true });
       world.place({ kind: "villageOnion", side: -1, S: S + 104, off: 34, size: 1.05, far: 400, reach: 60, clear: 20, wideOnly: true });
       world.place({ kind: "villageSpire", side: 1, S: S + 60, off: 30, size: 0.95, far: 330, reach: 50, clear: 40, wideOnly: true });
+    }
+
+    /** Durlesbach: der kleine Bahnhof links, dahinter in der Ferne das Kloster Reute auf seinem Hügel. */
+    _placeDurlesbach(S) {
+      const { world } = this;
+      world.placeSite({ kind: "valley", side: -1, stop: S + Durlesbach.HOUSE_AT, from: S + Durlesbach.FROM, to: S + Durlesbach.TO, reach: 0, parts: Durlesbach.layout(S, world.view) });
     }
 
     /** Jordanbad: Saunahäuser, Becken und Badegäste auf beiden Seiten des Gleises. */

@@ -16,6 +16,8 @@
   const box = (x, y, z, w, h, l, front, side, top) => ({ type: "box", x, y, z, w, h, l, front, side, top });
   /** Schräge Fläche längs der Strecke zwischen den Kanten low und high, je [x, y]. */
   const sheet = (img, low, high, z, l) => ({ type: "sheet", img, low, high, z, l });
+  /** Dachschräge quer zur Strecke: steigt von low nach high an, je [z, y]. Der linke Bildrand liegt am Gleis wie bei top. */
+  const ramp = (img, x, w, low, high) => ({ type: "ramp", img, x, w, low, high });
   /** Senkrechtes Bild quer zur Strecke, Fuß bei (x, y, z), Mitte bei x. */
   const sprite = (img, x, y, z, h, extra) => ({ type: "sprite", img, x, y, z, h, ...extra });
   /** Latte zwischen zwei Punkten. */
@@ -86,7 +88,9 @@
       if (dist < 120) for (const p of parts) this._ground(p, dist);
       for (const p of parts) {
         if (p.type === "box") this._box(p, dist);
-        else if (p.type === "sheet") this._sheet(p.img, p.low, p.high, dist + p.z, dist + p.z + p.l);
+        else if (p.type === "sheet") this._sheet(p.img, p.low, p.high, dist + p.z, dist + p.z + p.l, p.fine);
+        else if (p.type === "ramp") this._ramp(p, dist);
+        else if (p.type === "glow") this._glow(p, dist, worldTime + item.S);
         else if (p.type === "stick") this._stick(p, dist);
         else if (p.type === "steam") this._steam(p, dist, worldTime + item.S);
         else this._sprite(p, dist, worldTime + item.S);
@@ -269,6 +273,39 @@
       this._reset();
     }
 
+    /** Dachschräge quer zur Strecke. Jede Bildzeile liegt in fester Entfernung, deshalb genügen waagrechte Streifen. */
+    _ramp({ img: key, x, w, low, high }, dist) {
+      const d0 = dist + low[0];
+      const d1 = dist + high[0];
+      if (d0 < NEAR) return;
+      const a = this._at(x, low[1], d0);
+      const b = this._at(x, high[1], d1);
+      const tall = a[1] - b[1];
+      if (tall < 0.4) return; // aus der Nähe verschwindet die Fläche hinter ihrer Traufe
+      const source = this.r.game.images[key];
+      if (!source) return;
+      const wide = w * a[2];
+      const img = this._tex(key, (wide / source.width) * source.height * clamp((tall / wide) * (source.width / source.height) * 1.6, 0.3, 1));
+      const n = clamp(Math.ceil(tall / 5), 1, 48);
+      let far = b;
+      for (let i = 1; i <= n; i++) {
+        const t = i / n; // 0 am First, 1 an der Traufe
+        const cur = this._at(x, high[1] + (low[1] - high[1]) * t, d1 + (d0 - d1) * t);
+        const over = 1 + 0.5 / Math.max(0.5, cur[1] - far[1]);
+        this._patch(img, 0, ((i - 1) / n) * img.height, img.width, img.height / n, far[0], far[1], this.side * w * (far[2] + cur[2]) * 0.5, 0, (cur[0] - far[0]) * over, (cur[1] - far[1]) * over);
+        far = cur;
+      }
+      this._reset();
+    }
+
+    /** Lichtschein einer Lampe, die schon auf die Wand gezeichnet ist. */
+    _glow(p, dist, time) {
+      const d = dist + p.z;
+      if (d < NEAR) return;
+      const [x, y, px] = this._at(p.x, p.y, d);
+      this.r._lampGlow(this.ctx, x, y, p.r * px, time);
+    }
+
     _stick(p, dist) {
       const da = dist + p.a[2];
       const db = dist + p.b[2];
@@ -328,7 +365,7 @@
         if (p.b[1] > 0 || d < NEAR) return;
         const [x, y, px] = this._at(p.b[0], 0, d);
         r._shadow(ctx, x, y, 0.17 * px, Math.max(1, (0.17 * px * v.camH) / d) * 1.3, 0.95);
-      } else if (p.y > 0 || p.type === "sheet" || p.type === "steam") {
+      } else if (p.y > 0 || ["sheet", "steam", "ramp", "glow"].includes(p.type)) {
         return;
       } else if (p.type === "sprite") {
         const d = dist + p.z;
@@ -356,5 +393,5 @@
     }
   }
 
-  window.EisebahneProps = { KINDS, box, sheet, sprite, stick, make, PropPainter };
+  window.EisebahneProps = { KINDS, box, sheet, ramp, sprite, stick, make, PropPainter };
 })();

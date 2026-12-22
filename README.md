@@ -35,6 +35,7 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Räumliche Körper ([props.js](props.js)):** Kisten, Balkenstapel, Stahlträger, Absperrungen und die Bahnhöfe von Stuttgart und Ulm sind keine flachen Bilder, sondern Quader und Flächen, die Punkt für Punkt durch die Kamera gerechnet werden. Deshalb stehen sie aus jeder Entfernung fest auf dem Boden und drehen beim Vorbeifahren ihre Seite ins Bild
 - **Hauptbahnhof Ulm ([station.js](station.js)):** Empfangsgebäude aus Sandstein, zwei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster
 - **Biberach und das Jordanbad ([spa.js](spa.js)):** Hinter dem Bahnhof *Biberach* ragt die Stadtpfarrkirche St. Martin auf. Gut zehn Sekunden später fährt der Zug mitten durch die Saunalandschaft des Jordanbads, mit Saunahäusern, dampfenden Becken, Badegästen auf dem Holzdeck und einem Bademeister, der sein Handtuch schwingt
+- **Durlesbach und das Kloster Reute ([durlesbach.js](durlesbach.js)):** Der kleine Bahnhof steht als räumlicher Bau links am Gleis, mit Laubengang, Schindelgiebel und rauchendem Schornstein. Schon lange vorher liegt das Kloster Reute auf seinem Hügel in der Ferne und wächst während der Anfahrt
 - **Weite Fahrt über die Schwäbische Alb:** Am Horizont steht durchgehend der Albtrauf mit seinen weißen Felsen. Davor liegen weite Felder, Wacholderheiden mit Schafherden und Kalkfelsen, Streuobstwiesen und einzelne Waldstücke. Zwischen zwei Bahnhöfen fährt man fast 600 m, am Anfang gut eine Minute lang. Was wie oft an der Strecke steht, regeln die `REGIONS` in [world.js](world.js), die Länge einer Runde `LAP_DISTANCE` in [config.js](config.js)
 - **Nebel vor Ulm ([mist.js](mist.js)):** Kurz vor *Ulm* zieht Nebel über den Wiesen auf, nur das Münster ragt als Schatten heraus, und direkt vor dem Bahnhof lichtet er sich wieder. Er liegt in echten Bänken auf der Strecke und lässt die Hindernisse nahe am Zug immer frei
 - **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Meckebeure*, Dämmerung auf dem Rückweg
@@ -84,6 +85,12 @@ Die Biberacher Kirche, die Saunahäuser, die Badegäste und das Zubehör des Jor
 python3 scripts/build_spa.py
 ```
 
+Wände und Dächer des Bahnhofs Durlesbach und die Gebäudegruppen des Klosters Reute entstehen mit `scripts/build_durlesbach.py` aus `durlesbach_station.png` und `durlesbach_church.png`. Die Maße des Klosters landen in `durlesbach-parts.js`:
+
+```bash
+python3 scripts/build_durlesbach.py
+```
+
 Die Flächen der räumlichen Körper, der Ulmer Bahnhof und die Alb kommen ohne Vorlagen aus. Sie werden mit dem kleinen Zeichenkasten `scripts/ink.py` gezeichnet oder aus vorhandenen Bildern zusammengesetzt:
 
 ```bash
@@ -106,6 +113,8 @@ python3 scripts/build_alb.py
 ├── site.js          # Großbaustelle Stuttgart 21: Aufstellplan & bewegte Teile
 ├── spa-parts.js     # Maße von Kirche, Saunahäusern & Badegästen (erzeugt)
 ├── spa.js           # Jordanbad: Aufstellplan, wedelnder Bademeister & Dampf
+├── durlesbach-parts.js # Maße der Klostergebäude (erzeugt)
+├── durlesbach.js    # Bahnhof Durlesbach & Kloster Reute auf seinem Hügel
 ├── mist.js          # Nebelbänke vor Ulm
 ├── ground.js        # Bodenebene (WebGL-Shader mit 2D-Ersatz)
 ├── sprites.js       # Verkleinerte, dunstige Fassungen der Sprites

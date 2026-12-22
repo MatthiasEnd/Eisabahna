@@ -72,6 +72,7 @@
   // Durlesbach 0.6, Meckebeure 0.8). Alle Werte sind Wahrscheinlichkeiten je Streckenstück und Seite:
   // near: Baum in Gleisnähe, orchard: Streuobst, hay: Garben, heath: Wacholderheide, sheep: Schafherde,
   // hedge: Feldhecke, grove: Baumgruppe in der Ferne, forest: Waldrand, village: Dorf oder Hof, alb: Albberg.
+  // open: Auf dieser Seite (-1 links, 1 rechts) steht nichts Hohes, damit ein Wahrzeichen in der Ferne frei zu sehen ist.
   // Weite entsteht vor allem durch das, was fehlt: Der Blick soll meistens bis zum Albtrauf reichen.
   const BASE = { near: 0.14, orchard: 0.05, hay: 0.12, heath: 0, sheep: 0.04, hedge: 0.1, grove: 0.3, forest: 0.16, village: 0.1, alb: 0.3 };
   const MIXED = ["treeOak", "treeBirch", "treeApple"];
@@ -89,9 +90,12 @@
     { at: 0.345, trees: ["pine", "treeBirch", "treeOak"], near: 0.22, forest: 0.42, grove: 0.4, hills: ["hillForest", "hillFields"] },
     // Hinter Biberach: Oberschwaben mit weiten Feldern, dann Tannenwald im Tal von Durlesbach
     { at: 0.425, trees: ["treeOak", "treeBirch"], near: 0.06, hay: 0.3, sheep: 0.08, hills: ["hillFields"], village: 0.12, alb: 0.2 },
-    { at: 0.54, trees: ["pine", "pine", "treeBirch"], near: 0.35, forest: 0.55, grove: 0.45, hay: 0.04, hills: ["hillForest"], alb: 0.35 },
+    // Links bleibt der Blick frei auf das Kloster Reute
+    { at: 0.49, trees: ["treeOak", "treeBirch"], near: 0.06, hay: 0.3, sheep: 0.12, hills: ["hillFields"], alb: 0.2, open: -1 },
+    { at: 0.54, trees: ["pine", "pine", "treeBirch"], near: 0.35, forest: 0.55, grove: 0.45, hay: 0.1, sheep: 0.12, hills: ["hillForest"], alb: 0.35, open: -1 },
     // Hinter Durlesbach: aus dem Tal hinaus in die Felder, dann Obst bis zum Horizont rund um Meckebeure
-    { at: 0.63, trees: MIXED, near: 0.12, orchard: 0.2, hay: 0.2, hills: ["hillFields", "hillForest"] },
+    { at: 0.63, trees: MIXED, near: 0.12, orchard: 0.2, hay: 0.2, hills: ["hillFields", "hillForest"], open: -1 },
+    { at: 0.665, trees: MIXED, near: 0.12, orchard: 0.2, hay: 0.2, hills: ["hillFields", "hillForest"] },
     { at: 0.72, trees: ["treeApple", "treeApple", "treeOak"], near: 0.2, orchard: 0.45, hills: ["hillFields", "hillForest"], alb: 0.2 },
     // Zurück über die Alb: Heide, offene Felder, zum Schluss wieder Weinberge
     { at: 0.83, trees: ["treeOak", "pine"], near: 0.04, heath: 0.7, sheep: 0.3, hay: 0, hedge: 0, forest: 0.1, village: 0.04, hills: ["hillFields", "hillForest"], alb: 0.5 },
@@ -100,7 +104,7 @@
   ].map((region) => ({ ...BASE, ...region }));
 
   // Reine Gelände in der Liste der Bauwerke: Ihre Bauteile stehen als eigene Einträge daneben
-  const GROUNDS = ["site", "yard", "spa"];
+  const GROUNDS = ["site", "yard", "spa", "valley"];
 
   const CHUNK_M = 24;
   const HILL_CHUNK_M = 90;
@@ -320,8 +324,10 @@
     }
 
     /** Auf dem Baufeld wächst nichts mehr außer ein paar zähen Grasbüscheln. Die Telegrafenmasten bleiben. */
-    _isDugUp({ kind, S, off, phase }) {
+    _isDugUp(item) {
+      const { kind, S, off, phase } = item;
       if (this._inYard(S, off)) return true;
+      if (kind !== "pole" && this.structures.some((s) => s.kind === "valley" && item.side === s.side && S > s.stop - 3 && S < s.stop + 24 && off < 16)) return true; // Bahnhof Durlesbach
       if (kind === "pole" || (kind === "grassTuft" && phase < 2)) return false;
       return this.structures.some((s) => (s.kind === "site" || s.kind === "spa") && S > s.from && S < s.to && off < s.reach);
     }
@@ -366,6 +372,7 @@
         const add = (kind, S, off, size = 1) => {
           const spec = SPECS[kind];
           if (this._isReserved(side, S, off, spec.wide)) return;
+          if (region.open === side && spec.h > 2.4) return;
           const item = { kind, S, side, off, size, flip: rnd() < 0.5 ? -1 : 1, phase: rnd() * Math.PI * 2 };
           if (!this._isDugUp(item)) items.push(item);
         };
@@ -438,6 +445,7 @@
       const alb = ["albCastle", "albCliff", "albRidge", "albRound"];
       for (const side of [-1, 1]) {
         const rnd = seeded(this.seed * 613 + index * 389 + (side > 0 ? 71 : 29));
+        if (region.open === side) continue;
         const add = (kind, off, size) => items.push({ kind, S: S0 + rnd() * HILL_CHUNK_M, side, off, size, flip: rnd() < 0.5 ? -1 : 1, phase: 0 });
         // Vorne flache Bodenwellen mit Feldern, weit dahinter einzelne Albberge
         if (rnd() < 0.75) add(region.hills[Math.floor(rnd() * region.hills.length)], 85 + rnd() * 130, 0.75 + rnd() * 0.5);
@@ -461,9 +469,9 @@
       this._clearChunks();
     }
 
-    /** Großbaustelle (site) oder Badegarten (spa): ein Gelände ohne wilden Bewuchs und Brücken, darauf viele einzelne Bauteile. */
-    placeSite({ kind = "site", from, to, reach, parts }) {
-      const site = { kind, S: from, from, to, reach };
+    /** Großbaustelle (site), Badegarten (spa) oder das offene Tal von Durlesbach (valley): ein Gelände ohne wilden Bewuchs und Brücken, darauf viele einzelne Bauteile. */
+    placeSite({ kind = "site", from, to, reach, parts, ...extra }) {
+      const site = { kind, S: from, from, to, reach, ...extra };
       this.structures = this.structures.filter((s) => s.kind !== "bridge" || !this._siteTouches(site, s.S));
       this.structures.push(site, ...parts.map((part) => ({ ...part, onSite: true })));
       this._clearChunks();

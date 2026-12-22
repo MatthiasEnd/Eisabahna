@@ -300,7 +300,7 @@
       for (const s of world.structures) {
         if (GROUNDS.includes(s.kind)) continue; // nur das Gelände, die Bauteile stehen einzeln in der Liste
         const d = (s.to || s.S) - cam; // lange Körper zählen ab ihrem fernen Ende, sonst verdecken sie Dinge neben sich
-        if (d < (s.kind === "bridge" ? 2 - BRIDGE_SHADOW_M : 1.6) || d > FAR_M) continue;
+        if (d < (s.kind === "bridge" ? 2 - BRIDGE_SHADOW_M : 1.6) || d > Math.max(FAR_M, s.far || 0)) continue;
         this._push(s.kind === "bridge" ? "_drawBridge" : "_drawStructure", d, s, null, 0);
       }
       for (const e of g.entities) {
@@ -485,20 +485,22 @@
 
       const spec = SPECS[item.kind];
       const size = item.size || 1;
-      const x = item.side * (world.view.edgeM + item.off * world.view.spread + spec.w * size * 0.5);
+      // x: fester Abstand der Bildmitte vom Gleis, für Gruppen, die auf jedem Bildschirm zusammenbleiben müssen
+      const x = item.side * (item.x ?? world.view.edgeM + item.off * world.view.spread + spec.w * size * 0.5);
       const p = world.project(x, d);
       const h = spec.h * size * p.px;
       const w = spec.w * size * p.px;
       if (p.x + w < 0 || p.x - w > world.view.w) return;
-      const img = this.bank.get(spec.img, spec.src, h * g.dpr, this.bank.fogAt(d));
+      const sight = d * (item.haze ?? 1); // haze < 1: Wahrzeichen, die auch weit weg klar zu sehen sein sollen
+      const img = this.bank.get(spec.img, spec.src, h * g.dpr, this.bank.fogAt(sight));
       if (!img) return;
       ctx.globalAlpha = alpha;
-      if (spec.shadow) this._shadow(ctx, p.x, p.y, w * 0.56, Math.max(1, (w * 0.4 * world.view.camH) / d), 0.7);
+      if (spec.shadow) this._shadow(ctx, p.x, p.y - (item.y || 0) * p.px, w * 0.56, Math.max(1, (w * 0.4 * world.view.camH) / d), 0.7);
       ctx.save();
       ctx.translate(p.x, p.y + (spec.foot || 0) * h - (item.y || 0) * p.px); // foot: Schattenstreifen unterhalb der Bodenlinie
       if (item.flip < 0) ctx.scale(-1, 1);
       if (item.onSite) {
-        const part = (key, height) => this._img(key, height, d);
+        const part = (key, height) => this._img(key, height, sight);
         Site.drawBehind(ctx, spec, item, w, h, g.worldTime, part);
         ctx.drawImage(img, -w * 0.5, -h, w, h);
         (spec.drawFront || Site.drawFront)(ctx, spec, item, w, h, g.worldTime, part, g.images.smoke, this.light.dusk);
