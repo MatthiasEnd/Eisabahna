@@ -16,8 +16,9 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [x] **Weite Alb**: Durchgehender Albtrauf am Horizont, Wacholderheide mit Schafen und Kalkfelsen, viel freier Blick (`REGIONS` in `world.js`).
 - [x] **Hauptbahnhof Ulm**: Empfangsgebäude, Bahnsteige und Halle als räumliche Körper (`station.js`).
 - [x] **Nebel vor Ulm**: Zieht auf und lichtet sich kurz vor dem Bahnhof (`mist.js`).
+- [x] **Biberach und Jordanbad**: Stadtpfarrkirche St. Martin am Bahnhof, kurz danach die Fahrt durch die Saunalandschaft (`spa.js`).
 - [ ] **Eigene Bahnhöfe auch für die übrigen Orte**: *Biberach*, *Meckebeure* und *Durlesbach* teilen sich noch das kleine Fachwerkhaus.
-- [ ] **Weitere Horizont-Wahrzeichen**: Z. B. oberschwäbische Fachwerk-Silhouette bei *Biberach*, Bodensee-Ausblick Richtung *Durlesbach*.
+- [ ] **Weitere Horizont-Wahrzeichen**: Z. B. Bodensee-Ausblick Richtung *Durlesbach*.
 - [ ] **Kurze Tunnel-Passagen**: Beim Einfahren in einen Tunnel kurzes Abdunkeln der Szene mit warmem Laternenlicht am Waggonheck und anschließendem Hellwerden.
 - [ ] **Spürbarere Beschleunigung**: Bei steigendem Tempo dichterer Dampf, leichte Funken aus dem Schornstein und dezentes Seil-Rucken bei Treffern.
 

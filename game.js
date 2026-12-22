@@ -36,6 +36,7 @@
   } = CFG;
 
   const Site = window.EisebahneSite;
+  const Spa = window.EisebahneSpa;
   const Ulm = window.EisebahneUlm;
   // Alles, was fest zur Strecke gehört, in der Reihenfolge einer Runde
   const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
@@ -350,8 +351,22 @@
         world.placeSite({ from: S0 + Site.FROM, to: S0 + Site.TO, reach: Site.REACH, parts: Site.layout(S0, world.view.spread < 0.7) });
       }
       // Hinter den übrigen Stationen liegt jeweils der passende Ort
-      const town = { 2: "villageOnion", 3: "villageSpire", 4: "farm" }[index];
+      if (index === 2) this._placeBiberach(S);
+      const town = { 3: "villageSpire", 4: "farm" }[index];
       if (town) world.place({ kind: town, side: -side, S: S + 34, off: town === "farm" ? 14 : 24, size: 1.05, far: 290, reach: 60, clear: 40, wideOnly: true });
+    }
+
+    /** Biberach: Die Stadtpfarrkirche St. Martin ragt über die Dächer und wächst während der ganzen Anfahrt. */
+    _placeBiberach(S) {
+      const { world } = this;
+      world.place({ kind: "biberachChurch", side: -1, S: S + 72, off: 15, size: 1, far: 420, reach: 60, clear: 120, wideOnly: true });
+      world.place({ kind: "villageOnion", side: -1, S: S + 104, off: 34, size: 1.05, far: 400, reach: 60, clear: 20, wideOnly: true });
+      world.place({ kind: "villageSpire", side: 1, S: S + 60, off: 30, size: 0.95, far: 330, reach: 50, clear: 40, wideOnly: true });
+    }
+
+    /** Jordanbad: Saunahäuser, Becken und Badegäste auf beiden Seiten des Gleises. */
+    _placeSpa(S) {
+      this.world.placeSite({ kind: "spa", from: S + Spa.FROM, to: S + Spa.TO, reach: Spa.REACH, parts: Spa.layout(S) });
     }
 
     /** Windräder stehen frei in den Feldern, nur direkt an ihrem Fuß wächst nichts. */
@@ -365,10 +380,11 @@
     _planRoute() {
       for (;;) {
         const { lap, index } = this.nextStop;
-        const { progress, station, turbines } = ROUTE[index];
+        const { progress, station, turbines, spa } = ROUTE[index];
         const ahead = this._metersUntil((lap + progress) * LAP_DISTANCE) + 16;
         if (ahead > 520) return;
         if (turbines) this._placeTurbines(turbines, this.world.S + ahead);
+        else if (spa) this._placeSpa(this.world.S + ahead);
         else this._placeStation(station, this.world.S + ahead);
         this.nextStop = index + 1 < ROUTE.length ? { lap, index: index + 1 } : { lap: lap + 1, index: 0 };
       }

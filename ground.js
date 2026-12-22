@@ -53,7 +53,7 @@
     varying float vCenter;
     uniform vec2 uSize;
     uniform float uDpr, uFocal, uCamH, uS, uEdge, uGauge, uSleeper, uSpread, uBlur, uTime;
-    uniform vec3 uHaze, uSite; // uSite: Baufeld von/bis in m vor der Kamera, seitliche Ausdehnung
+    uniform vec3 uHaze, uSpa, uSite; // uSite: Baufeld von/bis in m vor der Kamera, seitliche Ausdehnung
     uniform sampler2D uGrass, uStones, uTies, uGrassSoft, uStonesSoft, uTiesSoft, uFields;
 
     const float PI2 = 6.2831853;
@@ -123,6 +123,17 @@
       clay *= 1.0 - 0.18 * smoothstep(0.05, 0.085, -rough) * smoothstep(0.8, 2.0, o);
       clay = mix(clay, vec3(0.66, 0.66, 0.58), puddle * 0.75);
       col = mix(col, clay, dug * 0.94);
+
+      // Badegarten: kurzer Rasen in Mähstreifen, am Damm entlang ein heller Kiesweg
+      float garden = smoothstep(uSpa.x - 1.0, uSpa.x + 1.0, d + rough * 5.0) * (1.0 - smoothstep(uSpa.y - 1.0, uSpa.y + 1.0, d + rough * 5.0));
+      garden *= 1.0 - smoothstep(uSpa.z - 2.0, uSpa.z + 2.0, o + rough * 12.0);
+      float mown = cos(ax * PI2 / 3.2) * (1.0 - smoothstep(0.4, 1.4, fx));
+      vec3 lawn = mix(grass, vec3(0.44, 0.545, 0.30), 0.62) * (1.0 + 0.05 * mown);
+      float walk = abs(o - 2.7 + 0.45 * sin(S * PI2 / 38.4 + side * 2.0)) + rough * 0.5;
+      float gravel = 1.0 - smoothstep(0.85, 1.05 + fx, walk);
+      lawn *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.16 + fx, abs(walk - 1.08)));
+      lawn = mix(lawn, mix(stone * 1.15, vec3(0.90, 0.85, 0.73), 0.45), gravel);
+      col = mix(col, lawn, garden * 0.96);
 
       // Bahndamm: sandige Seitenwege und dunkleres Schotterbett mit unregelmäßigem Rand
       float wob = (wide.g - 0.5) * 0.9 + (grass.g - 0.5) * 0.7;
@@ -230,7 +241,7 @@
       }
       gl.useProgram(prog);
       this.u = {};
-      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze", "uSite"]) {
+      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze", "uSite", "uSpa"]) {
         this.u[name] = gl.getUniformLocation(prog, name);
       }
       UNITS.forEach((key, i) => gl.uniform1i(gl.getUniformLocation(prog, `u${key[0].toUpperCase()}${key.slice(1)}`), i));
@@ -392,8 +403,9 @@
       gl.uniform1f(u.uBlur, Math.min(0.78, world.speed / 15));
       gl.uniform1f(u.uTime, time % 1000);
       gl.uniform3f(u.uHaze, HAZE[0] / 255, HAZE[1] / 255, HAZE[2] / 255);
-      const site = world.site;
-      gl.uniform3f(u.uSite, site ? site.from - cam : -999, site ? site.to - cam : -900, site ? site.reach : 1);
+      for (const [uniform, area] of [[u.uSite, world.site], [u.uSpa, world.spa]]) {
+        gl.uniform3f(uniform, area ? area.from - cam : -999, area ? area.to - cam : -900, area ? area.reach : 1);
+      }
       UNITS.forEach((key, i) => {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, this.textures[key]);
@@ -409,16 +421,15 @@
       else if (frameTime > 1 / 24) this.failed = true;
     }
 
-    /** Lehmboden der Baustelle für den 2D-Ersatz: mehrere Lagen ergeben auch hier weiche Ränder. */
-    _clay2D(ctx, world, edges) {
-      const site = world.site;
+    /** Lehmboden der Baustelle oder Rasen des Badegartens für den 2D-Ersatz: mehrere Lagen ergeben weiche Ränder. */
+    _area2D(ctx, world, edges, site, color, reach) {
       const v = world.view;
       if (!site) return;
       const cam = world.S - GOAT_DIST;
       const near = Math.max(1.6, site.from - cam);
       const far = Math.min(150, site.to - cam);
       if (far <= near) return;
-      ctx.fillStyle = "#a58a66";
+      ctx.fillStyle = color;
       ctx.globalAlpha = 0.3;
       for (const shrink of [0, 3, 6, 9]) {
         const right = [];
@@ -427,7 +438,7 @@
           // Gleiche Schritte im Bild, nicht in Metern
           const d = 1 / lerp(1 / Math.max(near + 1, far - shrink), 1 / near, i / 24);
           const y = (v.focal * v.camH) / d;
-          const [l, r] = edges(v.edgeM + (site.reach - shrink) * v.spread, y, d);
+          const [l, r] = edges(v.edgeM + Math.max(1, reach - shrink) * v.spread, y, d);
           if (i === 0) ctx.moveTo(l, v.horizonY + y);
           else ctx.lineTo(l, v.horizonY + y);
           right.push([r, v.horizonY + y]);
@@ -458,7 +469,8 @@
         const c = v.cx + (world.curveAt(Math.min(d, 400)) - world.camX) * px;
         return [c - halfM * px, c + halfM * px];
       };
-      this._clay2D(ctx, world, edges);
+      this._area2D(ctx, world, edges, world.site, "#a58a66", world.site?.reach);
+      this._area2D(ctx, world, edges, world.spa, "#84985a", world.spa?.reach);
       // Weg und Schotterbett: mehrere Lagen übereinander ergeben weiche Ränder
       const bands = [];
       for (const [half, color] of [[v.edgeM, "#b9a985"], [v.sleeperM + 0.25, "#94866a"]]) {

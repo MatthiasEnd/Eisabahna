@@ -99,6 +99,9 @@
     { at: 0.95, trees: ["treeApple", "treeOak", "treeBirch"], near: 0.24, orchard: 0.25, village: 0.16, hills: ["hillVineyard", "hillVineyard", "hillFields"] }
   ].map((region) => ({ ...BASE, ...region }));
 
+  // Reine Gelände in der Liste der Bauwerke: Ihre Bauteile stehen als eigene Einträge daneben
+  const GROUNDS = ["site", "yard", "spa"];
+
   const CHUNK_M = 24;
   const HILL_CHUNK_M = 90;
   const FAR_M = 430; // Bäume, Hecken, Dörfer
@@ -280,7 +283,7 @@
 
       while (this.nextBridge < cam + FAR_M) {
         const clash = this.structures.some((s) =>
-          s.kind === "site" || s.kind === "yard" ? this._siteTouches(s, this.nextBridge) : !s.onSite && !s.afield && s.kind !== "bridge" && Math.abs(s.S - this.nextBridge) < 26
+          GROUNDS.includes(s.kind) ? this._siteTouches(s, this.nextBridge) : !s.onSite && !s.afield && s.kind !== "bridge" && Math.abs(s.S - this.nextBridge) < 26
         );
         if (clash) {
           this.nextBridge += 30;
@@ -310,7 +313,7 @@
     _isReserved(side, S, off, wide) {
       return this.structures.some((s) => {
         if (s.kind === "bridge") return Math.abs(s.S - S) < 3 && off < 24;
-        if (s.kind === "site" || s.kind === "yard" || s.onSite) return false; // regelt _isDugUp
+        if (GROUNDS.includes(s.kind) || s.onSite) return false; // regelt _isDugUp
         if (s.side !== side || (s.wideOnly && !wide)) return false;
         return S > s.S - s.clear && S < s.S + 7 && off < s.reach;
       });
@@ -320,7 +323,7 @@
     _isDugUp({ kind, S, off, phase }) {
       if (this._inYard(S, off)) return true;
       if (kind === "pole" || (kind === "grassTuft" && phase < 2)) return false;
-      return this.structures.some((s) => s.kind === "site" && S > s.from && S < s.to && off < s.reach);
+      return this.structures.some((s) => (s.kind === "site" || s.kind === "spa") && S > s.from && S < s.to && off < s.reach);
     }
 
     /** Im Bahnhof Ulm stehen Bahnsteige: kein Bewuchs, keine Masten. */
@@ -336,6 +339,11 @@
     /** Baufeld der laufenden oder nächsten Baustelle, für den Lehmboden in ground.js. */
     get site() {
       return this.structures.find((s) => s.kind === "site") || null;
+    }
+
+    /** Badegarten des Jordanbads, für Rasen und Kieswege in ground.js. */
+    get spa() {
+      return this.structures.find((s) => s.kind === "spa") || null;
     }
 
     /** Gelände des nächsten großen Bahnhofs, davor liegt der Nebel aus mist.js. */
@@ -453,9 +461,9 @@
       this._clearChunks();
     }
 
-    /** Großbaustelle: ein Baufeld ohne Bewuchs und Brücken, darauf viele einzelne Bauteile. */
-    placeSite({ from, to, reach, parts }) {
-      const site = { kind: "site", S: from, from, to, reach };
+    /** Großbaustelle (site) oder Badegarten (spa): ein Gelände ohne wilden Bewuchs und Brücken, darauf viele einzelne Bauteile. */
+    placeSite({ kind = "site", from, to, reach, parts }) {
+      const site = { kind, S: from, from, to, reach };
       this.structures = this.structures.filter((s) => s.kind !== "bridge" || !this._siteTouches(site, s.S));
       this.structures.push(site, ...parts.map((part) => ({ ...part, onSite: true })));
       this._clearChunks();
@@ -481,5 +489,5 @@
   }
 
   window.EisebahneWorld = EisebahneWorld;
-  window.EisebahneWorldSpecs = { SPECS, BRIDGE_OPENING, FAR_M, HILL_FAR_M, POLE_GAP_M, TIE_M, smooth, clamp, lerp };
+  window.EisebahneWorldSpecs = { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TIE_M, smooth, clamp, lerp };
 })();
