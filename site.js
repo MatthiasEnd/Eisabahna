@@ -54,7 +54,7 @@
     // Einfahrt, sichtbar ab der zweiten Runde
     ["siteWarn", -13, R, 1.6],
     ["barrierPair", -12, L, 0.9],
-    ["siteGravel", -8, L, 3.4, 1.3],
+    ["siteGravel", -8, L, 1.2, 1.2],
     ["timber", -6, R, 2.6],
     // Rechts: Einfahrt, Bauleitung und Lager
     ["drums", 4.5, R, 4.4],
@@ -73,23 +73,23 @@
     ["crates", 5.2, L, 1.3],
     ["siteBarrow", 15, L, 2.2],
     ["barrierPair", 25.4, L, 0.9],
-    ["siteGravel", 30, L, 9, 1.7],
+    ["siteGravel", 30, L, 10.5, 1.7],
     ["siteLamp", 31.5, L, 1.1, 1, true],
     ["ties", 34.6, L, 1.5],
     ["tiesLow", 37.7, L, 1.7],
     ["barrierPair", 42.4, L, 0.9],
     ["timberCrate", 47, L, 2.4],
-    ["drums", 53, L, 2.4],
+    ["drums", 53, L, 1.4],
     ["crates", 58, L, 1.8],
-    ["siteShed", 63, L, 5.5],
-    ["siteGravel", 62.4, L, 5.2, 0.8],
-    ["siteGravel", 62.5, L, 11.2, 0.75, true],
+    ["siteShed", 63, L, 10.3],
+    ["siteGravel", 62.4, L, 10, 0.8],
+    ["siteGravel", 62.5, L, 16, 0.75, true],
     ["barrierLantern", 66, L, 0.9],
     ["girders", 71, L, 2.2],
-    ["siteGravel", 80, L, 7, 1.7],
+    ["siteGravel", 80, L, 10.5, 1.7],
     ["barrierPair", 86, L, 0.9],
     ["timber", 91, L, 2.4],
-    ["siteRam", 101, L, 7],
+    ["siteRam", 101, L, 10.5],
     ["siteBarrow", 110, L, 1.8],
     // Schweres Gerät
     ["siteCrane", 60, R, 4.5],
@@ -110,7 +110,7 @@
     ["siteTower", 50, R, 24, 1, true],
     ["siteCrane", 88, R, 30, 1.05],
     ["siteRam", 120, R, 28],
-    ["siteCrane", 122, L, 9, 1, true],
+    ["siteCrane", 122, L, 11, 1, true],
     // Die Laterne steht hinter dem Kran, sonst sähe es aus, als trüge sie die Last am Haken
     ["siteLamp", 124.5, L, 1.1, 1, true],
     // Ortsende: Danach beginnt wieder die Landschaft
@@ -120,6 +120,16 @@
   // Im Hochformat ist das Bild schmal: Das große Schild rückt weiter nach hinten, damit man es beim Start ganz lesen kann
   const NARROW_PLAN = PLAN.map((entry) => (entry[0] === "siteGate" ? ["siteGate", 21, R, 1.0, 0.8] : entry));
 
+  // Links der Strecke liegen zwei Gleise zwischen dem Kleinkram am Damm und dem Baufeld, im Hochformat ist nur für eines Platz
+  const SIDINGS = [5.2, 8.3];
+  const CARS = [[96, 0], [104.2, 0], [112.4, 0], [66, 1], [74.2, 1]]; // abgestellte Wagen: [Streckenmeter, Gleis]
+
+  /** Gleise neben der Strecke: Beide Laufspuren zweigen zuerst ab, dann die Nebengleise links. */
+  function tracks(S0, narrow) {
+    const lanes = [L, R].map((side) => ({ side, from: S0 - 120, to: S0 + 190 }));
+    return [...lanes, ...SIDINGS.slice(0, narrow ? 1 : 2).map((off, i) => ({ side: L, off, from: S0 - 86 + i * 8, to: S0 + 158 - i * 4 }))];
+  }
+
   /** Hauptbahnhof und alle Bauteile der Baustelle, deren Startpunkt bei Streckenmeter S0 liegt. */
   function layout(S0, narrow) {
     const works = (narrow ? NARROW_PLAN : PLAN).map(([kind, at, side, off, size = 1, mirrored = false], i) => {
@@ -127,7 +137,9 @@
       const big = SPECS[kind].h * size > 4;
       return { kind, S: S0 + at, side, off, size, flip: mirrored ? -1 : 1, far: big ? 290 : 190, phase: i * 1.7 };
     });
-    return [...Station.layout(S0 + STATION_AT), ...works];
+    // Auf schmalen Bildschirmen stünden die Wagen vor dem Baufeld im Weg
+    const cars = narrow ? [] : CARS.map(([at, track]) => Props.make("parkedCar", S0 + at, L, SIDINGS[track]));
+    return [...Station.layout(S0 + STATION_AT), ...works, ...cars];
   }
 
   // --- Bewegte Teile --------------------------------------------------------------------------------
@@ -255,5 +267,5 @@
     }
   }
 
-  window.EisebahneSite = { FROM, TO, REACH, layout, drawBehind, drawFront, lampGlow };
+  window.EisebahneSite = { FROM, TO, REACH, layout, tracks, drawBehind, drawFront, lampGlow };
 })();

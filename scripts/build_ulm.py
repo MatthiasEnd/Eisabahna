@@ -1,17 +1,18 @@
-"""Bereitet das Ulmer Münster und den Platz davor auf (assets/web/ulm_church.webp, station/square_top.webp, scenery/ulm_row.webp).
+"""Bereitet Ulm auf: Münster, Münsterplatz, Bahnhof, Altstadt und das Stellwerk „UHF“ (assets/web/ulm_church.webp, assets/web/ulm/).
 
 Das Münster ist auf Augenhöhe gezeichnet, seine Unterkante liegt also fast waagrecht. plant() aus build_site.py legt ihm
-einen schmalen Schatten an die Mauern. Das Pflaster zeichnet ink.py, die Häuserzeile am Platz entsteht aus Ziegeln, Putz und Bäumen
-des Spiels.
+einen schmalen Schatten an die Mauern. Das Pflaster zeichnet ink.py. Bahnhof und Altstadt sind genau von vorne gezeichnet
+und werden nur zerlegt, das Stellwerk ist schräg gesehen, seine Wände werden einzeln gerade gerechnet.
+station.js stellt daraus räumliche Körper auf. Wer Maße in Metern ändert, muss sie dort nachziehen.
 
-Vorlage (nicht im Repository, siehe .gitignore): assets/sprites/background/ulm_minster.png
-Aufruf: python3 scripts/build_ulm.py   (benötigt Pillow und NumPy). Die Maße gibt das Skript aus, sie stehen in world.js.
+Vorlagen (nicht im Repository, siehe .gitignore) in assets/sprites/background/: ulm_minster.png, ulm_station_old.png,
+ulm_station_old_2.png, ulm_old_town.png, ulm_uhf.png
+Aufruf: python3 scripts/build_ulm.py   (benötigt Pillow und NumPy)
 """
-import random
-
 from PIL import Image, ImageDraw
 
-from build_scenery import INK, fill_texture, shed_texture, stamp
+from build_durlesbach import SRC, Face, opaque
+from build_meckenbeuren import clip, crisp, tiled
 from build_site import ROOT, Piece, plant, source
 from ink import Sheet
 
@@ -20,8 +21,13 @@ TALL = 50  # Höhe des Münsters im Spiel in Metern
 
 def store(name, im, quality=86):
     path = ROOT / "assets" / "web" / f"{name}.webp"
+    path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path, "WEBP", quality=quality, method=6, alpha_quality=92)
     print(f"{path.relative_to(ROOT)}  {im.width}x{im.height}  {path.stat().st_size // 1024} KB")
+
+
+def save(name, im):
+    store(f"ulm/{name}", im)
 
 
 def minster():
@@ -57,83 +63,75 @@ def square():
     store("station/square_top", s.done().convert("RGB"), 80)
 
 
-def gable_house(rng, ppm, width, floors, timber):
-    """Giebelhaus einer Häuserzeile, gerade von vorn. Maße in Metern, ppm: Pixel je Meter."""
-    s = ppm * 3
-    wall, roof = 3.0 * floors + 0.4, width * rng.uniform(0.62, 0.78)
-    im = Image.new("RGBA", (round((width + 0.8) * s), round((wall + roof + 0.4) * s)))
-    d = ImageDraw.Draw(im)
-    base, left, right = im.height, 0.4 * s, (0.4 + width) * s
-    eave, ridge, mid = base - wall * s, 0.3 * s, im.width / 2
-    plaster = rng.choice([(232, 219, 188), (222, 200, 160), (236, 228, 206), (214, 188, 150), (206, 204, 180), (220, 186, 158)])
-    ink, thin, beam = INK + (255,), max(2, round(0.05 * s)), (104, 74, 48, 255)
-    d.polygon([(left, eave), (mid, ridge), (right, eave), (right, base), (left, base)], fill=plaster + (255,), outline=ink, width=thin)
-
-    def inside(y):
-        """Halbe Giebelbreite auf der Höhe y."""
-        return (right - left) / 2 * min(1, max(0, (y - ridge) / (eave - ridge)))
-
-    def window(x, y, w=0.9, h=1.35):
-        x0, y0, x1, y1 = x - w / 2 * s, y, x + w / 2 * s, y + h * s
-        d.rectangle([x0 - 0.09 * s, y0 - 0.09 * s, x1 + 0.09 * s, y1 + 0.12 * s], fill=(240, 232, 212, 255), outline=ink, width=max(1, thin // 2))
-        d.rectangle([x0, y0, x1, y1], fill=(78, 84, 82, 255))
-        d.line([(x, y0), (x, y1)], fill=(236, 228, 208, 255), width=thin)
-        d.line([(x0, y0 + h * 0.36 * s), (x1, y0 + h * 0.36 * s)], fill=(236, 228, 208, 255), width=thin)
-
-    if timber:
-        wide = round(0.17 * s)
-        for i in range(floors):
-            y = eave + i * 3.0 * s
-            d.line([(left, y), (right, y)], fill=beam, width=wide)
-        for y in (eave - (eave - ridge) * 0.45,):
-            d.line([(mid - inside(y), y), (mid + inside(y), y)], fill=beam, width=wide)
-        foot = base - 3.2 * s
-        for f in (0.01, 0.25, 0.5, 0.75, 0.99):
-            x = left + (right - left) * f
-            d.line([(x, max(eave, ridge)), (x, foot)], fill=beam, width=wide)
-        for i in range(floors - 1):
-            y0, y1 = eave + i * 3.0 * s, eave + (i + 1) * 3.0 * s
-            d.line([(left, y1), (left + (right - left) * 0.12, y0)], fill=beam, width=wide)
-            d.line([(right, y1), (right - (right - left) * 0.12, y0)], fill=beam, width=wide)
-        d.line([(left, foot), (right, foot)], fill=beam, width=wide)
-    for i in range(floors - 1):
-        for f in (0.19, 0.5, 0.81) if width > 6 else (0.28, 0.72):
-            window(left + (right - left) * f, eave + (i * 3.0 + 0.85) * s)
-    window(mid, eave - 1.75 * s, 0.8, 1.1)
-    # Erdgeschoss: Haustür und Fenster
-    door = rng.choice([0.22, 0.5, 0.78])
-    for f in (0.22, 0.5, 0.78):
-        x = left + (right - left) * f
-        if f == door:
-            d.rectangle([x - 0.6 * s, base - 2.3 * s, x + 0.6 * s, base], fill=(92, 62, 42, 255), outline=ink, width=thin)
-        else:
-            window(x, base - 2.3 * s, 1.0, 1.4)
-    tone = rng.choice([(176, 92, 66), (164, 82, 60), (150, 78, 62)])
-    rim = 0.5 * s
-    tiles = shed_texture((55, 40, 172, 120), im.size, tone, 0.45)
-    fill_texture(im, [(0, eave + 0.3 * s), (mid, 0), (im.width, eave + 0.3 * s), (im.width, eave + 0.3 * s + rim * 0.2), (mid, rim * 1.35), (0, eave + 0.3 * s + rim * 0.2)], tiles)
-    d.line([(0, eave + 0.35 * s), (mid, rim * 1.35), (im.width, eave + 0.35 * s)], fill=ink, width=thin)
-    return im.resize((im.width // 3, im.height // 3), Image.LANCZOS)
+# --- Bahnhof ----------------------------------------------------------------------------------------
+# Beide Ansichten sind genau von vorne gezeichnet. Punkte wurden in 1500 px breiten bzw. hohen Fassungen abgelesen.
+def seen(name, longest=1500):
+    im = Image.open(SRC / f"{name}.png").convert("RGBA")
+    k = max(im.size) / longest
+    return lambda x0, y0, x1, y1: im.crop((round(x0 * k), round(y0 * k), round(x1 * k), round(y1 * k)))
 
 
-def row(name, seed, ppm=18, metres=62):
-    """Häuserzeile am Münsterplatz mit Bäumen davor."""
-    rng = random.Random(seed)
-    im = Image.new("RGBA", (round(metres * ppm), round(17 * ppm)))
-    x = 1.0
-    while x < metres - 8:
-        width = rng.uniform(5.6, 8.2)
-        house = gable_house(rng, ppm, width, rng.choice([2, 3, 3]), rng.random() < 0.55)
-        im.alpha_composite(house, (round(x * ppm), im.height - house.height))
-        x += width + 0.15
-    for i in range(7):
-        stamp(im, rng.choice(["tree_oak", "bush_flowers", "bush_flowers"]), rng.uniform(1, metres - 6) * ppm, im.height, rng.uniform(1.6, 3.4) * ppm, rng, (96, 112, 78), 0.12)
-    im = im.crop(im.getchannel("A").getbbox())
-    store(name, im)
-    print(f"  src [0, 0, {im.width}, {im.height}], h {im.height / ppm:.1f}")
+def station():
+    long = seen("ulm_station_old")
+    end = seen("ulm_station_old_2")
+    # Gleisseite: Ecke, Flügel, Mittelbau, Flügel, Ecke. Traufe bei 416, Mittelbau bei 332, Boden bei 677
+    save("wing_near", crisp(opaque(long(60, 414, 597, 677))))
+    save("wing_far", crisp(opaque(long(903, 414, 1443, 677))))
+    save("middle", crisp(opaque(long(597, 331, 903, 677))))
+    save("roof_wing", crisp(opaque(long(264, 360, 594, 417))))
+    save("roof_middle", crisp(long(588, 244, 912, 332)))
+    wall_end = end(125, 248, 1001, 1391)
+    save("gable", crisp(wall_end.resize((wall_end.width * 6 // 10, wall_end.height * 6 // 10), Image.LANCZOS)))
+    save("flank", crisp(tiled(opaque(end(424, 700, 492, 868)), 470, 575)))
+    save("roof_hip", crisp(clip(tiled(opaque(long(345, 376, 412, 404)), 560, 200), [(0, 1), (0.36, 0), (0.64, 0), (1, 1)])))
+    save("chimney", crisp(long(459, 331, 477, 380)))
+    save("chimney_tall", crisp(long(878, 274, 897, 321)))
+
+
+def old_town():
+    """Häuserzeile am Münsterplatz, auch sie genau von vorne gezeichnet."""
+    row = seen("ulm_old_town")(40, 156, 1460, 706)
+    row = row.convert("RGBa").resize((round(row.width * 0.62), round(row.height * 0.62)), Image.LANCZOS).convert("RGBA")
+    save("old_town", crisp(row))
+
+
+# --- Stellwerk „UHF“ ----------------------------------------------------------------------------------
+class Tower(Face):
+    source = SRC / "ulm_uhf.png"
+
+
+def wall(corners, w, h):
+    """Rechnet eine schräg gesehene Wand gerade. corners: links oben, rechts oben, rechts unten, links unten."""
+    k = 2304 / 1500
+    face = Tower([(0, h), (w, h), (w, 0), (0, 0)], [(x * k, y * k) for x, y in corners])
+    return face.flat(0, w, 0, h, ppm=48)
+
+
+def signal_box():
+    save("uhf_front", crisp(opaque(wall([(278, 588), (804, 549), (804, 1007), (278, 971)], 10, 6.0))))
+    save("uhf_side", crisp(opaque(wall([(805, 549), (1092, 579), (1092, 965), (805, 1007)], 7.6, 6.0))))
+    save("uhf_cab_front", crisp(wall([(135, 257), (828, 116), (828, 539), (135, 596)], 12.6, 5.4)))
+    save("uhf_cab_side", crisp(opaque(wall([(828, 120), (1166, 246), (1166, 582), (828, 539)], 9.4, 5.4))))
+    stairs = opaque(wall([(1196, 244), (1272, 304), (1272, 949), (1196, 969)], 3.6, 11.6))
+    # Die Uhr hängt vor der Wand: Ziegel darüber, sie selbst kommt als eigenes Bild
+    stairs.paste(stairs.crop((95, 310, 173, 420)), (95, 70))
+    save("uhf_stairs_side", crisp(stairs))
+    k = 2304 / 1500
+    dial = Image.open(SRC / "ulm_uhf.png").convert("RGBA").crop(tuple(round(v * k) for v in (1257, 394, 1281, 474))).resize((240, 240), Image.LANCZOS)
+    round_shape = Image.new("L", (960, 960), 0)
+    ImageDraw.Draw(round_shape).ellipse((8, 8, 952, 952), fill=255)
+    dial = opaque(dial).convert("RGBA")
+    dial.putalpha(round_shape.resize(dial.size, Image.LANCZOS))
+    save("uhf_clock", dial.resize((120, 120), Image.LANCZOS))
+    bricks = opaque(wall([(1100, 605), (1192, 596), (1192, 940), (1100, 936)], 2.4, 5.2))
+    save("uhf_stairs_front", crisp(tiled(bricks, bricks.width, round(11.6 * 48))))
+    # Dachrand und dunkle Untersicht des Kanzelgeschosses
+    save("uhf_under", crisp(tiled(opaque(wall([(330, 470), (440, 456), (440, 560), (330, 570)], 2, 2)), 300, 300).point(lambda v: v * 0.6)))
 
 
 if __name__ == "__main__":
     minster()
     square()
-    row("scenery/ulm_row", 7)
+    station()
+    old_town()
+    signal_box()

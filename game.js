@@ -340,7 +340,7 @@
       const world = this.world;
       if (index === 1) {
         // Ulm hat einen großen Bahnhof. Das Münster steht dahinter und wächst während der ganzen Anfahrt.
-        world.placeYard({ stop: S, from: S + Ulm.FROM, to: S + Ulm.TO, reach: Ulm.REACH, plots: Ulm.PLOTS, parts: Ulm.layout(S) });
+        world.placeYard({ stop: S, from: S + Ulm.FROM, to: S + Ulm.TO, reach: Ulm.REACH, plots: Ulm.PLOTS, tracks: Ulm.TRACKS.map((t) => ({ ...t, from: S + t.from, to: S + t.to })), parts: Ulm.layout(S) });
         return;
       }
       if (index === 2) this._placeBiberach(S);
@@ -353,7 +353,9 @@
       // In Schtuegert steht der Hauptbahnhof, davor die Großbaustelle „Stuttgart 21“
       if (index === 0) {
         const S0 = S - 17;
-        world.placeSite({ from: S0 + Site.FROM, to: S0 + Site.TO, reach: Site.REACH, parts: Site.layout(S0, world.view.spread < 0.7) });
+        const narrow = world.view.spread < 0.7;
+        const tracks = Site.tracks(S0, narrow);
+        world.placeSite({ from: S0 + Site.FROM, to: S0 + Site.TO, reach: Site.REACH, tracks, before: 105, after: 60, end: S0 + 195, parts: Site.layout(S0, narrow) });
       }
     }
 

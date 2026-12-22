@@ -80,7 +80,7 @@
     villageOnion: { img: "villageOnion", src: [17, 50, 1072, 280], h: 16, ax: 0.5, shadow: 0, sway: 0, wide: true },
     // Bild und Maße aus scripts/build_ulm.py
     ulmChurch: { img: "ulmChurch", src: [0, 0, 820, 1083], h: 50.14, foot: 0.0062, ax: 0.5, shadow: 0, sway: 0, wide: true },
-    ulmRow: { img: "ulmRow", src: [0, 0, 1037, 276], h: 15.3, ax: 0.5, shadow: 0, sway: 0, wide: true },
+    ulmOldTown: { img: "ulmOldTown", src: [0, 0, 1577, 611], h: 15.2, ax: 0.5, shadow: 0, sway: 0, wide: true },
     hillFields: { img: "hillFields", src: [55, 44, 1200, 192], h: 9.5, stretch: 1.9, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
     hillVineyard: { img: "hillVineyard", src: [59, 27, 1185, 209], h: 13, stretch: 1.4, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
     hillForest: { img: "hillForest", src: [48, 31, 1208, 205], h: 11, stretch: 1.7, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
@@ -155,6 +155,9 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
+
+  const SWITCH_M = 34; // so lang ist eine Weiche mindestens, weiter außen liegende Gleise zweigen länger ab (auch in ground.js)
+  const TRACK_SPREAD = 0.75;
 
   class EisebahneWorld {
     constructor() {
@@ -382,7 +385,9 @@
       if (this._inYard(S, off)) return true;
       // Münsterplatz in Ulm, Bahnhöfe Biberach, Durlesbach und Meckebeure
       if (this.structures.some((s) => s.plots && !(s.keepPoles && kind === "pole") && s.plots.some(([side, from, to, reach]) => item.side === side && S > s.stop + from && S < s.stop + to && off < reach))) return true;
-      if (kind === "pole" || (kind === "grassTuft" && phase < 2)) return false;
+      if (kind === "pole") return this._poleOnTrack(S);
+      if (this._onTrack(item.side, S, off)) return true;
+      if (kind === "grassTuft" && phase < 2) return false;
       return this.structures.some((s) => (s.kind === "site" || s.kind === "spa") && S > s.from && S < s.to && off < s.reach);
     }
 
@@ -399,6 +404,38 @@
     _siteTouches(site, S) {
       const { before = 8, after = 8 } = site;
       return S > site.from - before && S < site.to + after;
+    }
+
+    /** Gleise neben der Strecke als { x, base, from, to }: Sie zweigen bei from von base ab, liegen bei x (Meter ab Gleismitte) und kehren bei to zurück. */
+    get tracks() {
+      const v = this.view;
+      return this.structures.flatMap((s) => (s.tracks || []).map((t) => {
+        const lane = t.side * v.laneM;
+        return t.off === undefined ? { x: lane, base: 0, from: t.from, to: t.to } : { x: t.side * this.trackOffset(t), base: lane, from: t.from, to: t.to };
+      }));
+    }
+
+    /** Abstand eines Nebengleises von der Gleismitte. Auf schmalen Bildschirmen bleibt zwischen den Gleisen genug Platz. */
+    trackOffset({ off, x = 0 }) {
+      const { edgeM, spread } = this.view;
+      return edgeM + off * (x ? spread : Math.max(spread, TRACK_SPREAD)) + x;
+    }
+
+    /** Seitlicher Ort eines Nebengleises bei Streckenmeter S. */
+    static trackAt({ x, base, from, to }, S) {
+      const lead = Math.max(SWITCH_M, Math.abs(x - base) * 3);
+      return lerp(base, x, smooth(from, from + lead, S) * (1 - smooth(to - lead, to, S)));
+    }
+
+    /** Steht hier ein Telegrafenmast mitten in einer Weiche? */
+    _poleOnTrack(S) {
+      const pole = this.lateral(-1, 1.55, SPECS.pole, 1);
+      return this.tracks.some((t) => S > t.from && S < t.to && Math.abs(EisebahneWorld.trackAt(t, S) - pole) < this.view.sleeperM + 0.5);
+    }
+
+    _onTrack(side, S, off) {
+      const reach = this.view.edgeM + off * this.view.spread;
+      return this.structures.some((s) => (s.tracks || []).some((t) => t.off !== undefined && t.side === side && S > t.from && S < t.to && reach < this.trackOffset(t) + 2.5));
     }
 
     /** Baufeld der laufenden oder nächsten Baustelle, für den Lehmboden in ground.js. */
@@ -535,8 +572,8 @@
     }
 
     /** Großer Bahnhof: ein geräumtes Gelände, darauf viele einzelne Bauteile. */
-    placeYard({ stop, from, to, reach, plots, parts }) {
-      const yard = { kind: "yard", S: from, plots, end: stop + 180, stop, from, to, reach, before: 40, after: 110 }; // keine Brücke vor der Halle und dem Münster
+    placeYard({ stop, from, to, reach, plots, tracks, parts }) {
+      const yard = { kind: "yard", S: from, plots, tracks, end: stop + 180, stop, from, to, reach, before: 115, after: 110 }; // keine Brücke vor der Halle und dem Münster
       this.structures = this.structures.filter((s) => s.kind !== "bridge" || !this._siteTouches(yard, s.S));
       this.structures.push(yard, ...parts.map((part) => ({ ...part, onSite: true })));
       this._clearChunks();
@@ -570,5 +607,5 @@
   }
 
   window.EisebahneWorld = EisebahneWorld;
-  window.EisebahneWorldSpecs = { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TIE_M, TURN_ANGLE, smooth, clamp, lerp };
+  window.EisebahneWorldSpecs = { SPECS, SWITCH_M, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TIE_M, TURN_ANGLE, smooth, clamp, lerp };
 })();

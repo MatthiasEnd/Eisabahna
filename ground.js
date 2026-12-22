@@ -7,7 +7,7 @@
  */
 (function () {
   const { TIE_M, HAZE, CLEAR_M, GOAT_DIST } = window.EisebahneConfig;
-  const { smooth, lerp } = window.EisebahneWorldSpecs;
+  const { smooth, lerp, SWITCH_M } = window.EisebahneWorldSpecs;
 
   // Alle Muster wiederholen sich spätestens nach WRAP_M Metern, damit der Shader mit kleinen Zahlen rechnet
   const WRAP_M = 1152;
@@ -17,6 +17,7 @@
   const ROWS = 80;
   const GRASS_M = 3.6; // Kantenlänge einer Kachel
   const STONES_M = 2.4;
+  const MAX_TRACKS = 6; // Gleise neben der Strecke
   const BLUR_M = 0.17; // Weg während der „Belichtung“ bei voller Fahrt
 
   const FIELD_TYPES = [
@@ -54,6 +55,8 @@
     uniform vec2 uSize;
     uniform float uDpr, uFocal, uCamH, uS, uEdge, uGauge, uSleeper, uSpread, uBlur, uTime;
     uniform vec3 uHaze, uSpa, uSite; // uSite: Baufeld von/bis in m vor der Kamera, seitliche Ausdehnung
+    uniform vec4 uTracks[${MAX_TRACKS}];           // Nebengleise: Lage, Abzweig (m neben der Gleismitte), Anfang, Ende (m vor der Kamera)
+    uniform vec2 uYard;                           // Bereich, in dem es Nebengleise gibt
     uniform sampler2D uGrass, uStones, uTies, uGrassSoft, uStonesSoft, uTiesSoft, uFields;
 
     const float PI2 = 6.2831853;
@@ -138,21 +141,38 @@
       // Bahndamm: sandige Seitenwege und dunkleres Schotterbett mit unregelmäßigem Rand
       float wob = (wide.g - 0.5) * 0.9 + (grass.g - 0.5) * 0.7;
       float path = 1.0 - smoothstep(uEdge - 0.28, uEdge + 0.26 + fx, ax + wob * 0.5);
-      float bed = 1.0 - smoothstep(uSleeper + 0.02, uSleeper + 0.42 + fx, ax + wob * 0.16);
+
+      // Abstand zum nächsten Gleis und zur nächsten Schiene. In Bahnhöfen zweigen über Weichen weitere Gleise ab
+      float rx = X;
+      float r = X - sign(X) * uGauge;
+      if (d > uYard.x && d < uYard.y) {
+        for (int i = 0; i < ${MAX_TRACKS}; i++) {
+          vec4 t = uTracks[i];
+          if (d > t.z && d < t.w) {
+            float lead = max(${SWITCH_M.toFixed(1)}, abs(t.x - t.y) * 3.0);
+            float shift = smoothstep(t.z, t.z + lead, d) * (1.0 - smoothstep(t.w - lead, t.w, d));
+            float q = X - mix(t.y, t.x, shift);
+            float qr = q - sign(q) * uGauge;
+            if (abs(q) < abs(rx)) rx = q;
+            if (abs(qr) < abs(r)) r = qr;
+          }
+        }
+      }
+      float arx = abs(rx);
+      float bed = 1.0 - smoothstep(uSleeper + 0.02, uSleeper + 0.42 + fx, arx + wob * 0.16);
       vec3 sand = mix(stone, vec3(0.77, 0.71, 0.57), 0.40);
       vec3 ballast = stone * vec3(0.84, 0.80, 0.74);
       col = mix(col, sand, path);
-      col *= 1.0 - 0.16 * smoothstep(uSleeper, uSleeper + 0.24, ax) * (1.0 - smoothstep(uSleeper + 0.24, uSleeper + 0.62, ax));
+      col *= 1.0 - 0.16 * smoothstep(uSleeper, uSleeper + 0.24, arx) * (1.0 - smoothstep(uSleeper + 0.24, uSleeper + 0.62, arx));
       col = mix(col, ballast, bed);
 
       // Schwellen liegen als Textur in der Bodenebene
-      vec2 tieUv = vec2(X / (uSleeper * 2.0) + 0.5, -S / ${TIE_M.toFixed(3)});
+      vec2 tieUv = vec2(rx / (uSleeper * 2.0) + 0.5, -S / ${TIE_M.toFixed(3)});
       vec4 tie = mix(texture2D(uTies, tieUv), texture2D(uTiesSoft, tieUv), uBlur);
-      float onTie = 1.0 - smoothstep(uSleeper - fx, uSleeper, ax);
+      float onTie = 1.0 - smoothstep(uSleeper - fx, uSleeper, arx);
       col = mix(col, tie.rgb / max(tie.a, 0.004), tie.a * onTie);
 
       // Schienen: Schatten, dunkle Kontur, Stahl und Glanzkante
-      float r = X - sign(X) * uGauge;
       float ra = abs(r);
       col *= 1.0 - 0.34 * (1.0 - smoothstep(0.03, 0.13 + fx, ra));
       float wDark = max(0.040, fx * 0.9);
@@ -195,6 +215,7 @@
   class GroundPlane {
     constructor() {
       this.fields = fieldTable();
+      this.tracks = new Float32Array(MAX_TRACKS * 4);
       this.canvas = document.createElement("canvas");
       this.failed = false;
       this.maxScale = 1.6; // höchste Auflösung des Bodens in Bildpunkten je CSS-Pixel
@@ -241,7 +262,7 @@
       }
       gl.useProgram(prog);
       this.u = {};
-      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze", "uSite", "uSpa"]) {
+      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze", "uSite", "uSpa", "uTracks", "uYard"]) {
         this.u[name] = gl.getUniformLocation(prog, name);
       }
       UNITS.forEach((key, i) => gl.uniform1i(gl.getUniformLocation(prog, `u${key[0].toUpperCase()}${key.slice(1)}`), i));
@@ -406,6 +427,11 @@
       for (const [uniform, area] of [[u.uSite, world.site], [u.uSpa, world.spa]]) {
         gl.uniform3f(uniform, area ? area.from - cam : -999, area ? area.to - cam : -900, area ? area.reach : 1);
       }
+      const tracks = world.tracks.filter((t) => t.to > cam && t.from < cam + 420).slice(0, MAX_TRACKS);
+      this.tracks.fill(-999);
+      tracks.forEach((t, i) => this.tracks.set([t.x, t.base, t.from - cam, t.to - cam], i * 4));
+      gl.uniform4fv(u.uTracks, this.tracks);
+      gl.uniform2f(u.uYard, Math.min(...tracks.map((t) => t.from - cam), 9999), Math.max(...tracks.map((t) => t.to - cam), -999));
       UNITS.forEach((key, i) => {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, this.textures[key]);
@@ -494,11 +520,28 @@
       }
       ctx.globalAlpha = 1;
 
+      // Nebengleise zuerst, das eigene Gleis liegt obenauf
+      const lines = [...world.tracks.filter((t) => t.to > cam && t.from < cam + 150), null];
+      for (const line of lines) this._rails2D(ctx, world, images, line, strips, height);
+      const fog = ctx.createLinearGradient(0, v.horizonY, 0, v.horizonY + height * 0.14);
+      fog.addColorStop(0, `rgba(${hr}, ${hg}, ${hb}, 1)`);
+      fog.addColorStop(1, `rgba(${hr}, ${hg}, ${hb}, 0)`);
+      ctx.fillStyle = fog;
+      ctx.fillRect(0, v.horizonY, v.w, height * 0.14);
+    }
+
+    /** Schwellen und Schienen eines Gleises für den 2D-Ersatz. line: Nebengleis aus world.tracks, null: das eigene Gleis. */
+    _rails2D(ctx, world, images, line, strips, height) {
+      const v = world.view;
+      const cam = world.S - GOAT_DIST;
+      const at = (d) => (line ? world.constructor.trackAt(line, cam + d) : 0);
+      const on = (d) => !line || (cam + d > line.from && cam + d < line.to);
       const sleeper = images.sleeper;
       const first = Math.ceil((cam + 60) / TIE_M);
       for (let i = first; i * TIE_M > cam + 2.4; i--) {
         const d = i * TIE_M - cam;
-        const p = world.project(0, d);
+        if (!on(d)) continue;
+        const p = world.project(at(d), d);
         const w = v.sleeperM * 2 * p.px;
         const h = Math.max(1.4, ((v.camH * v.focal) / d) * (0.56 / d));
         ctx.globalAlpha = smooth(60, 34, d);
@@ -514,9 +557,10 @@
           for (let i = 0; i <= strips; i++) {
             const y = 8 + (height - 8) * (i / strips) ** 2;
             const d = (v.focal * v.camH) / y;
-            const p = world.project(side * v.gaugeM, d);
+            if (!on(d)) continue;
+            const p = world.project(at(d) + side * v.gaugeM, d);
             const w = Math.max(0.35, half * p.px);
-            if (i === 0) ctx.moveTo(p.x - w, p.y);
+            if (!back.length) ctx.moveTo(p.x - w, p.y);
             else ctx.lineTo(p.x - w, p.y);
             back.push([p.x + w, p.y]);
           }
@@ -525,11 +569,6 @@
           ctx.fill();
         }
       }
-      const fog = ctx.createLinearGradient(0, v.horizonY, 0, v.horizonY + height * 0.14);
-      fog.addColorStop(0, `rgba(${hr}, ${hg}, ${hb}, 1)`);
-      fog.addColorStop(1, `rgba(${hr}, ${hg}, ${hb}, 0)`);
-      ctx.fillStyle = fog;
-      ctx.fillRect(0, v.horizonY, v.w, height * 0.14);
     }
   }
 
