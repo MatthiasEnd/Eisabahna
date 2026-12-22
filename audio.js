@@ -890,6 +890,26 @@
       osc.stop(now + 0.22);
     }
 
+    /** Holzfass schlägt auf den Schwellen auf (strength 0..1). */
+    playCaskThud(strength = 1) {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      for (const [type, from, to, vol, len] of [["sine", 150, 62, 0.34, 0.2], ["triangle", 330, 170, 0.12, 0.09]]) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(from, now);
+        osc.frequency.exponentialRampToValueAtTime(to, now + len);
+        gain.gain.setValueAtTime(vol * strength, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + len);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + len + 0.02);
+      }
+    }
+
     playDuck() {
       this.unlock();
       if (!this.ctx) return;
