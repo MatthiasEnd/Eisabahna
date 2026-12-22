@@ -9,11 +9,14 @@ Standlinien flacher gelegt (shear, squash), und jedes Teil bekommt an seinen Fü
 Maße, Bodenlinie und Ankerpunkte landen in site-parts.js.
 
 Vorlagen (nicht im Repository, siehe .gitignore): assets/sprites/background/construction_small.png,
-construction_mid.png, construction_big.png und stuttgart_21.png
+construction_mid.png, construction_big.png und stuttgart_21.png. Kran und Ramme kommen aus crane.png und steam_pile.png,
+beide auf Augenhöhe gezeichnet. Der Träger am Kranhaken liegt als Zwischenstand in assets/web/site/site_beam.webp.
 
-Aufruf: python3 scripts/build_site.py   (benötigt Pillow und NumPy)
+Aufruf: python3 scripts/build_site.py [ram crane ...]   (benötigt Pillow und NumPy, ohne Namen werden alle Teile gebaut)
 """
 import json
+import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -328,33 +331,38 @@ def build_gate():
 
 
 def build_ram():
-    """Dampframme. Der Rammbär wird ein eigenes Bild, dahinter läuft der Mast weiter."""
-    g = grid(340, 170, 2.0)
-    rig = cut("construction_big", g((528, 85), (590, 52), (625, 46), (665, 58), (694, 80), (692, 130), (742, 660), (724, 660), (701, 520), (701, 1176),
-                                    (742, 1182), (754, 1242), (702, 1290), (702, 1346), (634, 1346), (636, 1318), (480, 1326), (430, 1312), (330, 1290),
-                                    (56, 1232), (52, 1128), (82, 1108), (80, 1030), (182, 1004), (182, 956), (212, 956), (214, 990), (262, 940), (528, 220)))
-    bear_shape = g((636, 424), (680, 426), (683, 462), (700, 474), (702, 553), (712, 562), (706, 628), (692, 632), (696, 712), (650, 716), (624, 697),
-                   (624, 668), (633, 660), (630, 629), (611, 622), (611, 560), (619, 545), (620, 474), (636, 462))
-    bear = cut("construction_big", bear_shape)
-    im = source("construction_big")
-    # Mast von weiter oben und das hintere Bein von weiter unten schließen die Lücke
-    patch = Image.new("RGBA", rig.im.size)
-    mast = im.crop((657, 236, 679, 376))
-    for y in (370, 505):
-        paste(patch, mast, 657 - rig.x, y - rig.y)
-    leg = im.crop((641, 540, 659, 640))
-    for y in (376, 470):
-        paste(patch, leg, 641 - rig.x, y - rig.y)
-    mask = Image.new("L", (rig.im.width * AA, rig.im.height * AA), 0)
-    ImageDraw.Draw(mask).polygon([((x - rig.x) * AA, (y - rig.y) * AA) for x, y in bear_shape], fill=255)
-    mask = mask.resize(rig.im.size, Image.BOX)
-    clear = rig.im.copy()
-    clear.putalpha(ImageChops.multiply(rig.im.getchannel("A"), ImageChops.invert(mask)))
-    patch.putalpha(ImageChops.multiply(patch.getchannel("A"), mask))
-    clear.alpha_composite(patch)
-    marks = {"bear": (bear.x + 2, bear.y + 2), "bearEnd": (bear.x + bear.im.width - 2, bear.y + bear.im.height - 2), "smoke": (438, 650)}
-    save("site_ram", plant(Piece(clear, rig.x, rig.y, marks).shear((362, 34), (690, 0)), 48))
-    save("site_ram_bear", bear)
+    """Dampframme. Der Rammbär wird ein eigenes Bild, dahinter laufen die Führungsschienen weiter.
+
+    Gezeichnet ist er ganz oben. site.js lässt ihn um stroke fallen, bis er den Pfahl trifft, und zieht das Seil nach.
+    """
+    scale = 0.44
+    im = source("steam_pile")
+    g = grid(360, 560, 3.0)
+    shape = g((322, 384), (378, 378), (384, 290), (420, 266), (416, 215), (440, 192), (482, 195), (496, 258), (526, 285), (532, 374), (602, 436), (614, 556), (638, 566), (636, 532),
+              (650, 517), (764, 521), (778, 545), (775, 662), (758, 675), (650, 672), (614, 704), (614, 770), (638, 806), (640, 795), (764, 787), (778, 812), (775, 934), (756, 944),
+              (650, 940), (632, 926), (586, 942), (600, 1008), (650, 1048), (648, 1166), (626, 1183), (344, 1183), (268, 1132), (268, 1008), (314, 1003), (332, 940), (298, 926),
+              (296, 950), (180, 948), (138, 928), (138, 800), (256, 789), (268, 804), (296, 800), (290, 694), (262, 692), (150, 672), (138, 655), (138, 540), (256, 530), (264, 556), (300, 560))
+    bear = cut("steam_pile", shape)
+    mask = Image.new("L", (im.width * AA, im.height * AA), 0)
+    ImageDraw.Draw(mask).polygon([(x * AA, y * AA) for x, y in shape], fill=255)
+    mask = mask.resize(im.size, Image.BOX).filter(ImageFilter.MaxFilter(5))
+    # Hinter dem Bären: die Schienen von weiter unten, oben dazu die schräge Strebe
+    patch = Image.new("RGBA", im.size)
+    for y in (962 - 170, 962 - 340):
+        paste(patch, im.crop((360, 962, 700, 1132)), 360, y)
+    brace = im.crop((455 + 37, 610 - 65, 487 + 37, 725 - 65))
+    base = Image.new("RGBA", im.size)
+    paste(base, brace, 455, 610)
+    base.alpha_composite(patch)
+    clear = im.copy()
+    clear.putalpha(ImageChops.multiply(im.getchannel("A"), ImageChops.invert(mask)))
+    base.putalpha(ImageChops.multiply(base.getchannel("A"), mask))
+    clear.alpha_composite(base)
+    marks = {"bear": (bear.x + 2, bear.y + 2), "bearEnd": (bear.x + bear.im.width - 2, bear.y + bear.im.height - 2), "rope": (513, 628), "smoke": (1326, 1262)}
+    save("site_ram", plant(Piece(clear, 0, 0, marks), 159, mud=1.4), scale)
+    save("site_ram_bear", bear, scale)
+    tall = PARTS["siteRam"]["px"][1] / scale
+    PARTS["siteRam"]["stroke"] = round((1246 - 954) / tall, 4)  # von der Unterkante des Bären bis auf den Pfahl
 
 
 def build_tower():
@@ -382,25 +390,26 @@ def build_shed():
 
 
 def build_crane():
-    """Dampfkran. Seile, Haken und Träger hängen als eigenes Bild an der Auslegerspitze und schwingen."""
-    h = grid(1280, 60, 2.4)
-    g = grid(1590, 400, 2.6)
-    load_shape = h((330, 128), (386, 158), (398, 158), (398, 600), (414, 640), (398, 735), (402, 800), (520, 960), (662, 956), (662, 1040), (125, 1132), (45, 1118), (45, 1036),
-                   (195, 1012), (330, 815), (330, 735), (314, 650), (326, 610))
-    crane = cut(
-        "construction_big",
-        h((318, 95), (340, 45), (375, 34), (430, 50), (440, 90), (768, 340), (768, 900), (750, 900), (392, 190), (384, 170), (340, 148))
-        + [],
-        [(1440, 95), (1600, 190), (1810, 350), (1905, 480), (1905, 398), (1938, 398), (1938, 490), (1986, 512), (1986, 632), (1950, 648), (2011, 652), (2011, 674)]
-        + g((1035, 752), (920, 803), (785, 853), (715, 884), (650, 914), (495, 973), (330, 968), (28, 912), (28, 872), (192, 800), (192, 762), (212, 722), (226, 672), (292, 648), (296, 560), (236, 420), (0, 36)),
-        holes=[load_shape],
-    )
-    load = cut("construction_big", load_shape)
-    # Umlenkrolle liegt vor den Seilen: Die Last hängt leicht unter ihr
-    crane.marks = {"pivot": (1431, 112), "smoke": (1921, 402)}
-    load.marks = {"pivot": (1431, 112)}
-    save("site_crane", plant(crane.shear((1905, 0), (2015, 34)), 41, span=(1590, 2020)))
-    save("site_crane_load", load)
+    """Dampfkran auf einem kurzen Gleisstück. Kette, Haken und Träger hängen als eigenes Bild an der Auslegerspitze und schwingen."""
+    scale, ppm = 0.5, 125
+    g = grid(60, 80, 1.0)
+    chain = [g((86, 118), (112, 124), (112, 560), (86, 560)), g((168, 194), (196, 206), (196, 566), (168, 566)), g((74, 545), (200, 545), (200, 775), (74, 775))]
+    crane = Piece(source("crane").copy(), 0, 0, {"pivot": (207, 155), "smoke": (1790, 655)})
+    hole = cut("crane", *chain)
+    empty = Image.new("L", crane.im.size, 0)
+    empty.paste(hole.im.getchannel("A"), (hole.x, hole.y))
+    crane.im.putalpha(ImageChops.subtract(crane.im.getchannel("A"), empty))
+    # Träger samt Schlinge aus dem alten Baustellenbild, er hängt am neuen Haken
+    beam = Image.open(ROOT / "assets/web/site/site_beam.webp").convert("RGBA")
+    beam = beam.resize((round(4.3 * ppm), round(beam.height / beam.width * 4.3 * ppm)), Image.LANCZOS)
+    load = hole.expand(left=300, right=300, bottom=beam.height)
+    paste(load.im, beam, round(199 - 0.515 * beam.width - load.x), 806 - load.y)
+    load.im.alpha_composite(hole.im, (hole.x - load.x, hole.y - load.y))
+    load.marks = {"pivot": (207, 155)}
+    load.ppm, load.ground = ppm, load.y
+    save("site_crane", plant(crane, ppm, mud=1.2), scale)
+    save("site_crane_load", load, scale)
+    del PARTS["siteCraneLoad"]["foot"]
 
 
 def build_hut():
@@ -499,15 +508,17 @@ def build_exit():
     save("site_exit", plant(sign, 560, mud=0, contact=0.3), 760 / 1960)
 
 
+def read_data():
+    """Maße der Teile, die dieser Lauf nicht neu baut."""
+    for key, part in re.findall(r"^  (\w+): (\{.*?\}),?$", DATA.read_text(encoding="utf-8"), re.M):
+        PARTS[key] = json.loads(part)
+
+
 if __name__ == "__main__":
-    GRAVEL = gravel()
-    build_gate()
-    build_ram()
-    build_tower()
-    build_shed()
-    build_crane()
-    build_hut()
-    build_stores()
-    build_near()
-    build_exit()
+    names = sys.argv[1:] or ["gate", "ram", "tower", "shed", "crane", "hut", "stores", "near", "exit"]
+    read_data()
+    if set(names) - {"ram", "crane"}:
+        GRAVEL = gravel()
+    for name in names:
+        globals()[f"build_{name}"]()
     write_data()

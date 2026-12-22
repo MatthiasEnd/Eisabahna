@@ -69,7 +69,6 @@
     meadowMound: { img: "meadowMound", src: [1, 1, 418, 199], h: 0.62, ax: 0.5, shadow: 0, sway: 0 },
     hay: { img: "hay", src: [73, 28, 239, 331], h: 1.5, ax: 0.49, shadow: 0.5, sway: 0 },
     pole: { img: "pole", src: [1, 1, 189, 449], h: 5.8, ax: 0.5, shadow: 0.27, sway: 0 },
-    station_shed: { img: "station_shed", src: [1, 2, 516, 334], h: 5.4, ax: 0.5, shadow: 0.5, sway: 0 },
     hedge: { img: "hedge", src: [14, 11, 886, 159], h: 3.0, ax: 0.5, shadow: 0, sway: 0, wide: true },
     juniper: { img: "juniper", src: [0, 0, 179, 470], h: 3.4, ax: 0.5, shadow: 0.55, sway: 0.006 },
     rockA: { img: "rockA", src: [0, 0, 616, 330], h: 3.6, ax: 0.5, shadow: 0, sway: 0 },
@@ -79,7 +78,9 @@
     forestPine: { img: "forestPine", src: [31, 32, 1133, 298], h: 12.5, ax: 0.5, shadow: 0, sway: 0, wide: true },
     villageSpire: { img: "villageSpire", src: [0, 13, 1028, 317], h: 17, ax: 0.5, shadow: 0, sway: 0, wide: true },
     villageOnion: { img: "villageOnion", src: [17, 50, 1072, 280], h: 16, ax: 0.5, shadow: 0, sway: 0, wide: true },
-    ulmChurch: { img: "ulmChurch", src: [53, 22, 579, 833], h: 27, ax: 0.42, shadow: 0, sway: 0, wide: true },
+    // Bild und Maße aus scripts/build_ulm.py
+    ulmChurch: { img: "ulmChurch", src: [0, 0, 820, 1083], h: 50.14, foot: 0.0062, ax: 0.5, shadow: 0, sway: 0, wide: true },
+    ulmRow: { img: "ulmRow", src: [0, 0, 1037, 276], h: 15.3, ax: 0.5, shadow: 0, sway: 0, wide: true },
     hillFields: { img: "hillFields", src: [55, 44, 1200, 192], h: 9.5, stretch: 1.9, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
     hillVineyard: { img: "hillVineyard", src: [59, 27, 1185, 209], h: 13, stretch: 1.4, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
     hillForest: { img: "hillForest", src: [48, 31, 1208, 205], h: 11, stretch: 1.7, ax: 0.5, shadow: 0, sway: 0, wide: true, hill: true },
@@ -136,7 +137,7 @@
   ].map((region) => ({ ...BASE, open: [], ...region }));
 
   // Reine Gelände in der Liste der Bauwerke: Ihre Bauteile stehen als eigene Einträge daneben
-  const GROUNDS = ["site", "yard", "spa", "valley", "shore"];
+  const GROUNDS = ["site", "yard", "spa", "valley", "shore", "town"];
 
   const CHUNK_M = 24;
   const HILL_CHUNK_M = 90;
@@ -348,7 +349,7 @@
         this.structures.push({ kind: "bridge", S: this.nextBridge });
         this.nextBridge += 270 + seeded(this.seed * 31 + Math.round(this.nextBridge))() * 150;
       }
-      this.structures = this.structures.filter((s) => (s.to || s.S) > cam - 6);
+      this.structures = this.structures.filter((s) => (s.end || s.to || s.S) > cam - 6);
     }
 
     _streamInto(map, size, cam, far, make) {
@@ -379,7 +380,7 @@
     _isDugUp(item) {
       const { kind, S, off, phase } = item;
       if (this._inYard(S, off)) return true;
-      // Bahnhöfe Durlesbach und Meckebeure
+      // Münsterplatz in Ulm, Bahnhöfe Biberach, Durlesbach und Meckebeure
       if (this.structures.some((s) => s.plots && !(s.keepPoles && kind === "pole") && s.plots.some(([side, from, to, reach]) => item.side === side && S > s.stop + from && S < s.stop + to && off < reach))) return true;
       if (kind === "pole" || (kind === "grassTuft" && phase < 2)) return false;
       return this.structures.some((s) => (s.kind === "site" || s.kind === "spa") && S > s.from && S < s.to && off < s.reach);
@@ -534,14 +535,14 @@
     }
 
     /** Großer Bahnhof: ein geräumtes Gelände, darauf viele einzelne Bauteile. */
-    placeYard({ stop, from, to, reach, parts }) {
-      const yard = { kind: "yard", S: from, stop, from, to, reach, before: 40, after: 110 }; // keine Brücke vor der Halle und dem Münster
+    placeYard({ stop, from, to, reach, plots, parts }) {
+      const yard = { kind: "yard", S: from, plots, end: stop + 180, stop, from, to, reach, before: 40, after: 110 }; // keine Brücke vor der Halle und dem Münster
       this.structures = this.structures.filter((s) => s.kind !== "bridge" || !this._siteTouches(yard, s.S));
       this.structures.push(yard, ...parts.map((part) => ({ ...part, onSite: true })));
       this._clearChunks();
     }
 
-    /** Großbaustelle (site), Badegarten (spa), das offene Tal von Durlesbach (valley) oder das Ufer hinter Meckebeure (shore): ein Gelände ohne wilden Bewuchs und Brücken, darauf viele einzelne Bauteile. */
+    /** Großbaustelle (site), Badegarten (spa), Bahnhof Biberach (town), das offene Tal von Durlesbach (valley) oder das Ufer hinter Meckebeure (shore): ein Gelände ohne wilden Bewuchs und Brücken, darauf viele einzelne Bauteile. */
     placeSite({ kind = "site", from, to, reach, parts, ...extra }) {
       const site = { kind, S: from, from, to, reach, ...extra };
       this.structures = this.structures.filter((s) => s.kind !== "bridge" || !this._siteTouches(site, s.S));

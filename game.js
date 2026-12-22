@@ -39,6 +39,7 @@
   const Spa = window.EisebahneSpa;
   const Durlesbach = window.EisebahneDurlesbach;
   const Meckenbeuren = window.EisebahneMeckenbeuren;
+  const Biberach = window.EisebahneBiberach;
   const Ulm = window.EisebahneUlm;
   // Alles, was fest zur Strecke gehört, in der Reihenfolge einer Runde
   const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
@@ -336,31 +337,30 @@
     }
 
     _placeStation(index, S, lap = 0) {
-      const side = index % 2 === 0 ? 1 : -1;
       const world = this.world;
       if (index === 1) {
         // Ulm hat einen großen Bahnhof. Das Münster steht dahinter und wächst während der ganzen Anfahrt.
-        world.placeYard({ stop: S, from: S + Ulm.FROM, to: S + Ulm.TO, reach: Ulm.REACH, parts: Ulm.layout(S) });
-        world.place({ kind: "ulmChurch", side: 1, S: S + 118, off: 30, size: 1.5, far: 420, reach: 90, clear: 150, wideOnly: true });
+        world.placeYard({ stop: S, from: S + Ulm.FROM, to: S + Ulm.TO, reach: Ulm.REACH, plots: Ulm.PLOTS, parts: Ulm.layout(S) });
         return;
       }
-      if (index === 3) this._placeDurlesbach(S);
+      if (index === 2) this._placeBiberach(S);
+      else if (index === 3) this._placeDurlesbach(S);
       else if (index === 4) this._placeMeckenbeuren(S, lap);
-      else if (index > 0) world.place({ kind: "station_shed", side, S, off: 3.4, size: 1, far: 260, reach: 15, clear: 30, flip: side > 0 ? -1 : 1 });
       // Ortsschild immer rechts, links stehen die Telegrafenmasten davor
-      world.place({ kind: "sign", side: 1, S: S - 9, off: 0.25, far: 200, reach: 5, clear: 14, name: STATIONS[index].name });
+      // In Schtuegert steht es weiter hinten vor dem Baufeld, sonst verdeckte es das Tor der Baustelle, in Biberach vor dem Bahnsteig
+      const signAt = [-3, 0, -19, -9, -9][index];
+      world.place({ kind: "sign", side: index === 0 ? -1 : 1, S: S + signAt, off: index === 0 ? 0.5 : 0.25, far: 200, reach: 5, clear: 14, name: STATIONS[index].name });
       // In Schtuegert steht der Hauptbahnhof, davor die Großbaustelle „Stuttgart 21“
       if (index === 0) {
         const S0 = S - 17;
         world.placeSite({ from: S0 + Site.FROM, to: S0 + Site.TO, reach: Site.REACH, parts: Site.layout(S0, world.view.spread < 0.7) });
       }
-      // Hinter den übrigen Stationen liegt jeweils der passende Ort
-      if (index === 2) this._placeBiberach(S);
     }
 
-    /** Biberach: Die Stadtpfarrkirche St. Martin ragt über die Dächer und wächst während der ganzen Anfahrt. */
+    /** Biberach: Der Bahnhof steht rechts am Gleis. Die Stadtpfarrkirche St. Martin ragt über die Dächer und wächst während der ganzen Anfahrt. */
     _placeBiberach(S) {
       const { world } = this;
+      world.placeSite({ kind: "town", stop: S, plots: Biberach.PLOTS, from: S - 30, to: S + 60, reach: 0, parts: Biberach.layout(S) });
       world.place({ kind: "biberachChurch", side: -1, S: S + 72, off: 15, size: 1, far: 420, reach: 60, clear: 120, wideOnly: true });
       world.place({ kind: "villageOnion", side: -1, S: S + 104, off: 34, size: 1.05, far: 400, reach: 60, clear: 20, wideOnly: true });
       world.place({ kind: "villageSpire", side: 1, S: S + 60, off: 30, size: 0.95, far: 330, reach: 50, clear: 40, wideOnly: true });

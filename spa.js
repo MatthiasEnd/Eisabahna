@@ -5,7 +5,7 @@
  * räumliche Körper aus props.js. Aufbau und Bewegung folgen dem Muster der Großbaustelle in site.js.
  */
 (function () {
-  const { SPECS } = window.EisebahneWorldSpecs;
+  const { SPECS, smooth } = window.EisebahneWorldSpecs;
   const Props = window.EisebahneProps;
   const { box, sprite, make } = Props;
   const DATA = window.EisebahneSpaParts;
@@ -18,6 +18,35 @@
 
   for (const [kind, p] of Object.entries(DATA)) {
     SPECS[kind] = { ax: 0.5, sway: 0, shadow: 0, ...p, img: kind, src: null, w: (p.px[0] / p.px[1]) * p.h, drawFront };
+  }
+
+  /**
+   * Gesten der Badegäste: Bildnummern im Raster von Ruhe bis Geste. Meistens stehen sie ruhig da, ab und zu erzählt der
+   * Mann mit der Hand, seine Nachbarin lacht, die Frau zieht ihr Tuch enger, der Mann mit dem Eimer nickt.
+   * Wie bei den Schafen folgt alles aus der Uhrzeit des Spiels und der phase der Gruppe.
+   */
+  const REACH_UP = [0, 1, 2, 3, 4];
+  const LAUGH = [4, 5, 6];
+  const TURN = [0, 1, 2, 3];
+  const NOD_PAIR = [0, 4, 5, 6];
+  const NOD = [0, 1, 2, 3];
+  // [Beginn, Dauer] jeder Bewegung in Sekunden: hin, zurück
+  const step = (row, t, there, back, speed) => row[Math.round((row.length - 1) * (smooth(there, there + speed, t) - smooth(back, back + speed, t)))];
+  const GESTURES = {
+    guestsTalk: { period: 6.4, pick: (t) => (t > 1.6 && t < 3.6 ? step(LAUGH, t, 1.7, 3.1, 0.25) : step(REACH_UP, t, 0.5, 4.4, 0.5)) },
+    guestsShawl: { period: 7.4, pick: (t) => (t < 3.6 ? step(TURN, t, 0.6, 2.6, 0.4) : Math.max(step(NOD_PAIR, t, 4.3, 4.85, 0.32), step(NOD_PAIR, t, 5.4, 6, 0.32))) },
+    guestBucket: { period: 5.2, pick: (t) => Math.max(step(NOD, t, 1, 1.55, 0.32), step(NOD, t, 2.1, 2.8, 0.32)) }
+  };
+  for (const [kind, { period, pick }] of Object.entries(GESTURES)) {
+    const { px, poses, columns } = DATA[kind];
+    const [fw, fh] = px;
+    const frames = Array.from({ length: poses }, (_, i) => [(i % columns) * (fw + 2), Math.floor(i / columns) * (fh + 2), fw, fh]);
+    Object.assign(SPECS[kind], {
+      frames,
+      frameAt: (time, phase) => pick((((time + phase * 2.3) % period) + period) % period),
+      // Atmen und Gewicht verlagern: Die Füße bleiben stehen, nach oben hin wird die Bewegung größer
+      sway: (time, phase) => [0.008 * Math.sin(time * 0.9 + phase * 2) + 0.003 * Math.sin(time * 2.1 + phase), 1 + 0.004 * Math.sin(time * 1.7 + phase)]
+    });
   }
 
   // --- Räumliche Körper -----------------------------------------------------------------------------
@@ -35,7 +64,8 @@
   });
 
   // Aufstellplan: Bild, Meter ab dem Ortsschild, Seite (-1 links, 1 rechts), Abstand vom Bahndamm, Größe, gespiegelt, Höhe über
-  // dem Boden. Jedes Haus zeigt dem Gleis seine lange Wand: saunaRight rechts, saunaLeft links, gespiegelt umgekehrt.
+  // dem Boden. Laternen stehen hinter den Badegästen und näher am Gleis, so verdecken sie bei der Vorbeifahrt niemanden.
+  // Jedes Haus zeigt dem Gleis seine lange Wand: saunaRight rechts, saunaLeft links, gespiegelt umgekehrt.
   const L = -1;
   const R = 1;
   const PLAN = [
@@ -48,7 +78,7 @@
     ["spaDeck", 11, L, 2.4],
     ["guestsTalk", 13.6, L, 5, 1, false, DECK],
     ["guestsShawl", 13.2, L, 3.1, 1, false, DECK],
-    ["spaLamp", 8, R, 0.8],
+    ["spaLamp", 17.5, R, 0.8],
     ["saunaMaster", 15, R, 2.1],
     ["saunaBucket", 14.4, R, 1.5],
     ["saunaRight", 23, R, 4.4],
@@ -56,13 +86,13 @@
     ["guestBucket", 25, L, 2.6, 1, true],
     ["saunaLeft", 33, L, 4.6],
     ["spaWood", 37, L, 2.2],
-    ["spaLamp", 21, L, 0.9],
+    ["spaLamp", 28.5, L, 0.9],
     // Becken mit Liegen
     ["spaPool", 38, R, 4],
     ["spaLounger", 39, R, 1.7],
     ["spaLounger", 42, R, 1.7],
     ["spaLounger", 45, R, 1.7],
-    ["spaLamp", 36, R, 0.8],
+    ["spaLamp", 60.5, R, 0.8],
     ["treeBirch", 36, R, 12, 0.85],
     ["guestsTalk", 49.5, R, 3.2],
     ["spaPool", 45, L, 4.4],
@@ -72,13 +102,13 @@
     // Hintere Häuser
     ["saunaMaster", 58, R, 2.4],
     ["saunaBucket", 57.4, R, 1.7],
-    ["spaLamp", 54, L, 0.9],
+    ["spaLamp", 60.5, L, 0.9],
     ["saunaLeft", 66, R, 4.8, 1, true],
     ["saunaRight", 66, L, 4.6, 1, true],
     ["spaDeck", 74, R, 2.2],
     ["guestsShawl", 76, R, 3.0, 1, false, DECK],
     ["spaWood", 71, L, 2.2],
-    ["spaLamp", 70, R, 0.8],
+    ["spaLamp", 80, R, 0.8],
     ["guestBucket", 78, L, 2.6],
     // Zweite Reihe, damit der Garten Tiefe bekommt
     ["saunaRight", 47, R, 20],

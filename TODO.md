@@ -22,7 +22,7 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [x] **Durlesbach und Kloster Reute**: Der kleine Bahnhof als räumlicher Bau, das Kloster gut sichtbar in der Ferne (`durlesbach.js`).
 - [x] **Bahnhof Meckenbeuren**: Stationsgebäude und Bahnsteigdach als räumliche Bauten (`meckenbeuren.js`).
 - [x] **Bodensee und große Kurve**: Seeblick mit Alpen hinter *Meckebeure*, danach die Kurve zurück nach *Stuegert* (`bodensee.js`).
-- [ ] **Eigener Bahnhof für Biberach**: Dort steht noch das kleine Fachwerkhaus.
+- [x] **Eigener Bahnhof für Biberach**: Räumlicher Bau mit Vordach und Säulen (`biberach.js`).
 - [ ] **Kurze Tunnel-Passagen**: Beim Einfahren in einen Tunnel kurzes Abdunkeln der Szene mit warmem Laternenlicht am Waggonheck und anschließendem Hellwerden.
 - [ ] **Spürbarere Beschleunigung**: Bei steigendem Tempo dichterer Dampf, leichte Funken aus dem Schornstein und dezentes Seil-Rucken bei Treffern.
 

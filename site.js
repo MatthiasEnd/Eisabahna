@@ -33,7 +33,7 @@
       load: { img: "siteCraneLoad", px: DATA.siteCraneLoad.px, at: DATA.siteCrane.pivot, pivot: DATA.siteCraneLoad.pivot },
       smoke: smoke("siteCrane", 0.05, 0.8)
     },
-    siteRam: { bear: { img: "siteRamBear", box: [...DATA.siteRam.bear, ...DATA.siteRam.bearEnd], stroke: 0.095 }, smoke: smoke("siteRam", 0.03, 0.6) },
+    siteRam: { bear: { img: "siteRamBear", box: [...DATA.siteRam.bear, ...DATA.siteRam.bearEnd], stroke: DATA.siteRam.stroke, rope: DATA.siteRam.rope }, smoke: smoke("siteRam", 0.03, 0.6) },
     siteTower: { smoke: smoke("siteTower", 0.024, 0.55) },
     siteHut: { smoke: smoke("siteHut", 0.05, 0.5) },
     siteLamp: { lamps: [lamp("siteLamp", "lamp", 0.1)] }
@@ -56,7 +56,7 @@
     ["timber", -6, R, 2.6],
     // Rechts: Einfahrt, Bauleitung und Lager
     ["drums", 4.5, R, 4.4],
-    ["siteLamp", 11.5, R, 1.0],
+    ["siteLamp", 21, R, 1.0],
     ["siteGate", 16.5, R, 2.9],
     ["barrierLantern", 22.2, R, 0.9],
     ["crates", 24.2, R, 1.5],
@@ -80,18 +80,23 @@
     ["drums", 53, L, 2.4],
     ["crates", 58, L, 1.8],
     ["siteShed", 63, L, 5.5],
+    ["siteGravel", 62.4, L, 5.2, 0.8],
+    ["siteGravel", 62.5, L, 11.2, 0.75, true],
     ["barrierLantern", 66, L, 0.9],
     ["girders", 71, L, 2.2],
     ["siteGravel", 80, L, 7, 1.7],
     ["barrierPair", 86, L, 0.9],
     ["timber", 91, L, 2.4],
     ["siteRam", 101, L, 7],
-    ["siteLamp", 105, L, 1.1, 1, true],
     ["siteBarrow", 110, L, 1.8],
     // Schweres Gerät
-    ["siteCrane", 60, R, 6.5],
+    ["siteCrane", 60, R, 4.5],
+    ["siteGravel", 59.4, R, 4.2, 0.8],
+    ["siteGravel", 59.3, R, 19.5, 1.1, true],
     ["girders", 63, R, 2.0],
     ["siteShed", 68, R, 5.5, 1, true],
+    ["siteGravel", 67.4, R, 5.3, 0.75, true],
+    ["siteGravel", 67.5, R, 11.4, 0.8],
     ["siteBarrow", 73, R, 1.5, 1.05, true],
     ["siteTower", 80, R, 8, 1, true],
     ["ties", 84, R, 1.8],
@@ -103,7 +108,9 @@
     ["siteTower", 50, R, 24, 1, true],
     ["siteCrane", 88, R, 30, 1.05],
     ["siteRam", 120, R, 28],
-    ["siteCrane", 129, L, 12, 1, true],
+    ["siteCrane", 122, L, 9, 1, true],
+    // Die Laterne steht hinter dem Kran, sonst sähe es aus, als trüge sie die Last am Haken
+    ["siteLamp", 124.5, L, 1.1, 1, true],
     // Ortsende: Danach beginnt wieder die Landschaft
     ["siteExit", 119, R, 0.8]
   ];
@@ -186,8 +193,20 @@
     if (spec.bear) {
       const [x0, y0, x1, y1] = spec.bear.box;
       const img = part(spec.bear.img, (y1 - y0) * h);
-      const lift = ramLift(time + item.phase) * spec.bear.stroke * h;
-      if (img) ctx.drawImage(img, X(x0), Y(y0) - lift, (x1 - x0) * w, (y1 - y0) * h);
+      // Gezeichnet ist der Bär ganz oben. Fällt er auf den Pfahl, kommt das Seil von der Rolle nach
+      const drop = (1 - ramLift(time + item.phase)) * spec.bear.stroke * h;
+      const [ropeX, ropeY] = spec.bear.rope;
+      if (drop > 1) {
+        ctx.strokeStyle = "rgba(92, 74, 54, 0.95)";
+        ctx.lineWidth = Math.max(0.7, 0.0045 * h);
+        ctx.beginPath();
+        for (const side of [-1, 1]) {
+          ctx.moveTo(X(ropeX) + side * 0.008 * h, Y(ropeY) - 0.01 * h);
+          ctx.lineTo(X(ropeX), Y(ropeY) + drop);
+        }
+        ctx.stroke();
+      }
+      if (img) ctx.drawImage(img, X(x0), Y(y0) + drop, (x1 - x0) * w, (y1 - y0) * h);
     }
 
     // Fahnen in senkrechten Streifen: am Mast fest, zum freien Ende hin immer mehr Welle

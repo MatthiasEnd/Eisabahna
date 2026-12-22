@@ -1,23 +1,27 @@
 """Bereitet Biberach und das Jordanbad auf: Kirche, Saunahäuser, Badegäste und Bademeister (assets/web/spa/).
 
-Die Badegäste werden in Paare und einen Einzelnen getrennt, damit sie in echter Tiefe beieinander stehen. Vom
+Die Badegäste werden in Paare und einen Einzelnen getrennt, damit sie in echter Tiefe beieinander stehen. Ihre Gesten
+kommen aus vier Zeichnungen, Zwischenbilder rechnet build_sheep.py. Vom
 wedelnden Bademeister entstehen mehrere Bilder des Handtuchs: An den Händen liegt es fest, zum freien Ende hin
 schlägt es immer weiter aus. Bodenlinie und Schatten kommen aus plant() in build_site.py, Maße landen in spa-parts.js.
 
 Dazu zeichnet ink.py das Material des Badegartens: Holzdeck, Becken, Liegen und Brennholz.
 
 Vorlagen (nicht im Repository, siehe .gitignore) in assets/sprites/background/: biberach_church.png,
-biberach_sauna.png, biberach_sauna_humans.png und biberach_sauna_master.png
+biberach_sauna.png, biberach_sauna_animation_1.png bis _4.png und biberach_sauna_master.png
 
-Aufruf: python3 scripts/build_spa.py   (benötigt Pillow und NumPy)
+Aufruf: python3 scripts/build_spa.py [guests ...]   (ohne Namen werden alle Teile gebaut, benötigt Pillow und NumPy)
 """
 import json
 import math
+import re
+import sys
 
 import numpy as np
 from PIL import Image
 
-from build_site import ROOT, Piece, cut, plant, premultiplied, straight
+from build_sheep import WORK, between
+from build_site import ROOT, SOURCES, Piece, cut, plant, premultiplied, source, straight
 from ink import Sheet
 
 OUT = ROOT / "assets" / "web" / "spa"
@@ -77,17 +81,81 @@ def saunas():
     save("saunaLeft", "sauna_left", plant(b, 100, mud=0, rise=1.2), 0.88, steam=[0.8, 0.12])
 
 
+# Dieselben Stellen in Ausgangspose und Geste, abgelesen in einer 950 px breiten Ansicht des Ausschnitts (130, 400, 1610, 1300)
+TALK = {  # Unterarm waagrecht, Hand auf Brusthöhe, Hand auf Schulterhöhe
+    "ellbogen_u": [(235, 393), (240, 387), (237, 390)], "ellbogen_o": [(241, 343), (250, 330), (247, 330)],
+    "gelenk_o": [(290, 365), (305, 295), (300, 290)], "gelenk_u": [(295, 397), (318, 326), (314, 325)],
+    "daumen": [(345, 341), (345, 252), (332, 245)], "finger": [(380, 376), (385, 262), (383, 253)], "ballen": [(345, 403), (360, 312), (350, 302)],
+    "mund": [(388, 168), (388, 168), (386, 168)],
+}
+TALK_FIXED = [(250, 420), (205, 380), (215, 300), (250, 270), (262, 440), (255, 220), (300, 440), (300, 200), (420, 230), (436, 280), (445, 400), (430, 440), (350, 130), (380, 200), (410, 90), (300, 100), (375, 60)]
+SHAWL = {
+    "auge_l": [(543, 133), (552, 140)], "auge_r": [(572, 134), (585, 139)], "nase": [(543, 155), (568, 158)], "mund": [(552, 172), (568, 175)], "kinn": [(557, 191), (568, 196)],
+    "hand_o": [(572, 285), (570, 281)], "hand_u": [(560, 345), (560, 328)], "knoten": [(632, 158), (625, 158)], "scheitel": [(570, 72), (572, 72)],
+}
+SHAWL_FIXED = [(470, 330), (467, 380), (500, 240), (520, 510), (600, 510), (640, 220), (665, 300), (660, 400), (690, 200), (690, 60), (700, 160), (600, 440), (500, 440)]
+NOD = {
+    "haar_o": [(750, 18), (730, 23)], "haar_v": [(692, 40), (670, 63)], "auge": [(712, 95), (705, 113)], "nase": [(694, 118), (687, 139)], "mund": [(705, 145), (705, 163)],
+    "kinn": [(720, 163), (722, 178)], "ohr": [(778, 103), (766, 105)], "haar_h": [(815, 70), (792, 63)], "nacken": [(800, 130), (795, 128)],
+}
+NOD_FIXED = [(660, 260), (690, 210), (720, 200), (745, 215), (810, 170), (850, 185), (900, 240), (750, 300), (650, 160), (650, 60), (640, 100), (900, 60), (900, 130)]
+VIEW = (30, 395, 1660)  # quadratischer Ausschnitt der Vorlage: links, oben, Kantenlänge
+COLUMNS = 4
+
+
+def pose(i):
+    x, y, size = VIEW
+    im = source(f"biberach_sauna_animation_{i}").crop((x, y, x + size, y + size)).convert("RGBa").resize((WORK, WORK), Image.LANCZOS)
+    return np.asarray(im, np.float32) / 255
+
+
+def gesture(images, points, fixed, steps):
+    """Bilder einer Geste samt gerechneten Zwischenbildern. Liefert Bilder in der Größe der Vorlage."""
+    x, y, size = VIEW
+    metre = lambda p: ((130 + p[0] * 1480 / 950 - x) / size, (400 + p[1] * 1480 / 950 - y) / size)
+    border = [(u, v) for u in (0, 0.5, 1) for v in (0, 0.5, 1)]
+    at = [np.array([metre(p[i]) for p in points.values()] + [metre(p) for p in fixed] + border) for i in range(len(images))]
+    drawn = [pose(i) for i in images]
+    out = [source(f"biberach_sauna_animation_{images[0]}")]
+    for i, n in enumerate(steps):
+        for k in range(n):
+            mix = between(drawn[i], drawn[i + 1], at[i], at[i + 1], (k + 1) / (n + 1))
+            im = Image.frombytes("RGBa", (WORK, WORK), (np.clip(mix, 0, 1) * 255 + 0.5).astype(np.uint8).tobytes()).resize((size, size), Image.LANCZOS)
+            full = Image.new("RGBA", out[0].size)
+            full.paste(im.convert("RGBA"), (x, y))
+            out.append(full)
+        out.append(source(f"biberach_sauna_animation_{images[i + 1]}"))
+    return out
+
+
 def guests():
+    """Badegäste mit Gesten aus vier Zeichnungen. Alle Bilder einer Gruppe liegen als Raster in einer Datei."""
     ppm = 1578 / 1.84
     split = [(838, 400), (838, 1000), (868, 1080), (873, 1160), (873, 1300), (862, 1500), (850, 2030)]
-    left = cut("biberach_sauna_humans", [(130, 400), *split, (130, 2030)])
-    right = cut("biberach_sauna_humans", [*split, (1610, 2030), (1610, 400)])
+    left = [(130, 400), *split, (130, 2030)]
+    right = [*split, (1610, 2030), (1610, 400)]
     # Der Mann mit dem Eimer steht vor dem Tuch seiner Nachbarin: Schnitt entlang der Tuschelinie seines Arms
-    arm = [(1200, 420), (1200, 680), (1212, 710), (1192, 740), (1184, 775), (1183, 830), (1185, 890), (1178, 960), (1161, 1010), (1156, 1060), (1152, 1110),
+    arm = [(1160, 420), (1160, 680), (1200, 690), (1212, 710), (1192, 740), (1184, 775), (1183, 830), (1185, 890), (1178, 960), (1161, 1010), (1156, 1060), (1152, 1110),
            (1142, 1180), (1123, 1230), (1123, 1270), (1135, 1300), (1157, 1321), (1176, 1322), (1168, 1500), (1112, 1880), (1112, 2030)]
-    single = cut("biberach_sauna_humans", [*arm, (1610, 2030), (1610, 420)])
-    for key, name, piece in (("guestsTalk", "guests_talk", left), ("guestsShawl", "guests_shawl", right), ("guestBucket", "guest_bucket", single)):
-        save(key, name, plant(piece, ppm, mud=0, contact=0.7), 0.36)
+    single = [*arm, (1610, 2030), (1610, 420)]
+    talk = gesture([3, 1, 2], TALK, TALK_FIXED, [3, 1])
+    shawl = gesture([1, 3], SHAWL, SHAWL_FIXED, [2])
+    nod = gesture([1, 4], NOD, NOD_FIXED, [2])
+    for key, name, shape, poses in (("guestsTalk", "guests_talk", left, talk), ("guestsShawl", "guests_shawl", right, shawl + nod[1:]), ("guestBucket", "guest_bucket", single, nod)):
+        pieces = []
+        for im in poses:
+            SOURCES["pose"] = im
+            pieces.append(plant(cut("pose", shape), ppm, mud=0, contact=0.7))
+        boxes = [p.im.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox() for p in pieces]
+        box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+        small = [shrink(p.im.crop(box), 0.36) for p in pieces]
+        w, h = small[0].size
+        sheet = Image.new("RGBA", (COLUMNS * (w + 2), -(-len(small) // COLUMNS) * (h + 2)))
+        for i, im in enumerate(small):
+            sheet.paste(im, (i % COLUMNS * (w + 2), i // COLUMNS * (h + 2)))
+        tall, first = box[3] - box[1], pieces[0]
+        PARTS[key] = {"px": [w, h], "h": round(tall / ppm, 3), "foot": round((first.y + box[3] - first.ground) / tall, 4), "poses": len(small), "columns": COLUMNS}
+        store(name, sheet, 84)
 
 
 def master():
@@ -205,16 +273,15 @@ def materials():
 
 
 if __name__ == "__main__":
-    church()
-    saunas()
-    guests()
-    master()
-    materials()
+    for key, part in re.findall(r"^  (\w+): (\{.*?\}),?$", DATA.read_text(encoding="utf-8"), re.M):
+        PARTS[key] = json.loads(part)  # Teile, die dieser Lauf nicht neu baut
+    for name in sys.argv[1:] or ["church", "saunas", "guests", "master", "materials"]:
+        globals()[name]()
     rows = ",\n".join(f"  {key}: {json.dumps(part)}" for key, part in PARTS.items())
     DATA.write_text(
         "/**\n * Maße von Kirche, Saunahäusern und Badegästen, erzeugt von scripts/build_spa.py. Nicht von Hand ändern.\n"
         " * px: Bildgröße, h: Höhe in Metern samt Schatten, foot: Anteil unterhalb der Bodenlinie,\n"
-        " * steam: Austritt des Dampfs, towel: Anteil des Bildes, den das bewegte Handtuch einnimmt.\n */\n"
+        " * steam: Austritt des Dampfs, towel: Anteil des Bildes, den das bewegte Handtuch einnimmt,\n * poses, columns: Anzahl der Gesten im Raster und seine Spalten (Abstand 2 px).\n */\n"
         f"window.EisebahneSpaParts = {{\n{rows}\n}};\n",
         encoding="utf-8",
     )

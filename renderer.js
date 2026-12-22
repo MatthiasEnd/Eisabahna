@@ -363,7 +363,8 @@
       if (spec.hill) alpha *= 1 - smooth(1.1, 1.75, h / spec.src[3]);
       if (alpha <= 0.01) return;
       const src = spec.frames ? spec.frames[Sheep.frameAt(g.worldTime, item.phase)] : spec.src;
-      const img = this.bank.get(spec.img, src, h * g.dpr, this.bank.fogAt(d));
+      // Im Nebel verblasst jedes Ding als Ganzes. Sonst verschluckten die Schwaden nur den Fuß, und der Rest schwebte
+      const img = this.bank.get(spec.img, src, h * g.dpr, Math.max(this.bank.fogAt(d), this.mist.fogAt(d)));
       if (!img) return;
       ctx.globalAlpha = alpha;
 
@@ -499,7 +500,7 @@
 
       if (item.kind === "sign") {
         const img = this._stationSign(item.name);
-        const hM = 2.2 * lerp(0.8, 1, clamp(world.view.spread, 0, 1));
+        const hM = 2.2 * lerp(0.66, 1, clamp((world.view.spread - 0.42) / 0.58, 0, 1)); // im Hochformat kleiner, damit der Name ganz ins Bild passt
         const wM = (img.width / img.height) * hM;
         const p = world.project(item.side * (world.view.edgeM + item.off + wM * 0.5), d);
         const h = hM * p.px;
@@ -520,13 +521,20 @@
       const w = spec.w * size * p.px;
       if (p.x + w < 0 || p.x - w > world.view.w) return;
       const sight = d * (item.haze ?? 1); // haze < 1: Wahrzeichen, die auch weit weg klar zu sehen sein sollen
-      const img = this.bank.get(spec.img, spec.src, h * g.dpr, this.bank.fogAt(sight));
+      const src = spec.frameAt ? spec.frames[spec.frameAt(g.worldTime, item.phase)] : spec.src;
+      const img = this.bank.get(spec.img, src, h * g.dpr, this.bank.fogAt(sight));
       if (!img) return;
       ctx.globalAlpha = alpha;
       if (spec.shadow) this._shadow(ctx, p.x, p.y - (item.y || 0) * p.px, w * 0.56, Math.max(1, (w * 0.4 * world.view.camH) / d), 0.7);
       ctx.save();
       ctx.translate(p.x, p.y + (spec.foot || 0) * h - (item.y || 0) * p.px); // foot: Schattenstreifen unterhalb der Bodenlinie
       if (item.flip < 0) ctx.scale(-1, 1);
+      if (spec.frameAt) {
+        const [lean, breath] = spec.sway(g.worldTime, item.phase);
+        ctx.translate(0, -(spec.foot || 0) * h);
+        ctx.transform(1, 0, lean, breath, 0, 0);
+        ctx.translate(0, (spec.foot || 0) * h);
+      }
       if (item.onSite) {
         const part = (key, height) => this._img(key, height, sight);
         Site.drawBehind(ctx, spec, item, w, h, g.worldTime, part);
@@ -1251,6 +1259,23 @@
       }
     }
 
+    _dustPuff() {
+      if (this.dust) return this.dust;
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const g = c.getContext("2d");
+      for (const [x, y, r, a] of [[32, 34, 30, 0.5], [21, 37, 19, 0.45], [43, 36, 20, 0.45], [33, 26, 18, 0.4]]) {
+        const grad = g.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, `rgba(216, 203, 172, ${a})`);
+        grad.addColorStop(0.5, `rgba(212, 198, 166, ${a * 0.5})`);
+        grad.addColorStop(1, "rgba(208, 194, 160, 0)");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 64);
+      }
+      this.dust = c;
+      return c;
+    }
+
     _drawParticles(ctx) {
       const g = this.game;
       for (const p of g.particles) {
@@ -1265,6 +1290,11 @@
           ctx.translate(p.x, p.y);
           if (p.rot) ctx.rotate(p.rot);
           ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+        } else if (p.dust) {
+          // Staub: ein weiches Wölkchen, das flach über dem Boden aufgeht und verweht
+          const r = p.r * (1.6 + 2.4 * (1 - t));
+          ctx.globalAlpha *= 0.55;
+          ctx.drawImage(this._dustPuff(), p.x - r * 1.35, p.y - r * 0.85, r * 2.7, r * 1.7);
         } else {
           ctx.fillStyle = p.color;
           ctx.strokeStyle = "rgba(36,28,21,0.28)";

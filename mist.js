@@ -95,6 +95,11 @@
       this.level = smooth(-RISE[0], -RISE[1], -left) * (1 - smooth(-LIFT[0], -LIFT[1], -left));
     }
 
+    /** Dunst auf einem einzelnen Ding in d Metern Entfernung. */
+    fogAt(d) {
+      return this.level * 0.72 * smooth(16, 75, d);
+    }
+
     /** Dunst vor Himmel und Alb. Unten dicht, oben bleibt der Himmel zu ahnen. */
     drawSky(ctx, v) {
       if (this.level < 0.01) return;
@@ -152,7 +157,7 @@
       const p = world.project(side * (v.edgeM + off * v.spread + wide * 0.5), d);
       const w = wide * p.px;
       if (p.x + w < 0 || p.x - w > v.w) return;
-      ctx.globalAlpha = clamp(this.level * smooth(3, 9, d) * (1 - smooth(60, 80, d)), 0, 1);
+      ctx.globalAlpha = clamp(this.level * 0.7 * smooth(3, 9, d) * (1 - smooth(50, 76, d)), 0, 1);
       ctx.drawImage(this.wisp, p.x - w * 0.5, p.y - high * p.px * 0.8, w, high * p.px);
       ctx.globalAlpha = 1;
     }
