@@ -19,8 +19,9 @@ Hier sind die gesammelten Erweiterungsideen für **„Auf de schwäbsche Eisebah
 - [x] **Nebel vor Ulm**: Zieht auf und lichtet sich kurz vor dem Bahnhof (`mist.js`).
 - [x] **Biberach und Jordanbad**: Stadtpfarrkirche St. Martin am Bahnhof, kurz danach die Fahrt durch die Saunalandschaft (`spa.js`).
 - [x] **Durlesbach und Kloster Reute**: Der kleine Bahnhof als räumlicher Bau, das Kloster gut sichtbar in der Ferne (`durlesbach.js`).
-- [ ] **Eigene Bahnhöfe auch für die übrigen Orte**: *Biberach* und *Meckebeure* teilen sich noch das kleine Fachwerkhaus.
-- [ ] **Weitere Horizont-Wahrzeichen**: Z. B. Bodensee-Ausblick Richtung *Meckebeure*.
+- [x] **Bahnhof Meckenbeuren**: Stationsgebäude und Bahnsteigdach als räumliche Bauten (`meckenbeuren.js`).
+- [x] **Bodensee und große Kurve**: Seeblick mit Alpen hinter *Meckebeure*, danach die Kurve zurück nach *Stuegert* (`bodensee.js`).
+- [ ] **Eigener Bahnhof für Biberach**: Dort steht noch das kleine Fachwerkhaus.
 - [ ] **Kurze Tunnel-Passagen**: Beim Einfahren in einen Tunnel kurzes Abdunkeln der Szene mit warmem Laternenlicht am Waggonheck und anschließendem Hellwerden.
 - [ ] **Spürbarere Beschleunigung**: Bei steigendem Tempo dichterer Dampf, leichte Funken aus dem Schornstein und dezentes Seil-Rucken bei Treffern.
 

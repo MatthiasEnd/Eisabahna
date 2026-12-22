@@ -23,6 +23,40 @@
     { amp: 0.058, len: 31, phase: 0 }
   ];
 
+  /**
+   * Die große Kurve hinter Meckebeure: vom Bodensee zurück nach Schtuegert. Gebaut wie bei der echten Bahn: Die Krümmung
+   * nimmt am Anfang gleichmäßig zu (Anteil EASE der Länge), bleibt dann gleich und nimmt am Ende wieder ab.
+   * Der Himmel dreht sich genau um ein ganzes Bild weiter, deshalb steht die Sonne danach wieder in Fahrtrichtung.
+   */
+  const TURN_ANGLE = 1.75; // Radiant, gut 100 Grad nach rechts
+  const EASE = 0.3;
+  const CALM_BEND = 0.22; // Mit „Ruhiger Kamera“ nur ein sanfter Bogen, der zur alten Richtung zurückkehrt
+
+  /** Richtung der Kurve und ihr Integral über die Strecke am Streckenmeter S. */
+  function bendAt(turn, S) {
+    const length = turn.to - turn.from;
+    const u = clamp((S - turn.from) / length, 0, 1);
+    const k = TURN_ANGLE / (1 - EASE);
+    let angle;
+    let path;
+    if (u < EASE) {
+      angle = (k * u * u) / (2 * EASE);
+      path = (k * u * u * u) / (6 * EASE);
+    } else if (u <= 1 - EASE) {
+      angle = k * (u - EASE / 2);
+      path = k * ((u * u) / 2 - (EASE * u) / 2 + (EASE * EASE) / 6);
+    } else {
+      const v = 1 - u;
+      angle = TURN_ANGLE - (k * v * v) / (2 * EASE);
+      path = TURN_ANGLE / 2 - TURN_ANGLE * v + (k * v * v * v) / (6 * EASE);
+    }
+    const wave = Math.PI * 2 * u;
+    const calmAngle = CALM_BEND * 0.5 * (1 - Math.cos(wave));
+    const calmPath = CALM_BEND * 0.5 * (u - Math.sin(wave) / (Math.PI * 2));
+    const beyond = Math.max(0, S - turn.to) * TURN_ANGLE;
+    return [lerp(calmAngle, angle, turn.amount), lerp(calmPath * length, path * length + beyond, turn.amount)];
+  }
+
   // Trittsteine für die Landschaft: Bildausschnitt, Höhe in Metern und Fußpunkt je Kulisse
   const SPECS = {
     pine: { img: "pine", src: [28, 2, 323, 449], h: 8.6, ax: 0.5, shadow: 0.3, sway: 0.012 },
@@ -72,7 +106,7 @@
   // Durlesbach 0.6, Meckebeure 0.8). Alle Werte sind Wahrscheinlichkeiten je Streckenstück und Seite:
   // near: Baum in Gleisnähe, orchard: Streuobst, hay: Garben, heath: Wacholderheide, sheep: Schafherde,
   // hedge: Feldhecke, grove: Baumgruppe in der Ferne, forest: Waldrand, village: Dorf oder Hof, alb: Albberg.
-  // open: Auf dieser Seite (-1 links, 1 rechts) steht nichts Hohes, damit ein Wahrzeichen in der Ferne frei zu sehen ist.
+  // open: Auf diesen Seiten (-1 links, 1 rechts) steht nichts Hohes, damit ein Wahrzeichen in der Ferne frei zu sehen ist.
   // Weite entsteht vor allem durch das, was fehlt: Der Blick soll meistens bis zum Albtrauf reichen.
   const BASE = { near: 0.14, orchard: 0.05, hay: 0.12, heath: 0, sheep: 0.04, hedge: 0.1, grove: 0.3, forest: 0.16, village: 0.1, alb: 0.3 };
   const MIXED = ["treeOak", "treeBirch", "treeApple"];
@@ -91,20 +125,20 @@
     // Hinter Biberach: Oberschwaben mit weiten Feldern, dann Tannenwald im Tal von Durlesbach
     { at: 0.425, trees: ["treeOak", "treeBirch"], near: 0.06, hay: 0.3, sheep: 0.08, hills: ["hillFields"], village: 0.12, alb: 0.2 },
     // Links bleibt der Blick frei auf das Kloster Reute
-    { at: 0.49, trees: ["treeOak", "treeBirch"], near: 0.06, hay: 0.3, sheep: 0.12, hills: ["hillFields"], alb: 0.2, open: -1 },
-    { at: 0.54, trees: ["pine", "pine", "treeBirch"], near: 0.35, forest: 0.55, grove: 0.45, hay: 0.1, sheep: 0.12, hills: ["hillForest"], alb: 0.35, open: -1 },
+    { at: 0.49, trees: ["treeOak", "treeBirch"], near: 0.06, hay: 0.3, sheep: 0.12, hills: ["hillFields"], alb: 0.2, open: [-1] },
+    { at: 0.54, trees: ["pine", "pine", "treeBirch"], near: 0.35, forest: 0.55, grove: 0.45, hay: 0.1, sheep: 0.12, hills: ["hillForest"], alb: 0.35, open: [-1] },
     // Hinter Durlesbach: aus dem Tal hinaus in die Felder, dann Obst bis zum Horizont rund um Meckebeure
-    { at: 0.63, trees: MIXED, near: 0.12, orchard: 0.2, hay: 0.2, hills: ["hillFields", "hillForest"], open: -1 },
+    { at: 0.63, trees: MIXED, near: 0.12, orchard: 0.2, hay: 0.2, hills: ["hillFields", "hillForest"], open: [-1] },
     { at: 0.665, trees: MIXED, near: 0.12, orchard: 0.2, hay: 0.2, hills: ["hillFields", "hillForest"] },
     { at: 0.72, trees: ["treeApple", "treeApple", "treeOak"], near: 0.2, orchard: 0.45, hills: ["hillFields", "hillForest"], alb: 0.2 },
-    // Zurück über die Alb: Heide, offene Felder, zum Schluss wieder Weinberge
-    { at: 0.83, trees: ["treeOak", "pine"], near: 0.04, heath: 0.7, sheep: 0.3, hay: 0, hedge: 0, forest: 0.1, village: 0.04, hills: ["hillFields", "hillForest"], alb: 0.5 },
-    { at: 0.88, trees: MIXED, near: 0.06, hay: 0.22, hills: ["hillFields"], alb: 0.35 },
+    // Hinter Meckebeure ist alles offen bis zum Bodensee. In der Kurve bleibt die Außenseite frei, innen kommen Obst und Hügel
+    { at: 0.785, trees: MIXED, near: 0, hay: 0.3, sheep: 0.16, hills: ["hillFields"], open: [-1, 1] },
+    { at: 0.9, trees: ["treeApple", "treeApple", "treeOak"], near: 0.16, orchard: 0.4, hay: 0.2, hills: ["hillVineyard", "hillForest"], alb: 0.4, open: [-1] },
     { at: 0.95, trees: ["treeApple", "treeOak", "treeBirch"], near: 0.24, orchard: 0.25, village: 0.16, hills: ["hillVineyard", "hillVineyard", "hillFields"] }
-  ].map((region) => ({ ...BASE, ...region }));
+  ].map((region) => ({ ...BASE, open: [], ...region }));
 
   // Reine Gelände in der Liste der Bauwerke: Ihre Bauteile stehen als eigene Einträge daneben
-  const GROUNDS = ["site", "yard", "spa", "valley"];
+  const GROUNDS = ["site", "yard", "spa", "valley", "shore"];
 
   const CHUNK_M = 24;
   const HILL_CHUNK_M = 90;
@@ -137,6 +171,8 @@
       this.chunks = new Map();
       this.hillChunks = new Map();
       this.structures = [];
+      this.turn = null;
+      this.turned = 0;
       this.progressAt = () => 0;
       this.resize(800, 600);
       this.reset();
@@ -197,8 +233,12 @@
         const a = cam / c.len + c.phase;
         return { amp: c.amp * this.curveAmount, len: c.len, a, sin: Math.sin(a), cos: Math.cos(a) };
       });
-      this.heading = this._bends.reduce((sum, b) => sum + b.amp * b.sin, 0);
-      this.curvature = this._bends.reduce((sum, b) => sum + (b.amp / b.len) * b.cos, 0);
+      if (this.turn && cam > this.turn.to) {
+        this.turned += TURN_ANGLE * Math.round(this.turn.amount);
+        this.turn = null;
+      }
+      this._bend = this.turn ? bendAt(this.turn, cam) : [0, 0];
+      this.heading = this._bends.reduce((sum, b) => sum + b.amp * b.sin, this.turned + this._bend[0]);
     }
 
     /** Seitlicher Versatz der Gleismitte (m) in dist Metern vor der Kamera, relativ zur Blickrichtung. */
@@ -207,6 +247,9 @@
       for (const b of this._bends) {
         x += b.amp * (b.len * (b.cos - Math.cos(b.a + dist / b.len)) - dist * b.sin);
       }
+      const { turn } = this;
+      const S = this.S - GOAT_DIST;
+      if (turn && S + dist > turn.from) x += bendAt(turn, S + dist)[1] - this._bend[1] - dist * this._bend[0];
       return x;
     }
 
@@ -237,6 +280,7 @@
     setCalm(calm, instant = false) {
       this.calm = calm;
       if (instant) {
+        if (this.turn) this.turn.amount = calm ? 0 : 1;
         this.curveAmount = calm ? 0.3 : 1;
         this.followAmount = calm ? 0.35 : 1;
         this._syncCurve();
@@ -251,6 +295,13 @@
       const ease = Math.min(1, dt * 1.2);
       this.curveAmount += ((this.calm ? 0.3 : 1) - this.curveAmount) * ease;
       this.followAmount += ((this.calm ? 0.35 : 1) - this.followAmount) * ease;
+
+      // Die Kurve legt sich fest, sobald der Zug sie erreicht. Ein späterer Wechsel der Einstellung gilt erst danach
+      const { turn } = this;
+      if (turn) {
+        if (this.S < turn.from - 20) turn.goal = this.calm ? 0 : 1;
+        turn.amount += (turn.goal - turn.amount) * ease;
+      }
 
       // Kamera folgt der Ziege weich (kritisch gedämpfte Feder, kein Überschwingen)
       const target = laneX * this.view.laneM * this.view.follow * this.followAmount;
@@ -275,6 +326,9 @@
       this.hillChunks.clear();
       this.structures = [];
       this.nextBridge = 78;
+      this.turn = null; // die große Kurve, sobald sie in Sicht kommt
+      this.turned = 0; // Richtung aus allen schon gefahrenen Kurven
+      this.lake = null; // Blick auf den Bodensee, siehe bodensee.js
       this._syncCurve();
       this._stream();
     }
@@ -327,9 +381,15 @@
     _isDugUp(item) {
       const { kind, S, off, phase } = item;
       if (this._inYard(S, off)) return true;
-      if (kind !== "pole" && this.structures.some((s) => s.kind === "valley" && item.side === s.side && S > s.stop - 3 && S < s.stop + 24 && off < 16)) return true; // Bahnhof Durlesbach
+      // Bahnhöfe Durlesbach und Meckebeure
+      if (this.structures.some((s) => s.plots && !(s.keepPoles && kind === "pole") && s.plots.some(([side, from, to, reach]) => item.side === side && S > s.stop + from && S < s.stop + to && off < reach))) return true;
       if (kind === "pole" || (kind === "grassTuft" && phase < 2)) return false;
       return this.structures.some((s) => (s.kind === "site" || s.kind === "spa") && S > s.from && S < s.to && off < s.reach);
+    }
+
+    /** Reicht die Telegrafenleitung bis zu diesem Streckenmeter? In Bahnhöfen ohne Masten ist sie unterbrochen. */
+    hasPole(S) {
+      return !this._isDugUp({ kind: "pole", S, side: -1, off: 1.55 });
     }
 
     /** Im Bahnhof Ulm stehen Bahnsteige: kein Bewuchs, keine Masten. */
@@ -364,7 +424,7 @@
 
       // Telegrafenmasten links am Bahndamm, exakt gleicher Abstand
       for (let k = Math.ceil(S0 / POLE_GAP_M); k * POLE_GAP_M < S0 + CHUNK_M; k++) {
-        if (!this._inYard(k * POLE_GAP_M)) items.push({ kind: "pole", S: k * POLE_GAP_M, side: -1, off: 1.55, size: 1, flip: 1, phase: 0, index: k });
+        if (this.hasPole(k * POLE_GAP_M)) items.push({ kind: "pole", S: k * POLE_GAP_M, side: -1, off: 1.55, size: 1, flip: 1, phase: 0, index: k });
       }
 
       for (const side of [-1, 1]) {
@@ -372,7 +432,7 @@
         const add = (kind, S, off, size = 1) => {
           const spec = SPECS[kind];
           if (this._isReserved(side, S, off, spec.wide)) return;
-          if (region.open === side && spec.h > 2.4) return;
+          if (region.open.includes(side) && spec.h > 2.4) return;
           const item = { kind, S, side, off, size, flip: rnd() < 0.5 ? -1 : 1, phase: rnd() * Math.PI * 2 };
           if (!this._isDugUp(item)) items.push(item);
         };
@@ -445,13 +505,27 @@
       const alb = ["albCastle", "albCliff", "albRidge", "albRound"];
       for (const side of [-1, 1]) {
         const rnd = seeded(this.seed * 613 + index * 389 + (side > 0 ? 71 : 29));
-        if (region.open === side) continue;
+        if (region.open.includes(side) || this._blocksLake(side, S0)) continue;
         const add = (kind, off, size) => items.push({ kind, S: S0 + rnd() * HILL_CHUNK_M, side, off, size, flip: rnd() < 0.5 ? -1 : 1, phase: 0 });
         // Vorne flache Bodenwellen mit Feldern, weit dahinter einzelne Albberge
         if (rnd() < 0.75) add(region.hills[Math.floor(rnd() * region.hills.length)], 85 + rnd() * 130, 0.75 + rnd() * 0.5);
         if (rnd() < region.alb) add(alb[Math.floor(rnd() * alb.length)], 210 + rnd() * 190, 1.0 + rnd() * 0.6);
       }
       return items;
+    }
+
+    /** Hügel links hinter der großen Kurve lägen von vorne gesehen mitten im See. */
+    _blocksLake(side, S) {
+      return !!this.turn && side < 0 && S > this.turn.from - 450 && S < this.turn.to + 420;
+    }
+
+    /** Freier Blick auf den Bodensee und danach die große Kurve. stop: Haltepunkt, from und to: Anfang und Ende der Kurve. */
+    placeTurn({ stop, from, to }) {
+      this.turn = { from, to, amount: this.calm ? 0 : 1, goal: this.calm ? 0 : 1 };
+      this.lake = { stop, from, to, turn: this.turn, bearing: this.turned };
+      for (const [index, items] of this.hillChunks) {
+        this.hillChunks.set(index, items.filter((it) => !this._blocksLake(it.side, index * HILL_CHUNK_M)));
+      }
     }
 
     /** Station, Wahrzeichen oder Ortsschild an fester Stelle der Strecke. Räumt den Platz dafür frei (afield: steht weit draußen). */
@@ -469,7 +543,7 @@
       this._clearChunks();
     }
 
-    /** Großbaustelle (site), Badegarten (spa) oder das offene Tal von Durlesbach (valley): ein Gelände ohne wilden Bewuchs und Brücken, darauf viele einzelne Bauteile. */
+    /** Großbaustelle (site), Badegarten (spa), das offene Tal von Durlesbach (valley) oder das Ufer hinter Meckebeure (shore): ein Gelände ohne wilden Bewuchs und Brücken, darauf viele einzelne Bauteile. */
     placeSite({ kind = "site", from, to, reach, parts, ...extra }) {
       const site = { kind, S: from, from, to, reach, ...extra };
       this.structures = this.structures.filter((s) => s.kind !== "bridge" || !this._siteTouches(site, s.S));
@@ -481,7 +555,7 @@
       for (const items of this.chunks.values()) {
         for (let i = items.length - 1; i >= 0; i--) {
           const it = items[i];
-          if (it.kind === "pole" && !this._inYard(it.S)) continue;
+          if (it.kind === "pole" && this.hasPole(it.S)) continue;
           if (this._isReserved(it.side, it.S, it.off, SPECS[it.kind].wide) || this._isDugUp(it)) items.splice(i, 1);
         }
       }
@@ -497,5 +571,5 @@
   }
 
   window.EisebahneWorld = EisebahneWorld;
-  window.EisebahneWorldSpecs = { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TIE_M, smooth, clamp, lerp };
+  window.EisebahneWorldSpecs = { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TIE_M, TURN_ANGLE, smooth, clamp, lerp };
 })();

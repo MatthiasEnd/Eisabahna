@@ -175,6 +175,32 @@ def stones(seed):
     save("stone_top", s)
 
 
+def wagon_side():
+    """Seitenwand der Waggons vor dem letzten, zu sehen in den Kurven: Dachkante, Fenster, grüne Bretter, Trittbrett."""
+    s = Sheet(7.2, 2.77, 56, 71)
+    s.box(0, 0, 7.2, 0.4, (118, 124, 118), shade=(1.12, 0.8))
+    for i in range(9):
+        s.line([(0.1 + i * 0.875, 0.02), (0.1 + i * 0.875, 0.38)], 1.2)
+    for i in range(11):
+        s.plank(0, 0.4 + i * 0.19, 7.2, 0.19, (104, 122, 92), edge=0.8)
+    s.box(0, 0.36, 7.2, 0.1, (70, 66, 54))
+    for i in range(6):
+        x = 0.42 + i * 1.1
+        s.box(x, 0.72, 0.78, 0.82, (146, 104, 62))
+        s.box(x + 0.08, 0.8, 0.62, 0.66, (76, 72, 62), shade=(0.8, 1.25))
+        s.line([(x + 0.39, 0.8), (x + 0.39, 1.46)], 2)
+        s.frame(x, 0.72, 0.78, 0.82, 1.6)
+        s.hatch(x + 0.08, 0.8, 0.62, 0.4, 0.07, 0.7, 120)
+    for x in (0, 7.06):
+        s.box(x, 0.46, 0.14, 2.05, (82, 98, 74))
+        s.frame(x, 0.46, 0.14, 2.05, 1.4)
+    s.box(0, 2.45, 7.2, 0.14, (120, 88, 52))
+    s.box(0, 2.59, 7.2, 0.18, (54, 48, 40))
+    s.line([(0, 2.45), (7.2, 2.45)], 1.8)
+    s.line([(0, 0.4), (7.2, 0.4)], 1.8)
+    save("wagon_side", s)
+
+
 if __name__ == "__main__":
     lumber("timber", WOOD, WOOD_SIDE, 5, 5, 0.24, 3.6, 11)
     lumber("ties", TIE, TIE_SIDE, 5, 4, 0.26, 2.7, 21)
@@ -182,3 +208,4 @@ if __name__ == "__main__":
     girders(41)
     barrier(51)
     stones(61)
+    wagon_side()

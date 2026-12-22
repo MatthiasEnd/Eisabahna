@@ -36,9 +36,11 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Hauptbahnhof Ulm ([station.js](station.js)):** Empfangsgebäude aus Sandstein, zwei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster
 - **Biberach und das Jordanbad ([spa.js](spa.js)):** Hinter dem Bahnhof *Biberach* ragt die Stadtpfarrkirche St. Martin auf. Gut zehn Sekunden später fährt der Zug mitten durch die Saunalandschaft des Jordanbads, mit Saunahäusern, dampfenden Becken, Badegästen auf dem Holzdeck und einem Bademeister, der sein Handtuch schwingt
 - **Durlesbach und das Kloster Reute ([durlesbach.js](durlesbach.js)):** Der kleine Bahnhof steht als räumlicher Bau links am Gleis, mit Laubengang, Schindelgiebel und rauchendem Schornstein. Schon lange vorher liegt das Kloster Reute auf seinem Hügel in der Ferne und wächst während der Anfahrt
+- **Bahnhof Meckenbeuren ([meckenbeuren.js](meckenbeuren.js)):** Das rosa verputzte Stationsgebäude mit seinen Ziegeldächern, dem Vorbau und der Bahnhofsuhr steht links am Gleis, gegenüber das Bahnsteigdach auf seinen schrägen Stahlstützen. Beides sind räumliche Bauten mit eigenen Bahnsteigen
+- **Bodensee und große Kurve ([bodensee.js](bodensee.js)):** Ab *Meckebeure* liegt weit hinten der Bodensee mit Segelbooten, Dampfer und Friedrichshafen, dahinter stehen die Alpen im Abendrot. Danach biegt die Strecke in einer langen Rechtskurve um gut 100 Grad ab. See und Abendsonne wandern links aus dem Bild, voraus geht die Morgensonne über der Alb auf, und die nächste Runde beginnt wieder in *Stuegert*. Mit **Ruhiger Kamera** bleibt es bei einem leichten Bogen, und der See verschwindet im Dunst
 - **Weite Fahrt über die Schwäbische Alb:** Am Horizont steht durchgehend der Albtrauf mit seinen weißen Felsen. Davor liegen weite Felder, Wacholderheiden mit Schafherden und Kalkfelsen, Streuobstwiesen und einzelne Waldstücke. Zwischen zwei Bahnhöfen fährt man fast 600 m, am Anfang gut eine Minute lang. Was wie oft an der Strecke steht, regeln die `REGIONS` in [world.js](world.js), die Länge einer Runde `LAP_DISTANCE` in [config.js](config.js)
 - **Nebel vor Ulm ([mist.js](mist.js)):** Kurz vor *Ulm* zieht Nebel über den Wiesen auf, nur das Münster ragt als Schatten heraus, und direkt vor dem Bahnhof lichtet er sich wieder. Er liegt in echten Bänken auf der Strecke und lässt die Hindernisse nahe am Zug immer frei
-- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Meckebeure*, Dämmerung auf dem Rückweg
+- **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Meckebeure*, Dämmerung in der großen Kurve
 - **Optimierte Kupferstich-Assets (`assets/web/`):** Himmel, Alb, Dörfer, Brücke, Hindernisse, Sammelobjekte, Dampf, Bauer und Böckle-Galopp als schlanke WebP-Grafiken
 
 ## 🚀 Lokal starten
@@ -91,6 +93,13 @@ Wände und Dächer des Bahnhofs Durlesbach und die Gebäudegruppen des Klosters 
 python3 scripts/build_durlesbach.py
 ```
 
+Wände, Dächer und Bahnhofsuhr von Meckenbeuren kommen mit `scripts/build_meckenbeuren.py` aus `meckenbeuren_station.png` und `meckenbeuren_station_2.png`. Alpen, Wasser, Ufer und Boote des Bodensees zeichnet `scripts/build_bodensee.py` ohne Vorlage:
+
+```bash
+python3 scripts/build_meckenbeuren.py
+python3 scripts/build_bodensee.py
+```
+
 Die Flächen der räumlichen Körper, der Ulmer Bahnhof und die Alb kommen ohne Vorlagen aus. Sie werden mit dem kleinen Zeichenkasten `scripts/ink.py` gezeichnet oder aus vorhandenen Bildern zusammengesetzt:
 
 ```bash
@@ -115,6 +124,8 @@ python3 scripts/build_alb.py
 ├── spa.js           # Jordanbad: Aufstellplan, wedelnder Bademeister & Dampf
 ├── durlesbach-parts.js # Maße der Klostergebäude (erzeugt)
 ├── durlesbach.js    # Bahnhof Durlesbach & Kloster Reute auf seinem Hügel
+├── meckenbeuren.js  # Bahnhof Meckenbeuren & Bahnsteigdach
+├── bodensee.js      # Bodensee & Alpen in der Ferne
 ├── mist.js          # Nebelbänke vor Ulm
 ├── ground.js        # Bodenebene (WebGL-Shader mit 2D-Ersatz)
 ├── sprites.js       # Verkleinerte, dunstige Fassungen der Sprites

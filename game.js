@@ -38,6 +38,7 @@
   const Site = window.EisebahneSite;
   const Spa = window.EisebahneSpa;
   const Durlesbach = window.EisebahneDurlesbach;
+  const Meckenbeuren = window.EisebahneMeckenbeuren;
   const Ulm = window.EisebahneUlm;
   // Alles, was fest zur Strecke gehört, in der Reihenfolge einer Runde
   const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
@@ -334,7 +335,7 @@
       this._planRoute();
     }
 
-    _placeStation(index, S) {
+    _placeStation(index, S, lap = 0) {
       const side = index % 2 === 0 ? 1 : -1;
       const world = this.world;
       if (index === 1) {
@@ -344,6 +345,7 @@
         return;
       }
       if (index === 3) this._placeDurlesbach(S);
+      else if (index === 4) this._placeMeckenbeuren(S, lap);
       else if (index > 0) world.place({ kind: "station_shed", side, S, off: 3.4, size: 1, far: 260, reach: 15, clear: 30, flip: side > 0 ? -1 : 1 });
       // Ortsschild immer rechts, links stehen die Telegrafenmasten davor
       world.place({ kind: "sign", side: 1, S: S - 9, off: 0.25, far: 200, reach: 5, clear: 14, name: STATIONS[index].name });
@@ -354,7 +356,6 @@
       }
       // Hinter den übrigen Stationen liegt jeweils der passende Ort
       if (index === 2) this._placeBiberach(S);
-      if (index === 4) world.place({ kind: "villageSpire", side: -side, S: S + 34, off: 24, size: 1.05, far: 290, reach: 60, clear: 40, wideOnly: true });
     }
 
     /** Biberach: Die Stadtpfarrkirche St. Martin ragt über die Dächer und wächst während der ganzen Anfahrt. */
@@ -368,7 +369,17 @@
     /** Durlesbach: der kleine Bahnhof links, dahinter in der Ferne das Kloster Reute auf seinem Hügel. */
     _placeDurlesbach(S) {
       const { world } = this;
-      world.placeSite({ kind: "valley", side: -1, stop: S + Durlesbach.HOUSE_AT, from: S + Durlesbach.FROM, to: S + Durlesbach.TO, reach: 0, parts: Durlesbach.layout(S, world.view) });
+      world.placeSite({ kind: "valley", stop: S, plots: Durlesbach.PLOTS, keepPoles: true, from: S + Durlesbach.FROM, to: S + Durlesbach.TO, reach: 0, parts: Durlesbach.layout(S, world.view) });
+    }
+
+    /** Meckebeure: Bahnhof links, Bahnsteigdach rechts. Dahinter liegt der Bodensee, dann führt die große Kurve zurück nach Schtuegert. */
+    _placeMeckenbeuren(S, lap) {
+      const { world } = this;
+      const rest = this._metersUntil((lap + 1) * LAP_DISTANCE) - this._metersUntil((lap + STATIONS[4].progress) * LAP_DISTANCE);
+      const from = S + rest * 0.21;
+      const to = S + rest * 0.73;
+      world.placeTurn({ stop: S, from, to });
+      world.placeSite({ kind: "shore", stop: S, plots: Meckenbeuren.PLOTS, from: S - 60, to: S + rest, reach: 0, parts: Meckenbeuren.layout(S) });
     }
 
     /** Jordanbad: Saunahäuser, Becken und Badegäste auf beiden Seiten des Gleises. */
@@ -392,7 +403,7 @@
         if (ahead > 520) return;
         if (turbines) this._placeTurbines(turbines, this.world.S + ahead);
         else if (spa) this._placeSpa(this.world.S + ahead);
-        else this._placeStation(station, this.world.S + ahead);
+        else this._placeStation(station, this.world.S + ahead, lap);
         this.nextStop = index + 1 < ROUTE.length ? { lap, index: index + 1 } : { lap: lap + 1, index: 0 };
       }
     }

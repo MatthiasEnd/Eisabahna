@@ -6,7 +6,7 @@
  */
 (function () {
   const { PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE } = window.EisebahneConfig;
-  const { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
+  const { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TURN_ANGLE, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
   const Site = window.EisebahneSite;
 
   const HAZE_RGB = HAZE.join(", ");
@@ -34,6 +34,7 @@
       this.ground = new window.EisebahneGround();
       this.props = new window.EisebahneProps.PropPainter(this);
       this.mist = new window.EisebahneMist(this);
+      this.lake = new window.EisebahneBodensee(this);
       this.redGoats = new Map();
       this.queue = [];
       this.queueLen = 0;
@@ -100,6 +101,7 @@
       this.light = this._lightAt(g.mode === "title" ? 0.12 : g.lapDistance / LAP_DISTANCE);
 
       this.mist.update(g.world);
+      this.lake.update(g.world);
 
       ctx.save();
       this._drawSky(ctx);
@@ -171,10 +173,15 @@
       const v = g.world.view;
       const pan = g.world.panX;
       const sky = g.images.sky;
+      let skyW = TURN_ANGLE * v.focal;
       if (sky) {
         // Der vergilbte Papierrand links und rechts bleibt draußen, sonst sähe man die Spiegelnaht
         const src = [45, 0, sky.width - 90, sky.height];
-        const w = Math.max(v.w * 1.12, ((v.horizonY + 30) / src[3]) * src[2]);
+        const least = ((v.horizonY + 30) / src[3]) * src[2]; // sonst reicht der Himmel nicht bis zum oberen Rand
+        // Die große Kurve dreht genau um ganze Himmelsbilder weiter, so geht danach die Sonne wieder in Fahrtrichtung auf
+        const turn = TURN_ANGLE * v.focal;
+        const w = turn / clamp(Math.round(turn / Math.max(v.w * 1.12, least)), 1, Math.max(1, Math.floor(turn / least)));
+        skyW = w;
         const h = (src[3] / src[2]) * w;
         this._drawPanorama(ctx, sky, src, v.cx + pan, v.horizonY + h * 0.035 - h, w, h);
       } else {
@@ -198,28 +205,36 @@
       // Sonnenglut über dem Horizont
       const { sun, glow } = this.light;
       const r = v.focal * 0.62;
-      const halo = ctx.createRadialGradient(v.cx + pan, v.horizonY, 0, v.cx + pan, v.horizonY, r);
-      halo.addColorStop(0, `rgba(${sun}, ${(glow * 1.2).toFixed(3)})`);
-      halo.addColorStop(0.45, `rgba(${sun}, ${(glow * 0.5).toFixed(3)})`);
-      halo.addColorStop(1, `rgba(${sun}, 0)`);
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, Math.max(0, v.horizonY - r), v.w, Math.min(r, v.horizonY) + 1);
+      // In jedem Himmelsbild steht eine Sonne. In der großen Kurve geht die eine links weg, während rechts die nächste kommt
+      const first = Math.ceil((-r - v.cx - pan) / skyW);
+      for (let k = first; v.cx + pan + k * skyW < v.w + r; k++) {
+        const x = v.cx + pan + k * skyW;
+        const halo = ctx.createRadialGradient(x, v.horizonY, 0, x, v.horizonY, r);
+        halo.addColorStop(0, `rgba(${sun}, ${(glow * 1.2).toFixed(3)})`);
+        halo.addColorStop(0.45, `rgba(${sun}, ${(glow * 0.5).toFixed(3)})`);
+        halo.addColorStop(1, `rgba(${sun}, 0)`);
+        ctx.fillStyle = halo;
+        ctx.fillRect(x - r, Math.max(0, v.horizonY - r), r * 2, Math.min(r, v.horizonY) + 1);
+      }
 
+      this.lake.draw(ctx, v, g.worldTime, this.light);
       const hills = g.images.hillsFar;
       if (hills) {
         // Albtrauf: so hoch, als stünde er wenige Kilometer entfernt. Sein Fuß versinkt hinter den Feldern.
         const h = v.focal * 0.142;
         const w = (hills.width / hills.height) * h;
-        this._drawPanorama(ctx, hills, [0, 0, hills.width, hills.height], v.cx + pan, v.horizonY + h * 0.06 - h, w, h);
-        // Luftperspektive: die Berge verblassen zum Horizont hin
         const top = v.horizonY - h * 0.95;
-        const veil = ctx.createLinearGradient(0, top, 0, v.horizonY + 1);
-        veil.addColorStop(0, `rgba(${HAZE_RGB}, 0)`);
-        veil.addColorStop(0.25, `rgba(${HAZE_RGB}, 0.22)`);
-        veil.addColorStop(0.75, `rgba(${HAZE_RGB}, 0.5)`);
-        veil.addColorStop(1, `rgba(${HAZE_RGB}, 0.94)`);
-        ctx.fillStyle = veil;
-        ctx.fillRect(0, top, v.w, v.horizonY + 2 - top);
+        this.lake.maskHills(ctx, v, top, v.horizonY + 2 - top, g.dpr, (c) => {
+          this._drawPanorama(c, hills, [0, 0, hills.width, hills.height], v.cx + pan, v.horizonY + h * 0.06 - h, w, h);
+          // Luftperspektive: die Berge verblassen zum Horizont hin
+          const veil = c.createLinearGradient(0, top, 0, v.horizonY + 1);
+          veil.addColorStop(0, `rgba(${HAZE_RGB}, 0)`);
+          veil.addColorStop(0.25, `rgba(${HAZE_RGB}, 0.22)`);
+          veil.addColorStop(0.75, `rgba(${HAZE_RGB}, 0.5)`);
+          veil.addColorStop(1, `rgba(${HAZE_RGB}, 0.94)`);
+          c.fillStyle = veil;
+          c.fillRect(0, top, v.w, v.horizonY + 2 - top);
+        });
       }
     }
 
@@ -386,7 +401,7 @@
     _drawWires(ctx, item, spec, d, alpha) {
       const world = this.game.world;
       const next = d - POLE_GAP_M;
-      if (next < -POLE_GAP_M * 0.8 || world._inYard(item.S - POLE_GAP_M)) return;
+      if (next < -POLE_GAP_M * 0.8 || !world.hasPole(item.S - POLE_GAP_M)) return;
       const x = world.lateral(item.side, item.off, spec, 1);
       const near = Math.max(1.3, next);
       const top = spec.h * 0.9;
@@ -584,21 +599,29 @@
 
       // Seitenwand als perspektivisches Feld zwischen vorderer und hinterer Stirnwand
       const dir = front.x > rear.x ? 1 : -1;
-      const wall = (p, h) => [p.x + dir * h * 0.29, p.y - h * 0.1, p.y - h * 0.76];
+      const wall = (p, h) => [p.x + dir * h * 0.29, p.y - h * 0.1, p.y - h * 0.86];
       const [x1, b1, t1] = wall(rear, hr);
       const [x2, b2, t2] = wall(front, hf);
       if ((x2 - x1) * dir > 0.5) {
-        ctx.fillStyle = "#6d7a63";
-        ctx.strokeStyle = "rgba(40, 33, 24, 0.75)";
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(x1, b1);
-        ctx.lineTo(x2, b2);
-        ctx.lineTo(x2, t2);
-        ctx.lineTo(x1, t1);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+        const side = this._img("wagonSide", b1 - t1, q.d);
+        if (side) {
+          // Schmale senkrechte Streifen, zum fernen Ende hin perspektivisch dichter
+          const n = clamp(Math.ceil(Math.abs(x2 - x1) / 6), 1, 24);
+          const share = (i) => (i / n) * rear.d / (front.d + (rear.d - front.d) * (i / n));
+          for (let i = 0; i < n; i++) {
+            const a = i / n;
+            const b = (i + 1) / n;
+            const x = lerp(x1, x2, a);
+            const w = (x2 - x1) / n;
+            const top = lerp(t1, t2, a);
+            const u = share(i) * side.width;
+            const du = Math.max(0.01, share(i + 1) * side.width - u);
+            ctx.save();
+            ctx.transform(w, lerp(t1, t2, b) - top, 0, lerp(b1, b2, (a + b) / 2) - lerp(t1, t2, (a + b) / 2), x, top);
+            ctx.drawImage(side, u, 0, du, side.height, 0, 0, 1 + 0.6 / Math.abs(w), 1);
+            ctx.restore();
+          }
+        }
       }
       const w = (img.width / img.height) * hr;
       ctx.drawImage(this._img("wagon", hr, q.d), rear.x - w * 0.5, rear.y - hr * 0.925, w, hr);

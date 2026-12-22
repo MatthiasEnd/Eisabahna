@@ -47,6 +47,8 @@ c = lambda *pts: [((900 + x / 2) * ZOOM, (700 + y / 2) * ZOOM) for x, y in pts]
 class Face:
     """Ebene Fläche des Hauses. plane: Punkte in Metern (nach rechts, nach oben), seen: dieselben Punkte in der Vorlage."""
 
+    source = SRC / "durlesbach_station.png"
+
     def __init__(self, plane, seen):
         rows, values = [], []
         for (u, v), (x, y) in zip(plane, seen):
@@ -61,7 +63,7 @@ class Face:
 
     def flat(self, left, right, bottom, top, outline=None, ppm=PPM):
         """Gerade Ansicht des Bereichs. outline: Vieleck in der Vorlage, außerhalb wird durchsichtig."""
-        im = Image.open(SRC / "durlesbach_station.png").convert("RGBA")
+        im = Image.open(self.source).convert("RGBA")
         if outline:
             mask = Image.new("L", (im.width * 2, im.height * 2), 0)
             ImageDraw.Draw(mask).polygon([(x * 2, y * 2) for x, y in outline], fill=255)

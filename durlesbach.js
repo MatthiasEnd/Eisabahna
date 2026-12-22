@@ -93,5 +93,7 @@
     return [make("durlesbach", S + HOUSE_AT, -1, 3, { far: 300 }), ...monastery(S + REUTE_AT, view)];
   }
 
-  window.EisebahneDurlesbach = { FROM, TO, HOUSE_AT, layout };
+  const PLOTS = [[-1, HOUSE_AT - 3, HOUSE_AT + 24, 16]]; // hier wächst nichts: Seite, von, bis, Abstand vom Bahndamm
+
+  window.EisebahneDurlesbach = { FROM, TO, PLOTS, layout };
 })();
