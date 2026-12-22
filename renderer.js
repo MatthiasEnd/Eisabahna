@@ -7,6 +7,7 @@
 (function () {
   const { PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE } = window.EisebahneConfig;
   const { SPECS, BRIDGE_OPENING, FAR_M, HILL_FAR_M, POLE_GAP_M, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
+  const Site = window.EisebahneSite;
 
   const HAZE_RGB = HAZE.join(", ");
   const SIGN_KEY = (name) => `sign:${name}`;
@@ -16,11 +17,13 @@
   // Lichtstimmung über eine Runde: Morgen in Schtuegert bis Abendrot in Durlesbach
   const LIGHT = [
     { at: 0.0, mul: [255, 250, 240], sun: [255, 236, 196], glow: 0.26, dusk: 0 },
-    { at: 0.16, mul: [255, 255, 252], sun: [255, 246, 222], glow: 0.12, dusk: 0 },
-    { at: 0.5, mul: [255, 254, 246], sun: [255, 240, 204], glow: 0.14, dusk: 0 },
-    { at: 0.72, mul: [255, 241, 214], sun: [255, 212, 140], glow: 0.32, dusk: 0.3 },
-    { at: 0.9, mul: [255, 224, 188], sun: [255, 172, 96], glow: 0.5, dusk: 0.9 },
-    { at: 0.955, mul: [250, 216, 190], sun: [252, 164, 108], glow: 0.48, dusk: 1 },
+    { at: 0.13, mul: [255, 255, 252], sun: [255, 246, 222], glow: 0.12, dusk: 0 },
+    { at: 0.4, mul: [255, 254, 246], sun: [255, 240, 204], glow: 0.14, dusk: 0 },
+    { at: 0.6, mul: [255, 241, 214], sun: [255, 212, 140], glow: 0.32, dusk: 0.3 },
+    { at: 0.75, mul: [255, 224, 188], sun: [255, 172, 96], glow: 0.5, dusk: 0.9 },
+    { at: 0.82, mul: [250, 216, 190], sun: [252, 164, 108], glow: 0.48, dusk: 1 },
+    { at: 0.895, mul: [214, 206, 218], sun: [232, 164, 136], glow: 0.3, dusk: 0.85 },
+    { at: 0.955, mul: [246, 228, 214], sun: [255, 206, 168], glow: 0.4, dusk: 0.35 },
     { at: 1.0, mul: [255, 250, 240], sun: [255, 236, 196], glow: 0.26, dusk: 0 }
   ];
 
@@ -29,6 +32,8 @@
       this.game = game;
       this.bank = new window.EisebahneSprites(game.images);
       this.ground = new window.EisebahneGround();
+      this.props = new window.EisebahneProps.PropPainter(this);
+      this.mist = new window.EisebahneMist(this);
       this.redGoats = new Map();
       this.queue = [];
       this.queueLen = 0;
@@ -73,6 +78,16 @@
       return c;
     }
 
+    /** Warmer Schein um eine Laterne. */
+    _lampGlow(ctx, x, y, radius, time) {
+      const { dusk } = this.light;
+      const r = radius * lerp(1, 1.5, dusk) * (0.92 + 0.08 * Math.sin(time * 7.3));
+      const before = ctx.globalAlpha;
+      ctx.globalAlpha = before * clamp(0.5 + 0.4 * dusk, 0, 1);
+      ctx.drawImage(Site.lampGlow(), x - r, y - r, r * 2, r * 2);
+      ctx.globalAlpha = before;
+    }
+
     /** Bild in passender Auflösung und mit Dunst für die Entfernung dist. */
     _img(key, height, dist) {
       return this.bank.get(key, null, height * this.game.dpr, this.bank.fogAt(dist));
@@ -84,8 +99,11 @@
       this.bank.tick();
       this.light = this._lightAt(g.mode === "title" ? 0.12 : g.lapDistance / LAP_DISTANCE);
 
+      this.mist.update(g.world);
+
       ctx.save();
       this._drawSky(ctx);
+      this.mist.drawSky(ctx, v);
       this._drawSkyRavens(ctx);
       this._drawGround(ctx);
 
@@ -107,6 +125,7 @@
 
       this._drawParticles(ctx);
       if (g.mode === "finale" || g.mode === "ended") this._drawFinaleHead(ctx);
+      this.mist.drawVeil(ctx, v);
       this._drawLight(ctx, v);
       this._drawPopups(ctx);
       ctx.restore();
@@ -188,15 +207,17 @@
 
       const hills = g.images.hillsFar;
       if (hills) {
-        const k = v.focal / 720;
-        const h = 119 * k;
-        this._drawPanorama(ctx, hills, [46, 526, 1188, 119], v.cx + pan * 1.0, v.horizonY + h * 0.13 - h, 1188 * k, h);
+        // Albtrauf: so hoch, als stünde er wenige Kilometer entfernt. Sein Fuß versinkt hinter den Feldern.
+        const h = v.focal * 0.142;
+        const w = (hills.width / hills.height) * h;
+        this._drawPanorama(ctx, hills, [0, 0, hills.width, hills.height], v.cx + pan, v.horizonY + h * 0.06 - h, w, h);
         // Luftperspektive: die Berge verblassen zum Horizont hin
         const top = v.horizonY - h * 0.95;
         const veil = ctx.createLinearGradient(0, top, 0, v.horizonY + 1);
         veil.addColorStop(0, `rgba(${HAZE_RGB}, 0)`);
-        veil.addColorStop(0.3, `rgba(${HAZE_RGB}, 0.26)`);
-        veil.addColorStop(1, `rgba(${HAZE_RGB}, 0.96)`);
+        veil.addColorStop(0.25, `rgba(${HAZE_RGB}, 0.22)`);
+        veil.addColorStop(0.75, `rgba(${HAZE_RGB}, 0.5)`);
+        veil.addColorStop(1, `rgba(${HAZE_RGB}, 0.94)`);
         ctx.fillStyle = veil;
         ctx.fillRect(0, top, v.w, v.horizonY + 2 - top);
       }
@@ -277,7 +298,8 @@
         }
       }
       for (const s of world.structures) {
-        const d = s.S - cam;
+        if (s.kind === "site" || s.kind === "yard") continue; // nur das Gelände, die Bauteile stehen einzeln in der Liste
+        const d = (s.to || s.S) - cam; // lange Körper zählen ab ihrem fernen Ende, sonst verdecken sie Dinge neben sich
         if (d < (s.kind === "bridge" ? 2 - BRIDGE_SHADOW_M : 1.6) || d > FAR_M) continue;
         this._push(s.kind === "bridge" ? "_drawBridge" : "_drawStructure", d, s, null, 0);
       }
@@ -288,6 +310,8 @@
       }
       for (const p of g.steam) this._push("_drawSteam", p.S - cam, p, null, 0);
 
+      this.mist.collect(world);
+
       const wagonDist = world.wagonDist;
       for (let i = TRAIN_CARS; i >= 1; i--) this._push("_drawTrainCar", wagonDist + i * 8.2, i, null, 0);
       this._push("_drawWagon", wagonDist, null, null, 0);
@@ -296,6 +320,14 @@
       const spare = this.queue.splice(this.queueLen);
       this.queue.sort((a, b) => b.d - a.d);
       this.queue.push(...spare);
+    }
+
+    _drawMistBank(ctx, q) {
+      this.mist.drawBank(ctx, q.item, q.d);
+    }
+
+    _drawMistWisp(ctx, q) {
+      this.mist.drawWisp(ctx, q.item, q.d);
     }
 
     // --- Landschaft ---------------------------------------------------------------------------
@@ -335,15 +367,26 @@
         ctx.drawImage(img, -w * spec.ax, -h, w, h);
         ctx.restore();
       }
+      if (item.kind === "pole") this._drawPoleFoot(ctx, p, d);
       if (item.kind === "pole") this._drawWires(ctx, item, spec, d, alpha);
       ctx.globalAlpha = 1;
     }
 
     /** Telegrafenleitung von diesem Mast zum nächsten, der näher an der Kamera steht. */
+    /** Kieshaufen am Fuß eines Masts: Er verdeckt die Schnittkante, der Mast steckt sichtbar im Boden. */
+    _drawPoleFoot(ctx, p, d) {
+      if (d > 110) return;
+      const h = 0.42 * p.px;
+      const img = this._img("siteGravel", h, d);
+      if (!img) return;
+      const w = (img.width / img.height) * h;
+      ctx.drawImage(img, p.x - w * 0.5, p.y - h * 0.62, w, h);
+    }
+
     _drawWires(ctx, item, spec, d, alpha) {
       const world = this.game.world;
       const next = d - POLE_GAP_M;
-      if (next < -POLE_GAP_M * 0.8) return;
+      if (next < -POLE_GAP_M * 0.8 || world._inYard(item.S - POLE_GAP_M)) return;
       const x = world.lateral(item.side, item.off, spec, 1);
       const near = Math.max(1.3, next);
       const top = spec.h * 0.9;
@@ -421,6 +464,10 @@
       const { item, d } = q;
       const alpha = 1 - smooth(item.far * 0.72, item.far, d);
       if (alpha <= 0.01) return;
+      if (item.kind === "prop") {
+        this.props.draw(ctx, item, item.S - (world.S - GOAT_DIST), alpha);
+        return;
+      }
 
       if (item.kind === "sign") {
         const img = this._stationSign(item.name);
@@ -430,7 +477,6 @@
         const h = hM * p.px;
         const w = wM * p.px;
         ctx.globalAlpha = alpha;
-        this._shadow(ctx, p.x, p.y, w * 0.5, Math.max(1, (w * 0.5 * world.view.camH) / d), 0.6);
         const baked = this.bank.get(SIGN_KEY(item.name), null, h * g.dpr, this.bank.fogAt(d));
         ctx.drawImage(baked || img, p.x - w * 0.5, p.y - h, w, h);
         ctx.globalAlpha = 1;
@@ -449,11 +495,39 @@
       ctx.globalAlpha = alpha;
       if (spec.shadow) this._shadow(ctx, p.x, p.y, w * 0.56, Math.max(1, (w * 0.4 * world.view.camH) / d), 0.7);
       ctx.save();
-      ctx.translate(p.x, p.y);
+      ctx.translate(p.x, p.y + (spec.foot || 0) * h); // foot: Schattenstreifen unterhalb der Bodenlinie
       if (item.flip < 0) ctx.scale(-1, 1);
-      ctx.drawImage(img, -w * 0.5, -h, w, h);
+      if (item.onSite) {
+        const part = (key, height) => this._img(key, height, d);
+        Site.drawBehind(ctx, spec, item, w, h, g.worldTime, part);
+        ctx.drawImage(img, -w * 0.5, -h, w, h);
+        Site.drawFront(ctx, spec, item, w, h, g.worldTime, part, g.images.smoke, this.light.dusk);
+      } else {
+        ctx.drawImage(img, -w * 0.5, -h, w, h);
+        if (spec.rotor) this._drawRotor(ctx, spec.rotor, item, w, h, d);
+      }
       ctx.restore();
       ctx.globalAlpha = 1;
+    }
+
+    /** Drei Flügel und die Nabe eines Windrads. Der Rotor steht leicht schräg zum Betrachter, daher die Stauchung. */
+    _drawRotor(ctx, rotor, item, w, h, d) {
+      const { hub, tip, root, width, nose } = rotor;
+      const blade = this._img("windmillBlade", (tip - root) * h, d);
+      const cap = this._img("windmillNose", nose[1] * h, d);
+      if (!blade || !cap) return;
+      const turn = this.game.worldTime * 0.62 + item.phase;
+      ctx.save();
+      ctx.translate((hub[0] - 0.5) * w, (hub[1] - 1) * h);
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.scale(0.93, 1);
+        ctx.rotate(turn + (i * Math.PI * 2) / 3);
+        ctx.drawImage(blade, -width * 0.5 * h, -tip * h, width * h, (tip - root) * h);
+        ctx.restore();
+      }
+      ctx.drawImage(cap, -nose[0] * 0.5 * h, -nose[1] * 0.5 * h, nose[0] * h, nose[1] * h);
+      ctx.restore();
     }
 
     /** Emailleschild mit Stationsnamen auf zwei Holzpfosten. */
@@ -474,6 +548,8 @@
         s.fillStyle = "rgba(36, 28, 21, 0.28)";
         s.fillRect(x + 16, 22, 8, 374);
       }
+      // Kleine Kieshaufen am Fuß, damit die Pfosten im Boden stecken
+      if (images.siteGravel) for (const x of [83, 437]) s.drawImage(images.siteGravel, x - 62, 340, 124, 60);
       const plate = images.stationSign;
       if (plate) s.drawImage(plate, 4, 48, 512, 146);
       else {

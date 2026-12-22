@@ -6,12 +6,12 @@
  * Flimmern und Stroboskop-Effekte.
  */
 (function () {
-  const { TIE_M, HAZE, GOAT_DIST } = window.EisebahneConfig;
-  const { smooth } = window.EisebahneWorldSpecs;
+  const { TIE_M, HAZE, CLEAR_M, GOAT_DIST } = window.EisebahneConfig;
+  const { smooth, lerp } = window.EisebahneWorldSpecs;
 
   // Alle Muster wiederholen sich spätestens nach WRAP_M Metern, damit der Shader mit kleinen Zahlen rechnet
   const WRAP_M = 1152;
-  const FIELD_LEN_M = 36;
+  const FIELD_LEN_M = 72;
   const FIELD_ROWS = WRAP_M / FIELD_LEN_M;
   const FIELD_COLS = 8; // 4 Feldstreifen je Seite
   const ROWS = 80;
@@ -53,7 +53,7 @@
     varying float vCenter;
     uniform vec2 uSize;
     uniform float uDpr, uFocal, uCamH, uS, uEdge, uGauge, uSleeper, uSpread, uBlur, uTime;
-    uniform vec3 uHaze;
+    uniform vec3 uHaze, uSite; // uSite: Baufeld von/bis in m vor der Kamera, seitliche Ausdehnung
     uniform sampler2D uGrass, uStones, uTies, uGrassSoft, uStonesSoft, uTiesSoft, uFields;
 
     const float PI2 = 6.2831853;
@@ -87,7 +87,7 @@
       // Felder: vier Streifen je Seite, Grenzen leicht schräg
       float side = step(0.0, X);
       float o = (ax - uEdge) / uSpread;
-      float c = step(21.0, o) + step(46.0, o) + step(92.0, o);
+      float c = step(36.0, o) + step(84.0, o) + step(170.0, o);
       float lane = c + side * 4.0;
       float skew = S + X * (0.12 - 0.07 * c) + lane * 9.0;
       float cell = skew / ${FIELD_LEN_M.toFixed(1)};
@@ -95,16 +95,34 @@
       // Furchen laufen in Fahrtrichtung: Sie zeigen zum Fluchtpunkt und stehen beim Fahren still
       float furrow = cos(ax * PI2 / 1.25) * (1.0 - smoothstep(0.18, 0.6, fx));
       vec3 crop = field.rgb * (0.5 + 1.05 * lum) * (1.0 + furrow * field.a * 0.13);
-      float inField = smoothstep(4.6, 6.4, o);
+      float inField = smoothstep(7.6, 9.4, o);
       vec3 col = mix(grass, crop, inField * 0.86);
 
       // Grasrain zwischen den Feldern
-      float across = min(min(abs(o - 5.4), abs(o - 21.0)), min(abs(o - 46.0), abs(o - 92.0))) * uSpread;
+      float across = min(min(abs(o - 8.4), abs(o - 36.0)), min(abs(o - 84.0), abs(o - 170.0))) * uSpread;
       float fr = fract(cell);
       float along = min(fr, 1.0 - fr) * ${FIELD_LEN_M.toFixed(1)};
       float rainX = (1.0 - smoothstep(0.35, 0.55 + fx * 1.5, across)) * min(1.0, 0.7 / fx);
       float rainS = (1.0 - smoothstep(0.35, 0.55 + fs * 1.2, along)) * min(1.0, 0.8 / fs) * inField;
       col = mix(col, vec3(0.36, 0.40, 0.25), max(rainX, rainS) * 0.42);
+
+      // Baufeld: aufgewühlter Lehm mit Fahrspuren und Pfützen, der Rand franst in die Wiese aus
+      float rough = wide.g - 0.42 + (grass.g - 0.45) * 0.5;
+      float dug = smoothstep(uSite.x - 2.5, uSite.x + 2.5, d + rough * 16.0) * (1.0 - smoothstep(uSite.y - 2.5, uSite.y + 2.5, d + rough * 16.0));
+      dug *= 1.0 - smoothstep(uSite.z - 5.0, uSite.z + 5.0, o + rough * 34.0);
+      float grit = dot(stone, vec3(0.33, 0.5, 0.17));
+      vec3 clay = mix(vec3(0.60, 0.485, 0.35), vec3(0.70, 0.60, 0.455), smoothstep(-0.16, 0.2, rough)) * (0.52 + 0.80 * grit);
+      // Zwei Karrenspuren schlängeln sich am Damm entlang, mal tief, mal fast verwischt
+      float track = o - 3.1 - 0.5 * sin(S * PI2 / 57.6) - side * 0.9;
+      float rut = min(abs(abs(track) - 0.62), abs(abs(track - 6.4) - 0.7)) * uSpread;
+      float worn = smoothstep(-0.2, 0.12, rough) * (1.0 - smoothstep(0.25, 0.9, fx));
+      clay *= 1.0 - 0.24 * (1.0 - smoothstep(0.05, 0.24 + fx, rut)) * worn;
+      clay *= 1.0 + 0.10 * (1.0 - smoothstep(0.0, 0.12 + fx, abs(rut - 0.32))) * worn;
+      // In den Senken steht Wasser und spiegelt den Himmel
+      float puddle = smoothstep(0.085, 0.115, -rough) * smoothstep(0.8, 2.0, o);
+      clay *= 1.0 - 0.18 * smoothstep(0.05, 0.085, -rough) * smoothstep(0.8, 2.0, o);
+      clay = mix(clay, vec3(0.66, 0.66, 0.58), puddle * 0.75);
+      col = mix(col, clay, dug * 0.94);
 
       // Bahndamm: sandige Seitenwege und dunkleres Schotterbett mit unregelmäßigem Rand
       float wob = (wide.g - 0.5) * 0.9 + (grass.g - 0.5) * 0.7;
@@ -138,7 +156,7 @@
       col *= 1.0 - 0.13 * smoothstep(0.08, 0.62, cloud);
 
       // Dunst zur Ferne hin, am Horizont vollständig
-      float haze = 1.0 - exp(-d / 250.0);
+      float haze = 1.0 - exp(-d / ${CLEAR_M.toFixed(1)});
       haze = max(haze, 1.0 - smoothstep(1.0, 7.0, y));
       gl_FragColor = vec4(mix(col, uHaze, haze), 1.0);
     }
@@ -212,7 +230,7 @@
       }
       gl.useProgram(prog);
       this.u = {};
-      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze"]) {
+      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze", "uSite"]) {
         this.u[name] = gl.getUniformLocation(prog, name);
       }
       UNITS.forEach((key, i) => gl.uniform1i(gl.getUniformLocation(prog, `u${key[0].toUpperCase()}${key.slice(1)}`), i));
@@ -374,6 +392,8 @@
       gl.uniform1f(u.uBlur, Math.min(0.78, world.speed / 15));
       gl.uniform1f(u.uTime, time % 1000);
       gl.uniform3f(u.uHaze, HAZE[0] / 255, HAZE[1] / 255, HAZE[2] / 255);
+      const site = world.site;
+      gl.uniform3f(u.uSite, site ? site.from - cam : -999, site ? site.to - cam : -900, site ? site.reach : 1);
       UNITS.forEach((key, i) => {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, this.textures[key]);
@@ -387,6 +407,36 @@
       if (this.failed) return;
       if (this.maxScale > 0.75) this.maxScale = 0.75;
       else if (frameTime > 1 / 24) this.failed = true;
+    }
+
+    /** Lehmboden der Baustelle für den 2D-Ersatz: mehrere Lagen ergeben auch hier weiche Ränder. */
+    _clay2D(ctx, world, edges) {
+      const site = world.site;
+      const v = world.view;
+      if (!site) return;
+      const cam = world.S - GOAT_DIST;
+      const near = Math.max(1.6, site.from - cam);
+      const far = Math.min(150, site.to - cam);
+      if (far <= near) return;
+      ctx.fillStyle = "#a58a66";
+      ctx.globalAlpha = 0.3;
+      for (const shrink of [0, 3, 6, 9]) {
+        const right = [];
+        ctx.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          // Gleiche Schritte im Bild, nicht in Metern
+          const d = 1 / lerp(1 / Math.max(near + 1, far - shrink), 1 / near, i / 24);
+          const y = (v.focal * v.camH) / d;
+          const [l, r] = edges(v.edgeM + (site.reach - shrink) * v.spread, y, d);
+          if (i === 0) ctx.moveTo(l, v.horizonY + y);
+          else ctx.lineTo(l, v.horizonY + y);
+          right.push([r, v.horizonY + y]);
+        }
+        for (const [x, y] of right.reverse()) ctx.lineTo(x, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
 
     /** Ersatz ohne WebGL: dieselbe Perspektive aus Farbflächen, Schwellenbildern und Schienenlinien. */
@@ -408,6 +458,7 @@
         const c = v.cx + (world.curveAt(Math.min(d, 400)) - world.camX) * px;
         return [c - halfM * px, c + halfM * px];
       };
+      this._clay2D(ctx, world, edges);
       // Weg und Schotterbett: mehrere Lagen übereinander ergeben weiche Ränder
       const bands = [];
       for (const [half, color] of [[v.edgeM, "#b9a985"], [v.sleeperM + 0.25, "#94866a"]]) {
