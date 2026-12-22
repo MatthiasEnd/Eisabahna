@@ -55,5 +55,7 @@ python3 -m http.server 8000
 
 ## 📜 Lizenz & Hintergrund
 
+- **Programmcode:** [MIT](LICENSE)
+- **Bilder:** [CC BY-NC 4.0](assets/LICENSE.md), also Weitergabe und Bearbeitung mit Namensnennung, aber nicht kommerziell
 - Melodie und Texttradition von **„Auf de schwäbsche Eisebahne“** stammen aus der gemeinfreien Volkslied-Überlieferung (um 1850/1853).
 - Highscores werden lokal im Browser über `localStorage` gespeichert.
