@@ -12,20 +12,20 @@
   const FROM = -1.6;
   const TO = 1.15;
   const EDGE = [[-1.55, -1.35], [0.84, 1.06]]; // hier geht die Alb in den Ausblick über
-  const HIGH = { alps: 0.153, shore: 0.1 };
+  const HIGH = { alps: 0.19, shore: 0.1 };
   const LAKE = [0.034, 0.064]; // Höhe der Wasserfläche: am Bahnhof und in der Kurve
   // Meter: Der Blick öffnet sich vor dem Bahnhof und schließt sich nach der Kurve
   const OPEN = [-230, -70];
   const CLOSE = 120;
 
-  // [Bild, Blickrichtung, Tiefe im See (0 fern, 1 nah), Höhe, Fahrt in Radiant pro Sekunde]
+  // [Bild, Blickrichtung, Tiefe im See (0 fern, 1 nah), Höhe, Fahrt in Radiant pro Sekunde (die Zeichnungen fahren nach links)]
   const BOATS = [
-    ["lakeSailB", 0.3, 0.12, 0.013, -0.0005],
-    ["lakeSailA", -0.2, 0.2, 0.015, 0.0006],
-    ["lakeSteamer", 0.17, 0.42, 0.0135, 0.0016],
-    ["lakeSailB", -0.7, 0.45, 0.022, 0.0008],
-    ["lakeSailA", 0.52, 0.55, 0.026, -0.0009],
-    ["lakeSailA", -0.3, 0.72, 0.031, 0.001]
+    ["lakeSail", 0.29, 0.14, 0.014, -0.0005],
+    ["lakeSail", -0.12, 0.2, 0.016, 0.0006],
+    ["lakeSail", -0.72, 0.4, 0.03, 0.0008],
+    ["lakeSteamer", 0.21, 0.46, 0.042, -0.0016],
+    ["lakeSail", 0.37, 0.74, 0.042, -0.0009],
+    ["lakeSail", -0.15, 0.8, 0.046, 0.001]
   ];
 
   class Bodensee {
@@ -110,11 +110,20 @@
         const y = lerp(far, v.horizonY, depth) + Math.sin(time * 0.9 + azimuth * 9) * 0.02 * h;
         const bw = (img.width / img.height) * h;
         if (x + bw < 0 || x - bw > v.w) continue;
-        // Spiegelung und Bugwelle
-        ctx.fillStyle = "rgba(52, 72, 78, 0.28)";
-        ctx.fillRect(x - bw * 0.42, y - h * 0.02, bw * 0.84, Math.max(1, h * 0.07));
-        ctx.drawImage(img, x - bw * 0.5, y - h, bw, h);
-        if (key === "lakeSteamer") this._smoke(ctx, images.smoke, x - bw * 0.05, y - h, h, time);
+        ctx.save();
+        ctx.translate(x, y);
+        if (speed > 0) ctx.scale(-1, 1);
+        // Gestauchte Spiegelung und der Schatten an der Wasserlinie
+        ctx.globalAlpha = this.level * 0.3;
+        ctx.scale(1, -0.35);
+        ctx.drawImage(img, -bw * 0.5, -h, bw, h);
+        ctx.scale(1, -1 / 0.35);
+        ctx.globalAlpha = this.level;
+        ctx.fillStyle = "rgba(42, 60, 66, 0.4)";
+        ctx.fillRect(-bw * 0.42, -h * 0.01, bw * 0.84, Math.max(0.8, h * 0.035));
+        ctx.drawImage(img, -bw * 0.5, -h, bw, h);
+        ctx.restore();
+        if (key === "lakeSteamer") this._smoke(ctx, images.smoke, x - bw * 0.03, y - h * 0.71, h * 0.8, time);
       }
       if (images.lakeShore) {
         const h = HIGH.shore * f;
