@@ -47,6 +47,8 @@
   // Namen ohne „site“ sind räumliche Körper aus props.js: Dort zählt die nahe Ecke, und Größe und Spiegelung entfallen.
   const L = -1;
   const R = 1;
+  // Auf schmalen Bildschirmen rücken die Abstände zusammen. Räumliche Körper enden deshalb vor dem nächsten Bild auf ihrer
+  // Seite, sonst liegt etwa ein Kieshaufen oben auf den Trägern.
   // Links vor dem Hauptbahnhof liegt nur Niedriges, damit er vom Start weg frei zu sehen ist. Schweres Gerät steht rechts.
   const PLAN = [
     // Einfahrt, sichtbar ab der zweiten Runde
@@ -60,7 +62,7 @@
     ["siteGate", 16.5, R, 2.9],
     ["barrierLantern", 22.2, R, 0.9],
     ["crates", 24.2, R, 1.5],
-    ["girders", 27.5, R, 1.9],
+    ["girders", 25.7, R, 1.9],
     ["siteHut", 31, R, 6.2],
     ["siteBench", 37, R, 2.4],
     ["siteStores", 42, R, 5.2],
@@ -93,7 +95,7 @@
     ["siteCrane", 60, R, 4.5],
     ["siteGravel", 59.4, R, 4.2, 0.8],
     ["siteGravel", 59.3, R, 19.5, 1.1, true],
-    ["girders", 63, R, 2.0],
+    ["girders", 61.8, R, 2.0],
     ["siteShed", 68, R, 5.5, 1, true],
     ["siteGravel", 67.4, R, 5.3, 0.75, true],
     ["siteGravel", 67.5, R, 11.4, 0.8],

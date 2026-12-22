@@ -363,7 +363,7 @@
     RAMP_DISTANCE: 19000,
     // Spiel-Tiefe z: wächst mit konstantem Tempo auf die Kamera zu (Ziege bei PLAYER_Z)
     PLAYER_Z: 0.93,
-    WAGON_Z: 0.27,
+    WAGON_Z: -0.08, // der letzte Waggon fährt rund 14 m vor der Ziege
     SPAWN_Z: -3.7, // rund 68 m vor der Kamera, dort noch winzig und im Dunst
     BIKE_SPAWN_Z: -2.4,
     HAY_SPAWN_Z: -1.9,

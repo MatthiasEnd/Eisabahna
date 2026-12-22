@@ -1759,17 +1759,14 @@
         }
 
         // Einsammeln nur auf der passenden Ebene:
-        // - Beim Ducken/Sliden wird nichts eingesammelt
-        // - Bodenobjekte (Brezeln/Heu) nur, solange der Bock nicht hoch in der Luft ist
+        // - Bodenobjekte (Brezeln/Heu) auch beim Ducken/Sliden, aber nur, solange der Bock nicht hoch in der Luft ist
         // - Schwebende Brezeln nur, wenn der Bock beim Sprung auf deren Höhe ist
         let heightOk = true;
         if (e.type === "collect" && !e.collected) {
           const gm = this._goatMotion();
           const goatH = gm.totalY;
           const itemH = e.airHeight || 0;
-          if (this.goat.duckTimer > 0.05 || gm.duckT > 0.3) {
-            heightOk = false;
-          } else if (itemH > 45) {
+          if (itemH > 45) {
             heightOk = this.goat.jumpTimer > 0.04 && goatH >= itemH - 45 && goatH <= itemH + 85;
           } else {
             heightOk = goatH <= itemH + 85;
