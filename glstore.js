@@ -97,11 +97,11 @@
       else if (e.state === "waiting") e.wanted = this.now; // wird gerade gezeichnet: kommt zuerst dran
     }
 
-    /** Einmal pro Bild: entpackt und lädt hoch, bis die Zeit budget (ms) verbraucht ist. */
-    tick(budget) {
+    /** Einmal pro Bild: entpackt, höchstens atOnce Bilder zugleich, und lädt hoch, bis die Zeit budget (ms) verbraucht ist. */
+    tick(budget, atOnce) {
       this.frame++;
       this.now = performance.now();
-      while (this.opening < 4 && this.queue.length) this._open(this._next());
+      while (this.opening < atOnce && this.queue.length) this._open(this._next());
       const end = performance.now() + budget;
       while (this.arrived.length && performance.now() < end) {
         const { e, bitmap } = this.arrived.shift();
@@ -119,20 +119,10 @@
 
     _open(e) {
       this.opening++;
-      const done = (bitmap) => {
+      window.EisebahneUnpack.open(e.image, e.src, 1).then((bitmap) => {
         this.opening--;
         this.arrived.push({ e, bitmap });
-      };
-      const [x, y, w, h] = (e.src || [0, 0, e.image.width, e.image.height]).map(Math.round);
-      const direct = () => {
-        const c = document.createElement("canvas");
-        c.width = w;
-        c.height = h;
-        c.getContext("2d").drawImage(e.image, x, y, w, h, 0, 0, w, h);
-        done(c);
-      };
-      if (!window.createImageBitmap) direct();
-      else createImageBitmap(e.image, x, y, w, h).then(done, direct);
+      });
     }
 
     _upload(e, source) {

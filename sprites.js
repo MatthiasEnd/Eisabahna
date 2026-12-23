@@ -8,17 +8,26 @@
   const { HAZE, CLEAR_M } = window.EisebahneConfig;
   const FOG_STEPS = 20;
   const MAX_IDLE_FRAMES = 240;
-  const MAX_IDLE_HALVES = 900;
+  const MAX_IDLE_FULL = 300; // Vorlagen in voller Größe brauchen am meisten Speicher
+  const MAX_IDLE_SMALL = 900;
+  const FREED_PER_TIDY = 12; // Auch Wegräumen kostet Zeit, darum nie alles auf einmal
   // Neue Fassungen je Bild: Mehr auf einmal gäbe einen Ruckler. Was warten kann, nimmt so lange die ähnlichste vorhandene
   const BAKES_PER_FRAME = 2;
   const URGENT_BAKES = 6; // zusätzlich für Fassungen, deren Ersatz sichtbar danebenläge
-  const WARM_EVERY = 6; // Abstand in Bildern, in dem kommende Bauwerke vorbereitet werden
+  // Diese Figuren sind plötzlich da und gleich groß im Bild: Was von ihnen fertig ist, bleibt für die ganze Fahrt
+  const CAST = /^(goat|raven|grandma|farmer|rollingPin|bicyclist)/;
 
   function makeCanvas(w, h) {
     const c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(w));
     c.height = Math.max(1, Math.round(h));
     return c;
+  }
+
+  /** Safari gibt den Speicher einer Zeichenfläche sonst erst viel später zurück. */
+  function free(sheet) {
+    if (sheet.close) sheet.close();
+    else sheet.width = sheet.height = 0;
   }
 
   /** Ausschnitte stehen im Code in Bildpunkten des Originals. Hier werden sie auf die kleine Fassung umgerechnet (loader.js). */
@@ -39,11 +48,16 @@
       this.images = images;
       this.cache = new Map();
       this.variants = new Map(); // Bildname → alle vorhandenen Fassungen
-      this.half = new Map();
+      this.sheets = new Map(); // Bildname|Maßstab → entpackte Vorlage in ganzer, halber, viertel … Größe
+      this.ordered = new Set(); // Vorlagen, die gerade im Hintergrund entpackt werden
+      this.blank = makeCanvas(1, 1);
       this.frame = 0;
       this.baked = 0;
-      this.warmQueue = [];
-      this.warmed = new Set();
+    }
+
+    /** Wie viele Bilder noch entpackt werden. */
+    get pending() {
+      return this.ordered.size;
     }
 
     /** Dunstanteil 0..1 für eine Entfernung in Metern (gleiche Kurve wie im Boden-Shader). */
@@ -52,7 +66,7 @@
     }
 
     /**
-     * Passende Fassung eines Bildes.
+     * Passende Fassung eines Bildes. Ist noch nichts davon entpackt, für kurze Zeit eine durchsichtige Fläche.
      * @param key   Schlüssel in game.images
      * @param src   Ausschnitt [x, y, w, h] oder null für das ganze Bild
      * @param pxH   gewünschte Höhe in echten Bildschirmpixeln
@@ -62,22 +76,27 @@
       const img = this.images[key];
       if (!img) return null;
       const part = cut(img, src);
-      const sh = part ? part[3] : img.height;
+      const [w, h] = part ? [part[2], part[3]] : [img.width, img.height];
       // Größen in Stufen von √2, immer eine Spur größer als nötig
-      const level = Math.max(0, Math.min(14, Math.floor(Math.log2(sh / Math.max(2, pxH)) * 2)));
+      const level = Math.max(0, Math.min(14, Math.floor(Math.log2(h / Math.max(2, pxH)) * 2)));
       const mist = this.coarse ? Math.round(Math.min(1, fog) * FOG_STEPS * 0.5) * 2 : Math.round(Math.min(1, fog) * FOG_STEPS);
-      if (level === 0 && mist === 0 && !src) return img;
       const name = src ? `${key}#${src[0]},${src[1]}` : key; // Ausschnitte und ganzes Bild getrennt halten
+      // Die ganze Größe ist erst ab Stufe 1 nötig. Bestellt wird sie etwas früher, damit sie bis dahin da ist
+      const full = level < 4 || this._isDrawn(img) ? this._sheet(name, img, part, 1) : null;
+      if (full && level === 0 && mist === 0) return full.canvas;
       const id = `${name}|${level}|${mist}`;
       let hit = this.cache.get(id);
       if (!hit) {
-        const spare = this.baked >= BAKES_PER_FRAME && this._nearest(name, level, mist);
+        const half = full ? null : this._sheet(name, img, part, 0.5);
+        const ready = full || (half && level > 1);
+        const spare = (!ready || this.baked >= BAKES_PER_FRAME) && this._nearest(name, level, mist, !ready);
         if (spare) {
           spare.used = this.frame;
           return spare.canvas;
         }
+        if (!ready) return half ? half.canvas : this.blank;
         this.baked++;
-        hit = { name, level, mist, canvas: this._bake(name, img, part || [0, 0, img.width, img.height], 2 ** (-level / 2), mist / FOG_STEPS), used: 0 };
+        hit = { name, level, mist, canvas: this._bake(name, full, w, h, 2 ** (-level / 2), mist / FOG_STEPS), used: 0 };
         this.cache.set(id, hit);
         if (!this.variants.has(name)) this.variants.set(name, new Set());
         this.variants.get(name).add(hit);
@@ -86,8 +105,8 @@
       return hit.canvas;
     }
 
-    /** Ähnlichste vorhandene Fassung für ein paar Bilder Wartezeit, oder null, wenn der Unterschied auffiele. */
-    _nearest(name, level, mist) {
+    /** Ähnlichste vorhandene Fassung für ein paar Bilder Wartezeit, oder null, wenn der Unterschied auffiele (any: egal wie sehr). */
+    _nearest(name, level, mist, any) {
       let best = null;
       let least = Infinity;
       for (const hit of this.variants.get(name) || []) {
@@ -97,60 +116,51 @@
           best = hit;
         }
       }
-      return least <= (this.baked < BAKES_PER_FRAME + URGENT_BAKES ? 3.5 : 12) ? best : null;
+      return any || least <= (this.baked < BAKES_PER_FRAME + URGENT_BAKES ? 3.5 : 12) ? best : null;
     }
 
-    /**
-     * Bereitet ein Bild vor, das bald gebraucht wird. Der Browser entpackt es im Hintergrund und nicht erst in dem
-     * Moment, in dem ein ganzer Bahnhof auf einmal aus dem Dunst auftaucht.
-     */
+    /** Lässt ein Bild entpacken, das bald gebraucht wird, bevor ein ganzer Bahnhof auf einmal aus dem Dunst auftaucht. */
     warm(key, src) {
-      const name = src ? `${key}#${src[0]},${src[1]}` : key;
-      if (this.warmed.has(name) || this.half.has(`${name}|1`) || !this.images[key]) return;
-      this.warmed.add(name);
-      this.warmQueue.push({ name, img: this.images[key], src: cut(this.images[key], src) });
+      const img = this.images[key];
+      if (!img || this._isDrawn(img)) return;
+      this._sheet(src ? `${key}#${src[0]},${src[1]}` : key, img, cut(img, src), 0.5);
     }
 
-    _warmNext() {
-      const next = this.warmQueue.shift();
-      if (!next || !window.createImageBitmap) return;
-      const { name, img, src } = next;
-      const [x, y, w, h] = src || [0, 0, img.width, img.height];
-      createImageBitmap(img, x, y, w, h).then((bitmap) => {
-        if (!this.half.has(`${name}|1`)) this._halve(name, 1, bitmap, 0, 0, w, h);
-        bitmap.close();
-      }, () => {}); // dann wird es wie bisher beim ersten Zeichnen entpackt
+    /** Ortsschilder sind selbst gezeichnete Flächen und müssen nicht entpackt werden. */
+    _isDrawn(img) {
+      return img instanceof HTMLCanvasElement;
     }
 
-    _halve(name, k, from, sx, sy, sw, sh) {
-      const canvas = makeCanvas(sw * 0.5, sh * 0.5);
-      const ctx = canvas.getContext("2d");
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(from, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-      const half = { name, canvas, used: this.frame };
-      this.half.set(`${name}|${k}`, half);
-      return half;
-    }
-
-    _bake(name, img, src, scale, fog) {
-      // Schrittweise halbieren: jedes Pixel der Vorlage fließt ein, nichts wird übersprungen
-      let from = img;
-      let [sx, sy, sw, sh] = src;
-      let k = 1;
-      while (scale <= k * 0.5) {
-        const half = this.half.get(`${name}|${k}`) || this._halve(name, k, from, sx, sy, sw, sh);
-        half.used = this.frame;
-        from = half.canvas;
-        sx = sy = 0;
-        sw = from.width;
-        sh = from.height;
-        k *= 0.5;
+    /** Entpackte Vorlage in ganzer (1) oder halber (0.5) Größe. Fehlt sie noch, ist sie bestellt und kommt ein paar Bilder später. */
+    _sheet(name, img, part, scale) {
+      if (this._isDrawn(img)) return { canvas: img };
+      const id = `${name}|${scale}`;
+      const sheet = this.sheets.get(id);
+      if (sheet) sheet.used = this.frame;
+      else if (!this.ordered.has(id)) {
+        this.ordered.add(id);
+        window.EisebahneUnpack.open(img, part, scale).then((canvas) => {
+          this.ordered.delete(id);
+          if (this.sheets.has(id)) free(canvas); // inzwischen aus der ganzen Größe entstanden
+          else this.sheets.set(id, { name, canvas, idle: scale === 1 ? MAX_IDLE_FULL : MAX_IDLE_SMALL, used: this.frame });
+        });
       }
-      const out = makeCanvas(src[2] * scale, src[3] * scale);
-      const ctx = out.getContext("2d");
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(from, sx, sy, sw, sh, 0, 0, out.width, out.height);
+      return sheet;
+    }
+
+    _bake(name, full, w, h, scale, fog) {
+      // Schrittweise halbieren: jedes Pixel der Vorlage fließt ein, nichts wird übersprungen
+      let from = full && full.canvas;
+      for (let k = 0.5; scale <= k; k *= 0.5) {
+        const id = `${name}|${k}`;
+        if (!this.sheets.has(id)) this.sheets.set(id, { name, canvas: this._scaled(from, from.width * 0.5, from.height * 0.5), idle: MAX_IDLE_SMALL });
+        const sheet = this.sheets.get(id);
+        sheet.used = this.frame;
+        from = sheet.canvas;
+      }
+      const out = this._scaled(from, w * scale, h * scale);
       if (fog > 0) {
+        const ctx = out.getContext("2d");
         ctx.globalCompositeOperation = "source-atop";
         ctx.fillStyle = `rgba(${HAZE[0]}, ${HAZE[1]}, ${HAZE[2]}, ${fog})`;
         ctx.fillRect(0, 0, out.width, out.height);
@@ -158,36 +168,41 @@
       return out;
     }
 
-    /** Einmal pro Bild aufrufen: vergisst Fassungen, die lange nicht gebraucht wurden. */
-    tick() {
+    _scaled(from, w, h) {
+      const canvas = makeCanvas(w, h);
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(from, 0, 0, canvas.width, canvas.height);
+      return canvas;
+    }
+
+    /** Einmal pro Bild aufrufen: vergisst Fassungen, die lange nicht gebraucht wurden. covered: Hinter dem Standbild eilt nichts. */
+    tick(covered) {
       this.frame++;
-      this.baked = 0;
-      if (this.frame % WARM_EVERY === 0) this._warmNext();
-      if (this.frame % 60 !== 0) return;
+      this.baked = covered ? -Infinity : 0;
+      if (this.frame % 12 !== 0) return;
+      let left = FREED_PER_TIDY;
       for (const [id, hit] of this.cache) {
-        if (this.frame - hit.used <= MAX_IDLE_FRAMES) continue;
+        if (this.frame - hit.used <= MAX_IDLE_FRAMES || CAST.test(id)) continue;
         this.cache.delete(id);
         this.variants.get(hit.name).delete(hit);
-        this._free(hit.canvas);
+        free(hit.canvas);
+        if (--left === 0) return;
       }
-      for (const [id, half] of this.half) {
-        if (this.frame - half.used <= MAX_IDLE_HALVES) continue;
-        this.half.delete(id);
-        this.warmed.delete(half.name);
-        this._free(half.canvas);
+      for (const [id, sheet] of this.sheets) {
+        if (this.frame - sheet.used <= sheet.idle || CAST.test(id)) continue;
+        this.sheets.delete(id);
+        free(sheet.canvas);
+        if (--left === 0) return;
       }
     }
 
-    /** Vergisst alle Fassungen eines Bildes, weil es neu gezeichnet wurde. */
+    /** Vergisst alle Fassungen eines Bildes, weil es neu gezeichnet wurde. Ohne Namen: alles, weil die Grafikkarte es verloren hat. */
     forget(name) {
-      for (const [id, hit] of this.cache) if (hit.name === name) this.cache.delete(id);
-      for (const [id, half] of this.half) if (half.name === name) this.half.delete(id);
-      this.variants.delete(name);
-    }
-
-    /** Safari gibt den Speicher einer Zeichenfläche sonst erst viel später zurück. */
-    _free(canvas) {
-      canvas.width = canvas.height = 0;
+      for (const [id, hit] of this.cache) if (!name || hit.name === name) this.cache.delete(id);
+      for (const [id, sheet] of this.sheets) if (!name || sheet.name === name) this.sheets.delete(id);
+      if (name) this.variants.delete(name);
+      else this.variants.clear();
     }
   }
 

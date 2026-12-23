@@ -101,19 +101,33 @@
       return true;
     }
 
-    _request(src) {
+    /** Holt ein Bild samt seinen Daten (img.blob), aus denen es unpack.js im Hintergrund entpackt. Liefert null, wenn es nicht ankommt. */
+    async _request(src) {
+      if (window.location.protocol === "file:") return this._open(src); // direkt geöffnet gibt der Browser die Daten nicht heraus
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), STUCK_MS);
+      try {
+        const answer = await fetch(src, { signal: stop.signal });
+        if (!answer.ok) return null;
+        const blob = await answer.blob();
+        const url = URL.createObjectURL(blob);
+        const img = await this._open(url);
+        URL.revokeObjectURL(url);
+        if (img) img.blob = blob;
+        return img;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    _open(src) {
       return new Promise((resolve) => {
         const img = new Image();
         img.decoding = "async";
-        const finish = (ok) => {
-          clearTimeout(timer);
-          img.onload = img.onerror = null;
-          if (!ok) img.removeAttribute("src"); // bricht einen hängenden Download ab
-          resolve(ok ? img : null);
-        };
-        const timer = setTimeout(() => finish(false), STUCK_MS);
-        img.onload = () => finish(true);
-        img.onerror = () => finish(false);
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
         img.src = src;
       });
     }

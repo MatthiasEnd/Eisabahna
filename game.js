@@ -21,6 +21,7 @@
     M_PER_Z,
     GOAT_DIST,
     JUMP_DURATION,
+    JUMP_HEIGHT,
     LANE_HOP_DURATION,
     JUMP_BUFFER_WINDOW,
     DUCK_DURATION,
@@ -38,6 +39,7 @@
     COLLECT_QUOTES
   } = CFG;
 
+  const { lerp, smooth } = window.EisebahneWorldSpecs;
   const Site = window.EisebahneSite;
   const Spa = window.EisebahneSpa;
   const Durlesbach = window.EisebahneDurlesbach;
@@ -48,10 +50,15 @@
   const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
   /** Fallende oder steigende Kurve von `from` (Anfang) gegen `to`, ohne es je zu erreichen: So wird es immer schwerer. */
   const ease = (from, to, difficulty, rate) => to + (from - to) * Math.exp(-difficulty * rate);
-  /** Fässer auf dem mittleren Gleis kommen immer aus dem Waggonfenster. */
   const RAVEN_Z = 0.05; // hier löst sich der Rabe aus dem Himmel
-  const RAVEN_PACE = 0.6; // Sturzflug im Verhältnis zum Fahrtempo: kleiner heißt mehr Zeit zum Reagieren
+  /**
+   * Sturzflug im Verhältnis zum Fahrtempo: kleiner heißt mehr Zeit zum Reagieren. Auf dem Handy im Hochformat (schmale Spuren)
+   * ist der Rabe nur halb so groß wie auf dem Tablet, man erkennt ihn später. Dort fliegt er deshalb deutlich langsamer an.
+   */
+  const ravenPace = ({ laneM }) => lerp(0.42, 0.6, smooth(1.2, 1.45, laneM));
+  /** Fässer auf dem mittleren Gleis kommen immer aus dem Waggonfenster. */
   const isTossed = (e) => e.lane === 0 && (e.kind === "cask" || e.kind === "barrel");
+  const REHEARSAL = 8; // so viele Bilder hat die Generalprobe, siehe _rehearse
   const MAX_PIXELS = 8e6; // Obergrenze der Bildfläche, nur für sehr große, hochauflösende Bildschirme
   /**
    * Qualitätsstufen, von schön bis sparsam. Schwache Geräte beginnen weiter unten (guessQuality), _watchFrameRate steigt bei Bedarf ab.
@@ -66,10 +73,12 @@
     { dpr: 1, ground: 0.6, sharp: 1, detail: 0.35, simple: true },
     { dpr: 0.75, ground: 0.5, sharp: 1, detail: 0.35, simple: true }
   ];
-  const QUALITY_KEY = "eisebahne-quality-2";
+  const QUALITY_KEY = "eisebahne-quality-3";
   const QUALITY_DAYS = 7; // danach wird das Gerät neu eingeschätzt
   const SMALL_IMAGES_FROM = 2; // ab dieser Stufe reichen die kleinen Bilder
   const GL_FROM = 2; // ab dieser Stufe zeichnet die Grafikkarte alles (glpaint.js)
+  // Safari und alle Browser auf iPhone und iPad gehen immer diesen Weg: Bahnhofswände in 2D kosten dort das Zehnfache der übrigen Landschaft
+  const GL_ALWAYS = /Apple/.test(window.navigator.vendor || "");
   // Zum Ausprobieren: ?fps zeigt die Bilder pro Sekunde, ?gl=an oder ?gl=aus erzwingt den Zeichenweg
   const OPTIONS = new URLSearchParams(window.location.search);
   const WEAK_CARDS = /Mali-(4\d\d|T\d|G31|G51|G52)|Adreno \(TM\) ([2-4]\d\d|50\d|51\d|610)\b|PowerVR|VideoCore|Vivante/i;
@@ -164,12 +173,13 @@
       this.renderer = new window.EisebahneRenderer(this);
       this.assetsReady = false; // alles geladen und vorbereitet, die Fahrt kann losgehen
       this.loadedAt = 0;
+      this.rehearsed = 0; // Bilder der Generalprobe, die schon gezeigt sind
 
       // Spielzustand
       this.mode = "title"; // title | playing | paused | finale | ended
       this.lastTime = 0;
-      this.frameTime = 1 / 60;
-      this.timeDebt = 0;
+      this.gaps = []; // die letzten Bildabstände
+      this.framePace = 1 / 60; // ihr üblicher Takt, siehe _steadyStep
       this.slowFrames = 0;
       this.qualityLevel = this._loadQuality();
       this.quality = QUALITY[this.qualityLevel];
@@ -279,7 +289,15 @@
       }
       this._update(1 / 60);
       const settled = this.renderer.render(this.ctx, true);
-      if (!settled && performance.now() - this.loadedAt < 6000) return;
+      if (performance.now() - this.loadedAt < 6000) {
+        if (!settled) return;
+        if (this.rehearsed < REHEARSAL && !this.renderer.gl) {
+          this._rehearse(this.rehearsed++);
+          return;
+        }
+      }
+      this._prepareExtras();
+      window.EisebahneUnpack.pause = 100;
       this.assetsReady = true;
       this.loadBox.classList.add("hidden");
       this.btnStart.disabled = false;
@@ -287,6 +305,66 @@
       const still = document.getElementById("still");
       still.classList.add("gone");
       setTimeout(() => still.remove(), 900);
+    }
+
+    /** Malt die Ortsschilder und den weißen Dampf und setzt die Anzeigen einmal unsichtbar. Sonst holte der Browser ihre Schriften erst bei der Abfahrt. */
+    _prepareExtras() {
+      for (const { name } of STATIONS) this.renderer._stationSign(name);
+      Spa.whiteSteam(this.images.smoke);
+      for (const box of [this.hud, this.stationBanner]) {
+        box.classList.remove("hidden");
+        box.getBoundingClientRect();
+        box.classList.add("hidden");
+      }
+    }
+
+    /**
+     * Generalprobe hinter dem Standbild: Alles, was unterwegs plötzlich da ist, wird hier schon einmal gezeichnet. Danach sind
+     * die Bilder entpackt und die Programme der Grafikkarte übersetzt. Sonst stockte die Fahrt bei jeder Premiere.
+     */
+    _rehearse(step) {
+      const stage = this._stage(step);
+      const before = Object.fromEntries(Object.keys(stage).map((name) => [name, this[name]]));
+      Object.assign(this, stage);
+      try {
+        this.renderer.render(this.ctx, true);
+      } finally {
+        Object.assign(this, before);
+      }
+    }
+
+    /** Ein Bild der Generalprobe: jedes Hindernis in mehreren Größen, dazu nacheinander alle Haltungen von Ziege, Rabe, Bäurle und Oma. */
+    _stage(step) {
+      const second = step % 2;
+      const late = step >= REHEARSAL / 2;
+      const thing = (type, kind, lane, z, extra) => ({ type, kind, lane, z, bob: 0, ...extra });
+      const entities = [0.05, 0.12, 0.2, 0.35, 0.5, 0.65, 0.8, 0.97].map((z, i) => thing("high_obstacle", "raven", (i % 3) - 1, z + 0.02, { flapPhase: step % 4, startDir: 1 }));
+      for (const z of [-3, -1.6, -0.7, 0, 0.4, 0.8]) {
+        entities.push(thing("collect", "brezel", -1, z, { airHeight: 100 * second }), thing("collect", "hay", 0, z), thing("obstacle", "suitcase", 1, z), thing("obstacle", "cask", -1, z));
+        entities.push(thing("obstacle", "buffer_stop", 1, z), thing("obstacle", "bicyclist", -1, z, { pedalPhase: step }), thing("high_obstacle", "rollingPin", 1, z, { rot: step }));
+      }
+      entities.push(thing("obstacle", "barrel", 0, 0.5, { flight: { landZ: 0.3, bounces: 0 } }));
+      const popup = { x: this.w / 2, y: this.h / 2, life: 0.8, maxLife: 0.95 };
+      const speck = { x: this.w / 2, y: this.h / 2, vx: 0, vy: 0, r: 5, life: 0.4, maxLife: 0.5 };
+      return {
+        mode: step === REHEARSAL - 1 ? "finale" : "playing",
+        lapDistance: late ? LAP_DISTANCE * 0.8 : 0, // Abendlicht
+        entities,
+        particles: [{ ...speck, color: "#c69a49" }, { ...speck, dust: true }, { ...speck, sprite: "smoke", rot: 0.4 }, { ...speck, sprite: "smoke2", rot: 0.4 }],
+        popups: [{ ...popup, text: "Hopp! +15", color: "#2f5734" }, { ...popup, text: "Kombo ×2!", color: "#b57e1a" }, { ...popup, text: "Määh!", color: "#9b4333" }],
+        toss: step === 2 || step === 3 ? { cask: { kind: second ? "barrel" : "cask" }, t: -0.3, fromPeek: false } : null,
+        grandma: { active: step === 4 || step === 5, timer: 0.5, dur: 2.25, thrown: !!second },
+        farmer: { active: true, timer: 1, dur: 3.6 },
+        finale: { t: 1, impactDone: true },
+        goat: {
+          ...this.goat,
+          runPhase: step * 0.5 + 0.1,
+          jumpTimer: step === 4 || step === 5 ? JUMP_DURATION * (second ? 0.3 : 0.7) : 0,
+          duckTimer: step >= 6 ? DUCK_DURATION * (second ? 0.7 : 0.5) : 0,
+          flash: late ? 0.2 : 0,
+          invuln: second
+        }
+      };
     }
 
     _showProgress(share, stalled) {
@@ -1117,21 +1195,24 @@
       this.brezelSoundStreak = 0;
     }
 
-    _spawnBrezelArcOver(lane, centerZ) {
-      // Subway-Surfers-Sprungbogen: 5 Brezeln in der Luft über einem Koffer/Fass!
-      const offsets = [-0.14, -0.07, 0.0, 0.07, 0.14];
-      const heights = [18, 62, 102, 62, 18];
-      for (let i = 0; i < offsets.length; i++) {
+    /** Fünf Brezeln genau auf der Flugbahn des Bocks: Wer mitten über dem Hindernis am höchsten ist, fliegt durch alle hindurch. */
+    _spawnBrezelArcOver(lane) {
+      const first = 0.4 * JUMP_DURATION;
+      if (this._isLaneBusy(lane, first * this.zSpeed + 0.1)) return;
+      for (let i = 0; i < 5; i++) {
+        const lead = first * (1 - i / 2); // so viele Sekunden vor dem Hindernis kommt diese Brezel beim Bock an
         this.entities.push({
           type: "collect",
           kind: "brezel",
           lane,
-          z: centerZ + offsets[i],
-          airHeight: heights[i],
+          z: SPAWN_Z + lead * this.zSpeed,
+          lead,
+          airHeight: Math.cos((lead / JUMP_DURATION) * Math.PI) * JUMP_HEIGHT,
           collected: false,
           bob: i * 0.55
         });
       }
+      this.collectTimer = Math.max(this.collectTimer, 1.0);
     }
 
     _getDifficulty(distance = this.distance) {
@@ -1189,13 +1270,11 @@
         } else {
           kind = r < 0.38 ? "cask" : r < 0.74 ? "suitcase" : "buffer_stop";
         }
-        this.entities.push({ type: "obstacle", kind, lane, z: SPAWN_Z, hit: false });
-
         // Bei einzelnem überspringbarem Hindernis oft einen einladenden Brezel-Sprungbogen darüber setzen!
         if (chosen.length === 1 && (kind === "cask" || kind === "suitcase") && Math.random() < (lane === 0 ? 0.15 : 0.6)) {
-          this._spawnBrezelArcOver(lane, SPAWN_Z);
-          this.collectTimer = Math.max(this.collectTimer, 1.0);
+          this._spawnBrezelArcOver(lane);
         }
+        this.entities.push({ type: "obstacle", kind, lane, z: SPAWN_Z, hit: false });
       }
     }
 
@@ -1253,7 +1332,7 @@
 
     _speedFactor(e) {
       if (e.kind === "bicyclist") return 1.26;
-      if (e.kind === "raven") return RAVEN_PACE;
+      if (e.kind === "raven") return ravenPace(this.world.view);
       return e.type === "high_obstacle" ? 1.02 : 1;
     }
 
@@ -1645,6 +1724,7 @@
       this.sound.setTempoFactor(0.96 + Math.min(0.42, difficulty * 0.16));
 
       const zSpeed = this._zSpeedAt(difficulty);
+      const gained = zSpeed - this.zSpeed;
       this.zSpeed = zSpeed;
       const stepDist = this.speed * dt;
       this.distance += stepDist;
@@ -1805,6 +1885,7 @@
       const gp = this._project(this.goat.laneX, PLAYER_Z);
       for (const e of this.entities) {
         e.z += zSpeed * this._speedFactor(e) * dt;
+        if (e.lead) e.z += e.lead * gained; // schneller heißt weiter springen: Der Brezelbogen wächst mit
         if (e.flight) this._landCask(e);
         if (e.rang === false && e.z > 0.02) {
           // Faire Vorwarnung per Fahrradklingel, sobald der Opa näher kommt
@@ -1878,21 +1959,7 @@
           }
         }
 
-        // Einsammeln nur auf der passenden Ebene:
-        // - Bodenobjekte (Brezeln/Heu) auch beim Ducken/Sliden, aber nur, solange der Bock nicht hoch in der Luft ist
-        // - Schwebende Brezeln nur, wenn der Bock beim Sprung auf deren Höhe ist
-        let heightOk = true;
-        if (e.type === "collect" && !e.collected) {
-          const gm = this._goatMotion();
-          const goatH = gm.totalY;
-          const itemH = e.airHeight || 0;
-          if (itemH > 45) {
-            heightOk = this.goat.jumpTimer > 0.04 && goatH >= itemH - 45 && goatH <= itemH + 85;
-          } else {
-            heightOk = goatH <= itemH + 85;
-          }
-        }
-        if (e.type === "collect" && !e.collected && sameLane && dz < 0.085 && heightOk) {
+        if (e.type === "collect" && !e.collected && sameLane && dz < 0.085 && this._reaches(e)) {
           e.collected = true;
           if (e.kind === "brezel") {
             this.brezels++;
@@ -1975,6 +2042,14 @@
       this._updateParticles(dt);
       this._updatePopups(dt);
       this._updateHUD();
+    }
+
+    /**
+     * Ist der Bock auf der richtigen Höhe zum Einsammeln? Was am Boden liegt, nimmt er auch beim Ducken mit, aber nicht hoch aus der Luft.
+     * Schwebende Brezeln gibt es nur im Sprung. Nach oben reicht er dabei immer, denn er ist größer, als er springt.
+     */
+    _reaches({ airHeight = 0 }) {
+      return this._goatMotion().totalY <= airHeight + 85 && (airHeight < 50 || this.goat.jumpTimer > 0);
     }
 
     _updateBump(dt) {
@@ -2317,7 +2392,7 @@
         else duckT = 1;
       }
 
-      const hopOffset = jumpT * 155 + laneHopT * 24;
+      const hopOffset = jumpT * JUMP_HEIGHT + laneHopT * 24;
       const boundY = air * 11 * (1 - duckT);
       const totalY = boundY + hopOffset;
 
@@ -2367,9 +2442,8 @@
       }
       if (!this.lastTime) this.lastTime = ts;
       const gap = (ts - this.lastTime) / 1000;
-      const raw = Math.min(0.05, Math.max(0.001, gap));
       this.lastTime = ts;
-      this._update(this._steadyStep(raw));
+      this._update(this._steadyStep(gap));
       this.renderer.render(this.ctx);
       this._watchFrameRate(gap);
       if (OPTIONS.has("fps")) this._showPace(gap);
@@ -2390,16 +2464,24 @@
     }
 
     /**
-     * Gleichmäßiger Zeitschritt: Browser melden Bildabstände mit kleinen Schwankungen, die man bei
-     * gleitender Landschaft als Ruckeln sieht. Die Differenz zur echten Uhr wird unmerklich nachgeholt.
+     * Gleichmäßiger Zeitschritt: Browser melden Bildabstände mit kleinen Schwankungen, die man bei gleitender
+     * Landschaft als Ruckeln sieht. Darum zählt der übliche Takt der letzten Bilder (ihr Median, an dem einzelne Ausreißer
+     * nichts ändern). Fällt nur ein Bild aus, zählt seine volle Zeit, damit das Tempo stimmt. Nach einem längeren Hänger geht
+     * es dagegen einfach im gewohnten Tempo weiter: Verlorene Zeit wird nie aufgeholt.
      */
-    _steadyStep(raw) {
-      this.frameTime += (raw - this.frameTime) * 0.08;
-      let dt = Math.abs(raw - this.frameTime) < this.frameTime * 0.45 ? this.frameTime : raw;
-      this.timeDebt += raw - dt;
-      const fix = Math.max(-dt * 0.06, Math.min(dt * 0.06, this.timeDebt));
-      this.timeDebt -= fix;
-      return dt + fix;
+    _steadyStep(gap) {
+      const { gaps } = this;
+      gaps.push(gap);
+      if (gaps.length > 9) gaps.shift();
+      const usual = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
+      const drift = usual - this.framePace;
+      if (Math.abs(drift) < this.framePace * 0.15) this.framePace += drift * 0.1;
+      else this.framePace = Math.max(0.001, Math.min(usual, this.framePace * 1.15));
+
+      const pace = this.framePace;
+      const usualGap = Math.abs(gap - pace) < pace * 0.2;
+      const hung = gap > Math.max(0.036, pace * 1.6);
+      return Math.max(0.001, Math.min(0.05, usualGap || hung ? pace : gap));
     }
 
     // --- Qualitätsstufen ----------------------------------------------------------------------
@@ -2427,7 +2509,7 @@
       this.quality = QUALITY[this.qualityLevel];
       this.renderer.setGround(this.quality.ground, this.quality.sharp);
       const way = OPTIONS.get("gl");
-      this.renderer.useGL(way ? way === "an" : this.qualityLevel >= GL_FROM, way === "an");
+      this.renderer.useGL(way ? way === "an" : GL_ALWAYS || this.qualityLevel >= GL_FROM, way === "an");
       document.body.classList.toggle("plain", this.quality.simple);
       if (this.qualityLevel >= SMALL_IMAGES_FROM) this.loader.useSmall();
       this._resize();

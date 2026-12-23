@@ -129,7 +129,7 @@
         ctx.fillRect(-bw * 0.42, -h * 0.01, bw * 0.84, Math.max(0.8, h * 0.035));
         ctx.drawImage(img, -bw * 0.5, -h, bw, h);
         ctx.restore();
-        if (key === "lakeSteamer") this._smoke(ctx, images.smoke, x - bw * 0.03, y - h * 0.71, h * 0.8, time);
+        if (key === "lakeSteamer") this._smoke(ctx, this.r.bank.get("smoke", null, h * this.r.game.dpr, 0), x - bw * 0.03, y - h * 0.71, h * 0.8, time);
       }
       if (images.lakeShore) {
         const h = HIGH.shore * f;
@@ -146,13 +146,14 @@
       const a = Math.max(0, this.x0 + (EDGE[0][0] + 0.1) * f);
       const b = Math.min(v.w, this.x0 + 0.86 * f);
       if (b <= a) return;
-      const img = images.lakeWater;
-      if (img) {
+      const image = images.lakeWater;
+      if (image) {
         ctx.save();
         ctx.beginPath();
         ctx.rect(a, far, b - a, tall);
         ctx.clip();
         const w = 1.37 * f;
+        const img = this.r.bank.get("lakeWater", null, (image.height / image.width) * w * this.r.game.dpr, 0);
         for (let k = Math.floor((a - this.x0) / w); this.x0 + k * w < b; k++) {
           ctx.save();
           ctx.translate(this.x0 + (k % 2 ? k + 1 : k) * w, far);

@@ -223,16 +223,21 @@
     constructor(shared = null) {
       this.shared = shared;
       this.fields = fieldTable();
-      this.canvas = document.createElement("canvas");
       this.failed = false;
       this.maxScale = 1.6; // höchste Auflösung des Bodens in Bildpunkten je CSS-Pixel, siehe QUALITY in game.js
       this.sharpness = 8; // höchstens so viele Abtastungen gegen Unschärfe bei flachem Blick, der größte Posten im Shader
+      this._open();
+    }
+
+    /** Legt die eigene Zeichenfläche an, nach einem Verlust eine neue: Die alte bliebe in Chrome auch wiederhergestellt leer. */
+    _open() {
+      this.canvas = document.createElement("canvas");
       this.canvas.addEventListener("webglcontextlost", (e) => {
         e.preventDefault();
         this.gl = null;
         this.textures = {};
       });
-      this.canvas.addEventListener("webglcontextrestored", () => this._init());
+      this.canvas.addEventListener("webglcontextrestored", () => this._open());
       this._init();
     }
 

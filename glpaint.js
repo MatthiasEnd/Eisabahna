@@ -1,5 +1,5 @@
 /**
- * Zeichenweg über die Grafikkarte, für schwache Geräte.
+ * Zeichenweg über die Grafikkarte, für Safari und schwache Geräte.
  *
  * Painter versteht so viel von der Canvas-2D-Schnittstelle, wie renderer.js und die Orte brauchen. Er sammelt alles eines Bildes
  * in einer Liste und schickt sie in wenigen Zügen an die Grafikkarte. GLPropPainter zeichnet eine Wand als eine perspektivische
