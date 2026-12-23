@@ -331,6 +331,7 @@
     HAZE: [203, 204, 178], // Farbe, in die alles Ferne übergeht
 
     JUMP_DURATION: 0.58,
+    JUMP_HEIGHT: 155, // Scheitel des Sprungs, danach richten sich auch die Brezelbögen
     LANE_HOP_DURATION: 0.16,
     JUMP_BUFFER_WINDOW: 0.14,
     DUCK_DURATION: 0.64,

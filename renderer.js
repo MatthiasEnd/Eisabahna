@@ -5,7 +5,7 @@
  * Kulissen, Hindernisse, Zug und Ziege streng nach Entfernung sortiert. Positionen kommen immer aus world.js.
  */
 (function () {
-  const { PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE, TOSS_WINDUP, TOSS_FOLLOW } = window.EisebahneConfig;
+  const { ASSET_MANIFEST, PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE, TOSS_WINDUP, TOSS_FOLLOW } = window.EisebahneConfig;
 
   // cask.webp in Objekt-Einheiten: Bildhöhe, sichtbare Länge und halbe Dicke des Fasses
   const CASK_IMG_H = 162;
@@ -19,6 +19,8 @@
   const Train = window.EisebahneTrain;
   const Sheep = window.EisebahneSheep;
 
+  // Bilder, die nicht zur Landschaft gehören und jederzeit auftauchen können: Sie sind immer entpackt
+  const CAST = Object.keys(ASSET_MANIFEST).filter((key) => /^(goat|raven|grandma|farmer|rollingPin|bicyclist|brezel|hay$|cask|suitcase|buffer_stop|smoke|cloud)/.test(key));
   const HAZE_RGB = HAZE.join(", ");
   const SIGN_KEY = (name) => `sign:${name}`;
   const BRIDGE_SHADOW_M = 5;
@@ -40,22 +42,36 @@
     constructor(game) {
       this.game = game;
       this.bank = new window.EisebahneSprites(game.images);
+      this.warmed = new Set(); // Bilder, die prepare() schon weitergegeben hat
       this.ground = new window.EisebahneGround();
       this.props = new window.EisebahneProps.PropPainter(this);
-      this.mist = new window.EisebahneMist(this);
       this.lake = new window.EisebahneBodensee(this);
-      this.redGoats = new Map();
+      this._paintOnce();
       this.queue = [];
       this.queueLen = 0;
-      this.softShadow = this._createSoftShadow();
-      this.shimmers = new Map();
       this.frame = 0;
       this.gl = null; // Zeichenweg über die Grafikkarte (glpaint.js), siehe useGL
       this.glBlocked = window.location.protocol === "file:"; // direkt geöffnet darf die Grafikkarte keine Bilddateien lesen
       this.glLosses = 0;
+      // Hat die Grafikkarte alles verloren, etwa weil das Handy lange im Hintergrund war, entsteht alles Gezeichnete neu
+      game.canvas.addEventListener("contextrestored", () => {
+        game._resize();
+        this.bank.forget();
+        this._paintOnce();
+        this.repaintSigns();
+      });
     }
 
-    // --- Zeichenweg für schwache Geräte -------------------------------------------------------
+    /** Was nur einmal gezeichnet und dann aufgehoben wird. */
+    _paintOnce() {
+      this.mist = new window.EisebahneMist(this);
+      this.softShadow = this._createSoftShadow();
+      this.shimmers = new Map();
+      this.redGoats = new Map();
+      this.dust = null;
+    }
+
+    // --- Zeichenweg über die Grafikkarte ------------------------------------------------------
     /** Schaltet den Weg über die Grafikkarte ein oder aus. Bis alle Bilder dort liegen, bleibt der 2D-Weg zu sehen. */
     useGL(on, trusted = false) {
       if (on === !!this.gl || (on && this.glBlocked)) return;
@@ -93,19 +109,20 @@
       for (const ground of [this.ground, this.gl && this.gl.ground]) if (ground) Object.assign(ground, { maxScale, sharpness });
     }
 
-    /** Während des Ladens: schickt fertig geladene Bilder gleich an die Grafikkarte. */
+    /** Während des Ladens: lässt fertig geladene Bilder gleich entpacken und bringt sie, wenn die Grafikkarte zeichnet, auch dorthin. */
     prepare() {
-      if (!this.gl) return;
-      const { bank, painter, warmed } = this.gl;
+      const { gl } = this;
+      const { bank, warmed } = gl || this;
       for (const key of Object.keys(this.game.images)) {
         if (warmed.has(key)) continue;
         warmed.add(key);
         if (key === "grass" || key === "stones") continue; // braucht nur der Boden-Shader
+        if (!gl && (key === "sky" || key === "hillsFar")) continue; // stehen in jedem Bild und werden direkt gezeichnet
         const cuts = Object.values(SPECS).filter((s) => s.img === key && s.src);
         for (const spec of cuts) (Array.isArray(spec.frames) ? spec.frames : [spec.src]).forEach((src) => bank.warm(key, src));
         if (!cuts.length || key === "hay") bank.warm(key, null);
       }
-      painter.store.tick(8);
+      if (gl) gl.painter.store.tick(8, 8);
     }
 
     _paintGL(dry) {
@@ -132,6 +149,7 @@
     _warmUp() {
       if (this.frame % 15 !== 0) return;
       const { world } = this.game;
+      for (const key of CAST) this.bank.warm(key, null);
       for (const s of world.structures) {
         if (GROUNDS.includes(s.kind) || s.kind === "sign" || s.S - world.S > (s.far || FAR_M) + 70) continue;
         if (s.kind === "prop") this.props.imagesOf(s).forEach((key) => this.bank.warm(key, null));
@@ -179,21 +197,23 @@
       ctx.globalAlpha = before;
     }
 
-    /** Rote Silhouette der Ziege, blitzt beim Treffer kurz über ihr auf. */
-    _redGoat(img) {
-      let c = this.redGoats.get(img);
-      if (!c) {
-        c = document.createElement("canvas");
-        c.width = img.width;
-        c.height = img.height;
+    /** Rote Silhouette der Ziege, blitzt beim Treffer kurz über ihr auf. Wird im Hintergrund vorbereitet, bis dahin null. */
+    _redGoat(key) {
+      const img = this.game.images[key];
+      if (!img || this.redGoats.has(key)) return this.redGoats.get(key);
+      this.redGoats.set(key, null);
+      window.EisebahneUnpack.open(img, null, 0.5).then((half) => {
+        const c = document.createElement("canvas");
+        c.width = half.width;
+        c.height = half.height;
         const rctx = c.getContext("2d");
-        rctx.drawImage(img, 0, 0);
+        rctx.drawImage(half, 0, 0);
         rctx.globalCompositeOperation = "source-atop";
         rctx.fillStyle = "#b43c2d";
         rctx.fillRect(0, 0, c.width, c.height);
-        this.redGoats.set(img, c);
-      }
-      return c;
+        this.redGoats.set(key, c);
+      });
+      return null;
     }
 
     /** Warmer Schein um eine Laterne. */
@@ -235,16 +255,17 @@
           this.useGL(false);
         }
       }
-      this.bank.tick();
+      this.bank.tick(covered);
       this._warmUp();
       this._paint(ctx);
-      return this.frame > 12;
+      return this.frame > 12 && !this.bank.pending;
     }
 
     /** Liefert false, solange noch Bilder auf dem Weg zur Grafikkarte sind. */
     _renderGL(gl, covered) {
       const { store } = gl.painter;
-      store.tick(covered ? 12 : 3);
+      if (covered) store.tick(24, 8);
+      else store.tick(3, 4);
       if (!gl.live) {
         // Zeichnet zur Probe, damit alle nötigen Bilder unterwegs sind. Ist keins mehr offen, übernimmt die Grafikkarte
         if (this.frame % 4 === 0) this._paintGL(true);
@@ -357,7 +378,7 @@
         const h = (img.height / img.width) * w;
         if (x + w * 0.5 < 0 || x - w * 0.5 > v.w) continue;
         ctx.globalAlpha = c.alpha;
-        ctx.drawImage(img, x - w * 0.5, v.horizonY - c.el * v.focal - h * 0.5, w, h);
+        ctx.drawImage(this.bank.get(c.key, null, h * g.dpr, 0), x - w * 0.5, v.horizonY - c.el * v.focal - h * 0.5, w, h);
       }
       ctx.globalAlpha = 1;
 
@@ -766,7 +787,7 @@
       return c;
     }
 
-    /** Die Schrift kam erst nach den Schildern an: Beim nächsten Zeichnen entstehen sie neu. */
+    /** Die Schrift kam erst nach den Schildern an oder die Schilder gingen verloren: Beim nächsten Zeichnen entstehen sie neu. */
     repaintSigns() {
       const { images } = this.game;
       for (const key of Object.keys(images)) {
@@ -824,7 +845,8 @@
       const { dh, dw } = m;
       const u = dh / 168;
       const gm = g.grandma;
-      const gmImg = gm && gm.thrown && g.images.grandma2 ? g.images.grandma2 : g.images.grandma;
+      const gmKey = gm && gm.thrown && g.images.grandma2 ? "grandma2" : "grandma";
+      const gmImg = g.images[gmKey];
 
       if (gm && gm.active && gmImg) {
         const sillY = m.winY + m.winH;
@@ -866,7 +888,7 @@
         ctx.translate(0, baseY - gmh * 0.42);
         ctx.rotate(rot);
         ctx.scale(lungeScale, lungeScale);
-        ctx.drawImage(gmImg, -gmw * 0.5, -gmh * 0.5, gmw, gmh);
+        ctx.drawImage(this.bank.get(gmKey, null, gmh * g.dpr, 0), -gmw * 0.5, -gmh * 0.5, gmw, gmh);
         ctx.restore();
         return;
       }
@@ -894,7 +916,7 @@
       const baseY = m.winY + m.winH + (1 - eased) * (fh * 0.85) - hop;
       ctx.translate(0, baseY - fh * 0.34);
       ctx.rotate(sway);
-      ctx.drawImage(fImg, -fw * 0.5, -fh * 0.5, fw, fh);
+      ctx.drawImage(this.bank.get("farmer", null, fh * g.dpr, 0), -fw * 0.5, -fh * 0.5, fw, fh);
       ctx.restore();
     }
 
@@ -923,7 +945,7 @@
       ctx.beginPath();
       ctx.rect(-m.dw * 0.65, -m.dh * 1.8, m.dw * 1.3, sill + m.dh * 1.8);
       ctx.clip();
-      ctx.drawImage(img, -fw * 0.5, bodyY - fh * 0.9, fw, fh);
+      ctx.drawImage(this.bank.get("farmer", null, fh * g.dpr, 0), -fw * 0.5, bodyY - fh * 0.9, fw, fh);
 
       // Fass in den Händen, solange es noch nicht fliegt
       const size = cask.kind === "barrel" ? BARREL_HELD : 1;
@@ -1143,16 +1165,16 @@
           if (!isFinale) {
             ctx.drawImage(pic, -dw * 0.5, -gh + sink, dw, gh);
           } else {
-            const sy = img.height * 0.31;
-            const sh = img.height - sy;
+            const sy = pic.height * 0.31;
             const bodyH = gh * 0.69;
-            ctx.drawImage(pic, 0, sy, img.width, sh, -dw * 0.5, -bodyH + sink, dw, bodyH);
+            ctx.drawImage(pic, 0, sy, pic.width, pic.height - sy, -dw * 0.5, -bodyH + sink, dw, bodyH);
           }
         };
-        draw(isFinale ? img : this.bank.get(key, null, gh * g.dpr, 0));
-        if (g.goat.flash > 0) {
+        draw(this.bank.get(key, null, gh * g.dpr, 0));
+        const red = this._redGoat(key);
+        if (red && g.goat.flash > 0) {
           ctx.globalAlpha *= clamp(g.goat.flash / 0.3, 0, 1) * 0.5;
-          draw(this._redGoat(img));
+          draw(red);
         }
       }
 
@@ -1278,7 +1300,7 @@
     _drawCollectible(ctx, e, s, dist) {
       const g = this.game;
       const isHay = e.kind === "hay";
-      const airH = e.airHeight || 0;
+      const airH = (e.airHeight || 0) / g.world.view.entityScale; // auf schmalen Bildschirmen sind die Dinge kleiner, der Bock springt aber gleich hoch
 
       // Dezenter Bodenschatten (zeigt klar die Höhe der schwebenden Sprungbogen-Brezeln!)
       if (isHay) this._groundShadow(ctx, s, 66, dist, 0.8);
@@ -1369,16 +1391,9 @@
 
       const frameIdx = Math.floor(e.flapPhase) % 4;
       const startBaseW = start.baseW * start.scale;
-      let img;
-      let flipX = 1;
-      if (clampedU < 0.10) {
-        img = g.images[`ravenSide${frameIdx}`] || g.images.raven0;
-        flipX = (e.startDir || 1) < 0 ? -1 : 1;
-      } else if (clampedU < 0.20) {
-        img = g.images[`raven${frameIdx}`] || g.images.raven0;
-      } else {
-        img = g.images[`ravenAttack${frameIdx}`] || g.images.ravenAttack0 || g.images.raven0;
-      }
+      const pose = clampedU < 0.1 ? "ravenSide" : clampedU < 0.2 ? "raven" : "ravenAttack";
+      const key = g.images[pose + frameIdx] ? pose + frameIdx : "raven0";
+      const img = g.images[key];
       if (!img) return;
       // Flügelspannweite am Ende = ca. 80% EINER Spurbreite, damit der Rabe nur eine der drei Bahnen abdeckt
       const laneW = Math.abs(g._project(1, e.z).x - g._project(0, e.z).x);
@@ -1387,8 +1402,8 @@
       const dh = (img.height / img.width) * dw;
       const bank = (p.x - start.x) * (1 - laneBlend) * 0.00055 + Math.sin(e.flapPhase * 1.6) * 0.04;
       ctx.rotate(clamp(bank, -0.24, 0.24));
-      if (flipX < 0) ctx.scale(-1, 1);
-      ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+      if (pose === "ravenSide" && e.startDir < 0) ctx.scale(-1, 1);
+      ctx.drawImage(this.bank.get(key, null, dh * g.dpr, 0), -dw * 0.5, -dh * 0.5, dw, dh);
     }
 
     _drawRollingPin(ctx, e, p) {
@@ -1420,7 +1435,7 @@
         const dw = (92 + clampedU * 104) * Math.max(0.55 * unit, s);
         const dh = (img.height / img.width) * dw;
         ctx.rotate(e.rot);
-        ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+        ctx.drawImage(this.bank.get("rollingPin", null, dh * g.dpr, 0), -dw * 0.5, -dh * 0.5, dw, dh);
       }
     }
 
@@ -1515,16 +1530,18 @@
         g.goat.jumpTimer > 0.04
           ? "goatLeft"
           : frames[Math.floor(g.goat.runPhase) % frames.length];
-      const img = g.images[frameKey] || g.images.goat;
+      const key = g.images[frameKey] ? frameKey : "goat";
+      const img = g.images[key];
       if (img) {
         ctx.save();
         ctx.translate(hx, hy);
         ctx.scale(hs, hs);
         ctx.rotate(f.impactDone ? 0.28 : f.t * 10);
-        const sh = img.height * 0.32;
+        const share = 0.32; // Der Kopf nimmt das obere Drittel des Bildes ein
         const dh = gh * 0.34;
-        const dw = (img.width / sh) * dh;
-        ctx.drawImage(img, 0, 0, img.width, sh, -dw * 0.5, -dh * 0.5, dw, dh);
+        const dw = (img.width / (img.height * share)) * dh;
+        const pic = this.bank.get(key, null, (dh / share) * g.dpr, 0);
+        ctx.drawImage(pic, 0, 0, pic.width, pic.height * share, -dw * 0.5, -dh * 0.5, dw, dh);
         ctx.restore();
       }
 
@@ -1569,7 +1586,7 @@
           const dw = (img.width / img.height) * dh;
           ctx.translate(p.x, p.y);
           if (p.rot) ctx.rotate(p.rot);
-          ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
+          ctx.drawImage(this.bank.get(p.sprite, null, dh * g.dpr, 0), -dw * 0.5, -dh * 0.5, dw, dh);
         } else if (p.dust) {
           // Staub: ein weiches Wölkchen, das flach über dem Boden aufgeht und verweht
           const r = p.r * (1.6 + 2.4 * (1 - t));
