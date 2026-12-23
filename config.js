@@ -333,7 +333,7 @@
     // rest: Sekunden Schonzeit nach einem Treffer, grace: so viele Sekunden zählt ein Sprung oder Ducken noch nach
     MODES: {
       normal: { lives: 3, speed: [0.435, 1.55, 0.75], danger: 1, steady: false, rest: 1.65, grace: 0 },
-      retiree: { lives: 5, speed: [0.36, 0.6, 0.3], danger: 0.5, steady: true, rest: 2.6, grace: 0.25 }
+      retiree: { lives: 5, speed: [0.39, 0.85, 0.45], danger: 0.75, steady: true, rest: 2.2, grace: 0.18 }
     },
     RETIREE_KEY: "eisebahne_retiree",
     RETIREE_HIGHSCORE_KEY: "eisebahne_retiree_highscore", // eigener Rekord, damit der normale etwas wert bleibt
