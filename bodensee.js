@@ -60,6 +60,12 @@
         paint(ctx);
         return;
       }
+      if (ctx.isGL) {
+        ctx.mask = { x: EDGE.flat().map((angle) => (this.x0 + angle * v.focal) * dpr), level: this.level };
+        paint(ctx);
+        ctx.mask = null;
+        return;
+      }
       const c = this.strip;
       const w = Math.ceil(v.w * dpr);
       const h = Math.ceil(height * dpr);

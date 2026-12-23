@@ -30,7 +30,12 @@
   }
 
   class SpriteBank {
+    static cut(img, src) {
+      return cut(img, src);
+    }
+
     constructor(images) {
+      this.coarse = false; // schwache Geräte: nur halb so viele Dunststufen, also seltener neue Fassungen
       this.images = images;
       this.cache = new Map();
       this.variants = new Map(); // Bildname → alle vorhandenen Fassungen
@@ -60,7 +65,7 @@
       const sh = part ? part[3] : img.height;
       // Größen in Stufen von √2, immer eine Spur größer als nötig
       const level = Math.max(0, Math.min(14, Math.floor(Math.log2(sh / Math.max(2, pxH)) * 2)));
-      const mist = Math.round(Math.min(1, fog) * FOG_STEPS);
+      const mist = this.coarse ? Math.round(Math.min(1, fog) * FOG_STEPS * 0.5) * 2 : Math.round(Math.min(1, fog) * FOG_STEPS);
       if (level === 0 && mist === 0 && !src) return img;
       const name = src ? `${key}#${src[0]},${src[1]}` : key; // Ausschnitte und ganzes Bild getrennt halten
       const id = `${name}|${level}|${mist}`;

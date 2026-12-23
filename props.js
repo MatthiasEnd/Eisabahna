@@ -186,7 +186,7 @@
           const topX = highR[0] - highL[0];
           const topY = highR[1] - highL[1];
           const twist = Math.hypot(lowR[0] - lowL[0] - topX, lowR[1] - lowL[1] - topY);
-          const bands = clamp(Math.ceil((twist * this.detail) / (fine ? 1.2 : 3)), 1, 10);
+          const bands = this.detail < 1 ? clamp(Math.ceil((twist * this.detail) / (fine ? 2.5 : 5)), 1, 4) : clamp(Math.ceil(twist / (fine ? 1.2 : 3)), 1, 10);
           const sx = ul * img.width;
           const sw = Math.max(0.01, (ur - ul) * img.width);
           const sh = img.height / bands;
@@ -405,5 +405,5 @@
     }
   }
 
-  window.EisebahneProps = { KINDS, box, sheet, ramp, sprite, stick, make, PropPainter };
+  window.EisebahneProps = { NEAR, KINDS, box, sheet, ramp, sprite, stick, make, PropPainter };
 })();

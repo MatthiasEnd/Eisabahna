@@ -50,11 +50,87 @@
       this.softShadow = this._createSoftShadow();
       this.shimmers = new Map();
       this.frame = 0;
+      this.gl = null; // Zeichenweg über die Grafikkarte (glpaint.js), siehe useGL
+      this.glBlocked = window.location.protocol === "file:"; // direkt geöffnet darf die Grafikkarte keine Bilddateien lesen
+      this.glLosses = 0;
+    }
+
+    // --- Zeichenweg für schwache Geräte -------------------------------------------------------
+    /** Schaltet den Weg über die Grafikkarte ein oder aus. Bis alle Bilder dort liegen, bleibt der 2D-Weg zu sehen. */
+    useGL(on, trusted = false) {
+      if (on === !!this.gl || (on && this.glBlocked)) return;
+      if (!on) {
+        this.gl.canvas.remove();
+        this.gl = null;
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.className = "gl-canvas";
+      canvas.setAttribute("aria-hidden", "true");
+      try {
+        const painter = new window.EisebahneGL.Painter(canvas, trusted);
+        const ground = new window.EisebahneGround(painter.gl);
+        if (ground.failed) throw new Error("Boden-Shader");
+        ground.maxScale = this.ground.maxScale;
+        ground.sharpness = this.ground.sharpness;
+        const bank = new window.EisebahneGL.GLBank(this.game.images, painter.store);
+        this.gl = { canvas, painter, ground, bank, props: new window.EisebahneGL.GLPropPainter(this), live: false, calm: 0, warmed: new Set() };
+      } catch (e) {
+        console.warn("Weiter ohne Grafikkarte:", e.message);
+        this.glBlocked = true;
+        return;
+      }
+      canvas.addEventListener("webglcontextlost", () => {
+        if (!this.gl || this.gl.canvas !== canvas) return;
+        this.useGL(false);
+        // Passiert meist nur, wenn das Spiel länger im Hintergrund war
+        if (++this.glLosses < 4) setTimeout(() => this.useGL(true, trusted), 1500);
+      });
+      this.game.canvas.after(canvas);
+    }
+
+    setGround(maxScale, sharpness) {
+      for (const ground of [this.ground, this.gl && this.gl.ground]) if (ground) Object.assign(ground, { maxScale, sharpness });
+    }
+
+    /** Während des Ladens: schickt fertig geladene Bilder gleich an die Grafikkarte. */
+    prepare() {
+      if (!this.gl) return;
+      const { bank, painter, warmed } = this.gl;
+      for (const key of Object.keys(this.game.images)) {
+        if (warmed.has(key)) continue;
+        warmed.add(key);
+        if (key === "grass" || key === "stones") continue; // braucht nur der Boden-Shader
+        const cuts = Object.values(SPECS).filter((s) => s.img === key && s.src);
+        for (const spec of cuts) (Array.isArray(spec.frames) ? spec.frames : [spec.src]).forEach((src) => bank.warm(key, src));
+        if (!cuts.length || key === "hay") bank.warm(key, null);
+      }
+      painter.store.tick(8);
+    }
+
+    _paintGL(dry) {
+      const { gl, game } = this;
+      const { painter, canvas } = gl;
+      if (canvas.width !== game.canvas.width || canvas.height !== game.canvas.height) {
+        canvas.width = game.canvas.width;
+        canvas.height = game.canvas.height;
+      }
+      const flat = { bank: this.bank, props: this.props, ground: this.ground };
+      Object.assign(this, { bank: gl.bank, props: gl.props, ground: gl.ground });
+      painter.dry = dry;
+      painter.begin(game.dpr);
+      try {
+        this._warmUp();
+        this._paint(painter);
+      } finally {
+        painter.end();
+        Object.assign(this, flat);
+      }
     }
 
     /** Lässt die Bilder von Bauwerken, die gleich in Sicht kommen, im Voraus entpacken. */
     _warmUp() {
-      if (this.frame++ % 15 !== 0) return;
+      if (this.frame % 15 !== 0) return;
       const { world } = this.game;
       for (const s of world.structures) {
         if (GROUNDS.includes(s.kind) || s.kind === "sign" || s.S - world.S > (s.far || FAR_M) + 70) continue;
@@ -135,16 +211,56 @@
       return this.bank.get(key, null, height * this.game.dpr, this.bank.fogAt(dist));
     }
 
-    render(ctx) {
+    /**
+     * Ein Bild zeichnen. covered: Das Standbild verdeckt gerade alles, es geht nur um die Vorbereitung.
+     * Liefert true, sobald die Szene vollständig und flüssig zu zeigen ist.
+     */
+    render(ctx, covered = false) {
       const g = this.game;
-      const v = g.world.view;
-      this.bank.tick();
-      this._warmUp();
+      const { gl } = this;
+      this.frame++;
       this.light = this._lightAt(g.mode === "title" ? 0.12 : g.lapDistance / LAP_DISTANCE);
 
       this.mist.update(g.world);
       this.lake.update(g.world);
+      this.bank.coarse = g.quality.simple;
 
+      if (gl) {
+        try {
+          if (this._renderGL(gl, covered)) return true;
+          if (covered) return false;
+        } catch (e) {
+          console.warn("Weiter ohne Grafikkarte:", e.message);
+          this.glBlocked = true;
+          this.useGL(false);
+        }
+      }
+      this.bank.tick();
+      this._warmUp();
+      this._paint(ctx);
+      return this.frame > 12;
+    }
+
+    /** Liefert false, solange noch Bilder auf dem Weg zur Grafikkarte sind. */
+    _renderGL(gl, covered) {
+      const { store } = gl.painter;
+      store.tick(covered ? 12 : 3);
+      if (!gl.live) {
+        // Zeichnet zur Probe, damit alle nötigen Bilder unterwegs sind. Ist keins mehr offen, übernimmt die Grafikkarte
+        if (this.frame % 4 === 0) this._paintGL(true);
+        gl.calm = store.pending ? 0 : gl.calm + 1;
+        if (gl.calm > 8) {
+          gl.live = true;
+          gl.canvas.classList.add("live");
+        }
+      }
+      if (gl.live) this._paintGL(false);
+      return gl.live;
+    }
+
+    _paint(ctx) {
+      const g = this.game;
+      const v = g.world.view;
       ctx.save();
       this._drawSky(ctx);
       this.mist.drawSky(ctx, v);
@@ -316,7 +432,9 @@
     _drawGround(ctx) {
       const g = this.game;
       const v = g.world.view;
-      if (this.ground.render(g.world, g.images, g.dpr, g.worldTime)) {
+      if (ctx.isGL) {
+        if (this.ground.render(g.world, g.images, g.dpr, g.worldTime)) ctx.drawTexture(this.ground.target, 0, v.horizonY, v.w, v.h - v.horizonY);
+      } else if (this.ground.render(g.world, g.images, g.dpr, g.worldTime)) {
         ctx.drawImage(this.ground.canvas, 0, v.horizonY, v.w, v.h - v.horizonY);
       } else {
         this.ground.draw2D(ctx, g.world, g.images, this.bank, { dpr: g.dpr, detail: g.quality.detail });

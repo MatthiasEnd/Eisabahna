@@ -7,7 +7,7 @@
  */
 (function () {
   const { TIE_M, HAZE, CLEAR_M, GOAT_DIST } = window.EisebahneConfig;
-  const { smooth, lerp, SWITCH_M } = window.EisebahneWorldSpecs;
+  const { smooth, lerp } = window.EisebahneWorldSpecs;
 
   // Alle Muster wiederholen sich spätestens nach WRAP_M Metern, damit der Shader mit kleinen Zahlen rechnet
   const WRAP_M = 1152;
@@ -34,12 +34,16 @@
 
   const VERTEX = `
     attribute vec3 aRow; // x: -1..1, y: Pixel unter dem Horizont, z: Gleismitte in Pixeln
+    attribute vec3 aNearTracks, aFarTracks; // Lage der Nebengleise in dieser Zeile, Meter neben der Gleismitte
+    varying vec3 vNearTracks, vFarTracks;
     uniform vec2 uSize;
     varying vec2 vPx;
     varying float vCenter;
     void main() {
       vPx = vec2(aRow.x * uSize.x * 0.5, aRow.y);
       vCenter = aRow.z;
+      vNearTracks = aNearTracks;
+      vFarTracks = aFarTracks;
       gl_Position = vec4(aRow.x, 1.0 - 2.0 * aRow.y / uSize.y, 0.0, 1.0);
     }
   `;
@@ -52,14 +56,20 @@
     #endif
     varying vec2 vPx;
     varying float vCenter;
+    varying vec3 vNearTracks, vFarTracks;
     uniform vec2 uSize;
     uniform float uDpr, uFocal, uCamH, uS, uEdge, uGauge, uSleeper, uSpread, uBlur, uTime;
     uniform vec3 uHaze, uSpa, uSite; // uSite: Baufeld von/bis in m vor der Kamera, seitliche Ausdehnung
-    uniform vec4 uTracks[${MAX_TRACKS}];           // Nebengleise: Lage, Abzweig (m neben der Gleismitte), Anfang, Ende (m vor der Kamera)
-    uniform vec2 uYard;                           // Bereich, in dem es Nebengleise gibt
+    uniform float uYard;                          // 1: Es gibt gerade Nebengleise
     uniform sampler2D uGrass, uStones, uTies, uGrassSoft, uStonesSoft, uTiesSoft, uFields;
 
     const float PI2 = 6.2831853;
+
+    /** Abstand zum nächsten Gleis (x) und zur nächsten Schiene (y), wenn auch bei t ein Gleis liegt. */
+    vec2 nearer(vec2 best, float q) {
+      float qr = q - sign(q) * uGauge;
+      return vec2(abs(q) < abs(best.x) ? q : best.x, abs(qr) < abs(best.y) ? qr : best.y);
+    }
 
     void main() {
       float y = max(vPx.y, 0.7);
@@ -143,21 +153,17 @@
       float path = 1.0 - smoothstep(uEdge - 0.28, uEdge + 0.26 + fx, ax + wob * 0.5);
 
       // Abstand zum nächsten Gleis und zur nächsten Schiene. In Bahnhöfen zweigen über Weichen weitere Gleise ab
-      float rx = X;
-      float r = X - sign(X) * uGauge;
-      if (d > uYard.x && d < uYard.y) {
-        for (int i = 0; i < ${MAX_TRACKS}; i++) {
-          vec4 t = uTracks[i];
-          if (d > t.z && d < t.w) {
-            float lead = max(${SWITCH_M.toFixed(1)}, abs(t.x - t.y) * 3.0);
-            float shift = smoothstep(t.z, t.z + lead, d) * (1.0 - smoothstep(t.w - lead, t.w, d));
-            float q = X - mix(t.y, t.x, shift);
-            float qr = q - sign(q) * uGauge;
-            if (abs(q) < abs(rx)) rx = q;
-            if (abs(qr) < abs(r)) r = qr;
-          }
-        }
+      vec2 rail = vec2(X, X - sign(X) * uGauge);
+      if (uYard > 0.5) {
+        rail = nearer(rail, X - vNearTracks.x);
+        rail = nearer(rail, X - vNearTracks.y);
+        rail = nearer(rail, X - vNearTracks.z);
+        rail = nearer(rail, X - vFarTracks.x);
+        rail = nearer(rail, X - vFarTracks.y);
+        rail = nearer(rail, X - vFarTracks.z);
       }
+      float rx = rail.x;
+      float r = rail.y;
       float arx = abs(rx);
       float bed = 1.0 - smoothstep(uSleeper + 0.02, uSleeper + 0.42 + fx, arx + wob * 0.16);
       vec3 sand = mix(stone, vec3(0.77, 0.71, 0.57), 0.40);
@@ -213,9 +219,10 @@
   }
 
   class GroundPlane {
-    constructor() {
+    /** shared: Grafikkontext aus glpaint.js. Dann landet der Boden in der Textur `target` statt in this.canvas. */
+    constructor(shared = null) {
+      this.shared = shared;
       this.fields = fieldTable();
-      this.tracks = new Float32Array(MAX_TRACKS * 4);
       this.canvas = document.createElement("canvas");
       this.failed = false;
       this.maxScale = 1.6; // höchste Auflösung des Bodens in Bildpunkten je CSS-Pixel, siehe QUALITY in game.js
@@ -233,7 +240,7 @@
       // Ohne Grafikkarte rechnet der Browser WebGL auf dem Prozessor und ruckelt: dann lieber der 2D-Boden
       const opts = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, failIfMajorPerformanceCaveat: true };
       this.textures = {};
-      this.gl = this.canvas.getContext("webgl", opts) || this.canvas.getContext("experimental-webgl", opts);
+      this.gl = this.shared || this.canvas.getContext("webgl", opts) || this.canvas.getContext("experimental-webgl", opts);
       if (!this.gl) {
         this.failed = true;
         return;
@@ -243,7 +250,7 @@
       const info = gl.getExtension("WEBGL_debug_renderer_info");
       const card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
       this.card = card; // daran erkennt game.js schwache Geräte
-      if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(card)) {
+      if (!this.shared && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(card)) {
         this.failed = true;
         return;
       }
@@ -269,18 +276,27 @@
         this.failed = true;
         return;
       }
+      this.prog = prog;
+      if (this.shared) {
+        this.vao = gl.createVertexArray();
+        gl.bindVertexArray(this.vao);
+        this.frameBuffer = gl.createFramebuffer();
+      }
       gl.useProgram(prog);
       this.u = {};
-      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze", "uSite", "uSpa", "uTracks", "uYard"]) {
+      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze", "uSite", "uSpa", "uYard"]) {
         this.u[name] = gl.getUniformLocation(prog, name);
       }
       UNITS.forEach((key, i) => gl.uniform1i(gl.getUniformLocation(prog, `u${key[0].toUpperCase()}${key.slice(1)}`), i));
-      this.rows = new Float32Array((ROWS + 1) * 2 * 3);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      this.rows = new Float32Array((ROWS + 1) * 2 * 9);
+      this.rowBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.rowBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, this.rows.byteLength, gl.DYNAMIC_DRAW);
-      const loc = gl.getAttribLocation(prog, "aRow");
-      gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+      ["aRow", "aNearTracks", "aFarTracks"].forEach((name, i) => {
+        const loc = gl.getAttribLocation(prog, name);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 36, i * 12);
+      });
       this.aniso = gl.getExtension("EXT_texture_filter_anisotropic") || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
       this._uploadFields();
     }
@@ -291,6 +307,7 @@
       this.fields.forEach((f, i) => data.set([...f.rgb, Math.round(f.furrow * 255)], i * 4));
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, FIELD_COLS, FIELD_ROWS, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
       for (const [k, v] of [["MIN_FILTER", "NEAREST"], ["MAG_FILTER", "NEAREST"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]]) {
         gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${k}`], gl[v]);
@@ -399,6 +416,27 @@
       return !this.failed && this.textures.grass && this.textures.stones && this.textures.ties;
     }
 
+    /** Textur, in die der Boden im gemeinsamen Grafikkontext gezeichnet wird. */
+    _aim(w, h) {
+      const { gl } = this;
+      if (!this.target || this.targetW !== w || this.targetH !== h) {
+        if (this.target) gl.deleteTexture(this.target);
+        this.target = gl.createTexture();
+        this.targetW = w;
+        this.targetH = h;
+        gl.bindTexture(gl.TEXTURE_2D, this.target);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const [k, v] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]]) {
+          gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${k}`], gl[v]);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.frameBuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.target, 0);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.frameBuffer);
+      gl.useProgram(this.prog);
+      gl.bindVertexArray(this.vao);
+    }
+
     /** Zeichnet den Boden in this.canvas. Liefert false, wenn der 2D-Ersatz gebraucht wird. */
     render(world, images, dpr, time) {
       if (this.failed || !this.gl || !this._ensureTextures(images)) return false;
@@ -409,11 +447,16 @@
       const scale = Math.min(dpr, this.maxScale, Math.sqrt(2.4e6 / (v.w * height)));
       const cw = Math.max(1, Math.round(v.w * scale));
       const ch = Math.max(1, Math.round(height * scale));
-      if (this.canvas.width !== cw || this.canvas.height !== ch) {
+      if (this.shared) this._aim(cw, ch);
+      else if (this.canvas.width !== cw || this.canvas.height !== ch) {
         this.canvas.width = cw;
         this.canvas.height = ch;
       }
       gl.viewport(0, 0, cw, ch);
+
+      const cam = world.S - GOAT_DIST;
+      const tracks = world.tracks.filter((t) => t.to > cam && t.from < cam + 420).slice(0, MAX_TRACKS);
+      const NONE = 999; // so weit neben der Strecke, dass es nie zu sehen ist
 
       // Zeilen liegen zum Horizont hin dichter, dort biegt sich die Strecke am stärksten
       let o = 0;
@@ -422,17 +465,21 @@
         const y = height * t * t;
         const d = Math.min((v.focal * v.camH) / Math.max(y, 0.7), 2000);
         const center = (world.curveAt(Math.min(d, 700)) - world.camX) * (v.focal / d);
-        this.rows[o++] = -1;
-        this.rows[o++] = y;
-        this.rows[o++] = center;
-        this.rows[o++] = 1;
-        this.rows[o++] = y;
-        this.rows[o++] = center;
+        for (const edge of [-1, 1]) {
+          this.rows[o++] = edge;
+          this.rows[o++] = y;
+          this.rows[o++] = center;
+          for (let k = 0; k < MAX_TRACKS; k++) {
+            const track = tracks[k];
+            const S = cam + d;
+            this.rows[o++] = track && S > track.from && S < track.to ? world.constructor.trackAt(track, S) : NONE;
+          }
+        }
       }
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.rowBuffer);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rows);
 
       const u = this.u;
-      const cam = world.S - GOAT_DIST;
       gl.uniform2f(u.uSize, v.w, height);
       gl.uniform1f(u.uDpr, scale);
       gl.uniform1f(u.uFocal, v.focal);
@@ -448,11 +495,7 @@
       for (const [uniform, area] of [[u.uSite, world.site], [u.uSpa, world.spa]]) {
         gl.uniform3f(uniform, area ? area.from - cam : -999, area ? area.to - cam : -900, area ? area.reach : 1);
       }
-      const tracks = world.tracks.filter((t) => t.to > cam && t.from < cam + 420).slice(0, MAX_TRACKS);
-      this.tracks.fill(-999);
-      tracks.forEach((t, i) => this.tracks.set([t.x, t.base, t.from - cam, t.to - cam], i * 4));
-      gl.uniform4fv(u.uTracks, this.tracks);
-      gl.uniform2f(u.uYard, Math.min(...tracks.map((t) => t.from - cam), 9999), Math.max(...tracks.map((t) => t.to - cam), -999));
+      gl.uniform1f(u.uYard, tracks.length ? 1 : 0);
       UNITS.forEach((key, i) => {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, this.textures[key]);

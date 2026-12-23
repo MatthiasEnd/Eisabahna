@@ -64,9 +64,12 @@
     { dpr: 1, ground: 0.6, sharp: 1, detail: 0.35, simple: true },
     { dpr: 0.75, ground: 0.5, sharp: 1, detail: 0.35, simple: true }
   ];
-  const QUALITY_KEY = "eisebahne-quality";
+  const QUALITY_KEY = "eisebahne-quality-2";
   const QUALITY_DAYS = 7; // danach wird das Gerät neu eingeschätzt
   const SMALL_IMAGES_FROM = 2; // ab dieser Stufe reichen die kleinen Bilder
+  const GL_FROM = 2; // ab dieser Stufe zeichnet die Grafikkarte alles (glpaint.js)
+  // Zum Ausprobieren: ?fps zeigt die Bilder pro Sekunde, ?gl=an oder ?gl=aus erzwingt den Zeichenweg
+  const OPTIONS = new URLSearchParams(window.location.search);
   const WEAK_CARDS = /Mali-(4\d\d|T\d|G31|G51|G52)|Adreno \(TM\) ([2-4]\d\d|50\d|51\d|610)\b|PowerVR|VideoCore|Vivante/i;
   /** Stufe, mit der ein unbekanntes Gerät beginnt: ältere Android-Geräte gleich sparsam, statt sie erst ruckeln zu lassen. */
   function guessQuality(card) {
@@ -157,8 +160,8 @@
       // Assets & Preloading
       this.images = {};
       this.renderer = new window.EisebahneRenderer(this);
-      this.assetsReady = false;
-      this.lastPaint = 0;
+      this.assetsReady = false; // alles geladen und vorbereitet, die Fahrt kann losgehen
+      this.loadedAt = 0;
 
       // Spielzustand
       this.mode = "title"; // title | playing | paused | finale | ended
@@ -257,15 +260,30 @@
         small: this.qualityLevel >= SMALL_IMAGES_FROM,
         onProgress: (share, stalled) => this._showProgress(share, stalled),
         onReady: () => {
-          this.assetsReady = true;
-          this.loadBox.classList.add("hidden");
-          this.btnStart.disabled = false;
-          this.btnStart.classList.remove("hidden");
+          this.loadedAt = performance.now();
         }
       });
       this.loader.run();
       // Kommt die Schrift erst nach den Ortsschildern an, werden sie neu beschriftet
       if (document.fonts) document.fonts.addEventListener("loadingdone", () => this.renderer.repaintSigns());
+    }
+
+    /** Solange geladen wird, steht das Standbild vor der Szene. Es verschwindet erst, wenn dahinter alles fertig ist. */
+    _prepareScene() {
+      if (!this.loadedAt) {
+        this.renderer.prepare();
+        return;
+      }
+      this._update(1 / 60);
+      const settled = this.renderer.render(this.ctx, true);
+      if (!settled && performance.now() - this.loadedAt < 6000) return;
+      this.assetsReady = true;
+      this.loadBox.classList.add("hidden");
+      this.btnStart.disabled = false;
+      this.btnStart.classList.remove("hidden");
+      const still = document.getElementById("still");
+      still.classList.add("gone");
+      setTimeout(() => still.remove(), 900);
     }
 
     _showProgress(share, stalled) {
@@ -2320,9 +2338,10 @@
 
     _loop(ts) {
       requestAnimationFrame((next) => this._loop(next));
-      // Während des Ladens genügen wenige Bilder hinter dem Startbildschirm, der Prozessor hat genug zu tun
-      if (!this.assetsReady && ts - this.lastPaint < 400) return;
-      this.lastPaint = ts;
+      if (!this.assetsReady) {
+        this._prepareScene();
+        return;
+      }
       if (!this.lastTime) this.lastTime = ts;
       const gap = (ts - this.lastTime) / 1000;
       const raw = Math.min(0.05, Math.max(0.001, gap));
@@ -2330,6 +2349,21 @@
       this._update(this._steadyStep(raw));
       this.renderer.render(this.ctx);
       this._watchFrameRate(gap);
+      if (OPTIONS.has("fps")) this._showPace(gap);
+    }
+
+    /** Messanzeige für Tests auf echten Geräten. */
+    _showPace(gap) {
+      const m = (this.meter = this.meter || { box: this.canvas.parentNode.appendChild(document.createElement("div")), n: 0, sum: 0, worst: 0 });
+      m.box.className = "meter";
+      m.n++;
+      m.sum += gap;
+      m.worst = Math.max(m.worst, gap);
+      if (m.sum < 1) return;
+      const { gl } = this.renderer;
+      const way = gl ? (gl.live ? `Grafikkarte, ${gl.painter.drawn} Züge, ${gl.painter.store.pending} offen` : "2D, Grafikkarte wärmt auf") : "2D";
+      m.box.textContent = `${Math.round(m.n / m.sum)} Bilder/s · längstes ${Math.round(m.worst * 1000)} ms · Stufe ${this.qualityLevel} · ${this.canvas.width}×${this.canvas.height} · ${way}`;
+      m.n = m.sum = m.worst = 0;
     }
 
     /**
@@ -2352,7 +2386,7 @@
       try {
         const { level, at, flat } = JSON.parse(localStorage.getItem(QUALITY_KEY)) || {};
         if (Number.isInteger(level) && QUALITY[level] && Date.now() - at < QUALITY_DAYS * 864e5) {
-          if (flat) ground.failed = ground.tooSlow = true;
+          if (flat) this.renderer.glBlocked = ground.failed = ground.tooSlow = true;
           return level;
         }
       } catch {}
@@ -2368,8 +2402,9 @@
 
     _applyQuality() {
       this.quality = QUALITY[this.qualityLevel];
-      this.renderer.ground.maxScale = this.quality.ground;
-      this.renderer.ground.sharpness = this.quality.sharp;
+      this.renderer.setGround(this.quality.ground, this.quality.sharp);
+      const way = OPTIONS.get("gl");
+      this.renderer.useGL(way ? way === "an" : this.qualityLevel >= GL_FROM, way === "an");
       document.body.classList.toggle("plain", this.quality.simple);
       if (this.qualityLevel >= SMALL_IMAGES_FROM) this.loader.useSmall();
       this._resize();
@@ -2413,9 +2448,12 @@
       this.firstPace = this.firstPace || pace;
 
       const { ground } = this.renderer;
-      if (pace > 1 / 9 && !ground.failed) {
-        // So langsam ist nur ein Gerät, das den Boden ohne Grafikkarte rechnet: Dort ist der gezeichnete Boden schneller
-        ground.failed = ground.tooSlow = true;
+      const viaCard = !!this.renderer.gl;
+      const slowest = this._nextQuality(this.qualityLevel) < 0;
+      if (viaCard ? slowest && pace > 1 / 12 : pace > 1 / 9 && !ground.failed) {
+        // So langsam ist nur ein Gerät, das ohne brauchbare Grafikkarte rechnet: Dort ist der einfache 2D-Weg schneller
+        this.renderer.glBlocked = ground.failed = ground.tooSlow = true;
+        this.renderer.useGL(false);
         this._restartWatch();
         this._saveQuality();
         return;
