@@ -7,6 +7,7 @@
 (function () {
   const { KINDS, box, sheet, ramp, sprite, make } = window.EisebahneProps;
   const { clamp, lerp } = window.EisebahneWorldSpecs;
+  const { parkedCar } = window.EisebahneTrain;
 
   const BAY = 8;
   const L = -1;
@@ -69,8 +70,9 @@
   const signalBox = () => [
     box(0, 0, 9.2, 2.6, 11.6, 3.6, "uhfStairsFront", "uhfStairsSide", null),
     sprite("uhfClock", -0.75, 8.1, 10.6, 1.3),
-    fine(box(2.4, 0, 1.2, 10, 6, 7.6, "uhfFront", "uhfSide", null)),
+    // Die Untersicht der Kanzel reicht bis ins Haus hinein: zuerst sie, dann die Wände davor
     { ...box(1.3, 6, 0, 11.7, 0.1, 9.4, null, null, null), under: "uhfUnder" },
+    fine(box(2.4, 0, 1.2, 10, 6, 7.6, "uhfFront", "uhfSide", null)),
     fine(box(1.3, 6, 0, 12.6, 5.4, 9.4, "uhfCabFront", "uhfCabSide", null))
   ];
 
@@ -78,9 +80,6 @@
   const SIDINGS = [6.7, 11.2, 18.6]; // Gleismitten in Metern hinter der Bahnsteigkante
   const ISLAND = 12.9;
   const island = () => box(ISLAND, 0, 0, 4, DECK, BAY, "platformFront", "platformSide", "platformTop");
-
-  /** Abgestellter Wagen mit der Mitte bei x, von hinten und von der Gleisseite gesehen. */
-  const parkedCar = (x) => [sheet("wagonSide", [x - 1.06, 0.37], [x - 1.06, 3.14], 0, 7.2), sprite("wagon", x, -0.27, 0, 3.65)];
 
   Object.assign(KINDS, {
     ulmStation: { parts: station() },

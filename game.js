@@ -49,6 +49,8 @@
   /** Fallende oder steigende Kurve von `from` (Anfang) gegen `to`, ohne es je zu erreichen: So wird es immer schwerer. */
   const ease = (from, to, difficulty, rate) => to + (from - to) * Math.exp(-difficulty * rate);
   /** Fässer auf dem mittleren Gleis kommen immer aus dem Waggonfenster. */
+  const RAVEN_Z = 0.05; // hier löst sich der Rabe aus dem Himmel
+  const RAVEN_PACE = 0.6; // Sturzflug im Verhältnis zum Fahrtempo: kleiner heißt mehr Zeit zum Reagieren
   const isTossed = (e) => e.lane === 0 && (e.kind === "cask" || e.kind === "barrel");
   const MAX_PIXELS = 8e6; // Obergrenze der Bildfläche, nur für sehr große, hochauflösende Bildschirme
   /**
@@ -225,6 +227,7 @@
       this.bikeTimer = 8.5;
       this.ravenTimer = 16.0;
       this.barrelTimer = 9.0;
+      this.tossTimer = 4.0; // so lange wirft das Bäurle kein kleines Fass
       this.lastOpenLanes = [-1, 0, 1];
 
       // Finale
@@ -811,6 +814,7 @@
       this.bikeTimer = 11.0;
       this.ravenTimer = 20.0 + Math.random() * 6.0;
       this.barrelTimer = 7.0 + Math.random() * 4.0;
+      this.tossTimer = 4.0;
       this.lastOpenLanes = [-1, 0, 1];
       this.bump = 0;
       this._buildStartScene();
@@ -1151,7 +1155,7 @@
     _spawnObstacle() {
       const difficulty = this._getDifficulty();
       if (this.barrelTimer <= 0 && this._spawnBarrel(difficulty)) return;
-      if (difficulty > 1.5 && Math.random() < ease(0, 0.18, difficulty - 1.5, 0.3) && this._spawnWall()) return;
+      if (difficulty > 1.5 && Math.random() < ease(0, 0.18, difficulty - 1.5, 0.3) && this._spawnWall(difficulty)) return;
       const count = Math.random() < ease(0.04, 0.66, difficulty, 0.35) ? 2 : 1;
 
       const reachableOpen = [-1, 0, 1].filter((lane) =>
@@ -1162,7 +1166,9 @@
       const collectBusy = new Set(
         this.entities.filter((e) => e.type === "collect" && e.z < SPAWN_Z + 0.24).map((e) => e.lane)
       );
-      const candidates = [-1, 0, 1].filter((l) => l !== guaranteedOpen && !collectBusy.has(l));
+      // Solange das Bäurle verschnauft, bleibt das mittlere Gleis öfter frei
+      const spareMiddle = this.tossTimer > 0 && Math.random() < 0.5;
+      const candidates = [-1, 0, 1].filter((l) => l !== guaranteedOpen && !collectBusy.has(l) && !(l === 0 && spareMiddle));
       if (candidates.length === 0) return;
 
       for (let i = candidates.length - 1; i > 0; i--) {
@@ -1179,7 +1185,7 @@
         let kind;
         if (lane === 0) {
           // Hinter dem Zug steht nie ein Prellbock, Fässer wirft dort das Bäurle (_updateToss)
-          kind = r < 0.56 ? "cask" : "suitcase";
+          kind = this._middleKind(difficulty, 0.56);
         } else {
           kind = r < 0.38 ? "cask" : r < 0.74 ? "suitcase" : "buffer_stop";
         }
@@ -1191,6 +1197,17 @@
           this.collectTimer = Math.max(this.collectTimer, 1.0);
         }
       }
+    }
+
+    /** Kleines Hindernis fürs mittlere Gleis: Fässer nur mit Verschnaufpause, denn jedes davon muss das Bäurle werfen. */
+    _middleKind(difficulty, caskChance) {
+      if (this.tossTimer > 0 || Math.random() >= caskChance) return "suitcase";
+      this._restFarmer(difficulty);
+      return "cask";
+    }
+
+    _restFarmer(difficulty) {
+      this.tossTimer = ease(9, 6, difficulty, 0.3) + Math.random() * 3;
     }
 
     /** Ist weit vorne auf dieser Spur gerade noch etwas anderes unterwegs? */
@@ -1211,15 +1228,19 @@
       }
       this.entities.push({ type: "obstacle", kind: "barrel", lane: 0, z: SPAWN_Z, hit: false });
       this.lastOpenLanes = [-1, 0, 1].filter((l) => !lanes.includes(l));
-      this.barrelTimer = ease(12, 5, difficulty, 0.3) + Math.random() * 4;
+      this.barrelTimer = ease(15, 10, difficulty, 0.3) + Math.random() * 4;
+      this._restFarmer(difficulty);
       return true;
     }
 
     /** Quer über alle Spuren liegt etwas: Ausweichen hilft nicht, aber jedes Stück lässt sich überspringen. */
-    _spawnWall() {
+    _spawnWall(difficulty) {
       const lanes = [-1, 0, 1];
       if (lanes.some((lane) => this._isLaneBusy(lane, 0.3))) return false;
-      for (const lane of lanes) this.entities.push({ type: "obstacle", kind: Math.random() < 0.5 ? "cask" : "suitcase", lane, z: SPAWN_Z, hit: false });
+      for (const lane of lanes) {
+        const kind = lane === 0 ? this._middleKind(difficulty, 0.5) : Math.random() < 0.5 ? "cask" : "suitcase";
+        this.entities.push({ type: "obstacle", kind, lane, z: SPAWN_Z, hit: false });
+      }
       this.lastOpenLanes = lanes;
       this.collectTimer = Math.max(this.collectTimer, 0.6);
       return true;
@@ -1232,7 +1253,7 @@
 
     _speedFactor(e) {
       if (e.kind === "bicyclist") return 1.26;
-      if (e.kind === "raven") return 0.98;
+      if (e.kind === "raven") return RAVEN_PACE;
       return e.type === "high_obstacle" ? 1.02 : 1;
     }
 
@@ -1416,9 +1437,10 @@
 
     spawnAttackRaven(forcedLane = null) {
       const lanes = [-1, 0, 1];
+      const arrival = this._arrivalZ({ kind: "raven", z: RAVEN_Z });
       const busy = new Set(
         this.entities
-          .filter((e) => e.type === "obstacle" && Math.abs(this._arrivalZ(e) - 0.03) < 0.3)
+          .filter((e) => e.type === "obstacle" && Math.abs(this._arrivalZ(e) - arrival) < 0.3)
           .map((e) => e.lane)
       );
       const free = lanes.filter((l) => !busy.has(l));
@@ -1469,7 +1491,7 @@
         type: "high_obstacle",
         kind: "raven",
         lane,
-        z: 0.05,
+        z: RAVEN_Z,
         startXNorm,
         startYNorm,
         startDir,
@@ -1549,6 +1571,7 @@
     /** Hindernisse und Brezelreihen, die weit vorne auf die Strecke kommen. */
     _runTrackSpawns(dt, difficulty) {
       this.barrelTimer -= dt;
+      this.tossTimer -= dt;
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this._spawnObstacle();
@@ -1765,7 +1788,7 @@
       this.ravenTimer -= dt;
       if (this.ravenTimer <= 0) {
         const hasHigh = this.entities.some((e) => e.type === "high_obstacle");
-        if (!this.grandma.active && !hasHigh && !this._isGapAt(0.03, 0.24)) {
+        if (!this.grandma.active && !hasHigh && !this._isGapAt(this._arrivalZ({ kind: "raven", z: RAVEN_Z }), 0.24)) {
           // Auf eine Lücke warten, damit unter dem Raben kein Hindernis steht
           this.ravenTimer = 0.08;
         } else if (!this.grandma.active && !hasHigh) {
@@ -2006,7 +2029,7 @@
         this.locoPuff = (this.locoPuff || 0) - dt;
         if (this.locoPuff <= 0) {
           this.locoPuff = 0.26 + Math.random() * 0.08;
-          puff(train + 39, 0, 4.4, 0.95, 4.2, 0.7, 2.1, 17);
+          puff(train + window.EisebahneTrain.CHIMNEY, 0, 4.4, 0.95, 4.2, 0.7, 2.1, 17);
         }
         if (Math.random() < dt * 1.7) puff(train - 0.2, 0.42, 3.75, 0.17, 1.1, 0.7, 0.9, 7);
       }

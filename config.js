@@ -38,7 +38,11 @@
       goatSlide0: "assets/web/goat/goat_slide_0.webp",
       goatSlide1: "assets/web/goat/goat_slide_1.webp",
       wagon: "assets/web/railway.webp",
-      wagonSide: "assets/web/props/wagon_side.webp",
+      wagonSide: "assets/web/train/wagon_side.webp",
+      wagonRoof: "assets/web/train/wagon_roof.webp",
+      locoSide: "assets/web/train/loco_side.webp",
+      locoBoiler: "assets/web/train/loco_boiler.webp",
+      locoBack: "assets/web/train/loco_back.webp",
       brezel: "assets/web/brezel.webp",
       hay: "assets/web/hay.webp",
       buffer_stop: "assets/web/buffer_stop.webp",
@@ -276,7 +280,7 @@
     START_ASSETS: [
       // Böckle, Zug, Gleis und alles, was auf dem Gleis im Weg steht
       "goatRun0", "goatRun1", "goatRun2", "goatRun3", "goatJump0", "goatJump1", "goatSlide0", "goatSlide1", "wagon",
-      "wagonSide", "farmer", "sleeper", "grass", "stones", "brezel", "hay", "buffer_stop", "cask", "suitcase",
+      "wagonSide", "wagonRoof", "farmer", "sleeper", "grass", "stones", "brezel", "hay", "buffer_stop", "cask", "suitcase",
       "bicyclistBody", "bicyclistLegL", "bicyclistLegR", "grandma", "grandma2", "rollingPin", "raven0", "raven1",
       "raven2", "raven3", "ravenAttack0", "ravenAttack1", "ravenAttack2", "ravenAttack3", "ravenSide0", "ravenSide1",
       "ravenSide2", "ravenSide3", "smoke", "smoke2",
@@ -293,8 +297,8 @@
       "albCliff", "albCastle", "albRound", "albRidge", "forestMixed", "forestPine", "farm", "villageSpire",
       "villageOnion", "bridgeArch", "windmillTower", "windmillBlade", "windmillNose"
     ],
-    // Der Rest kommt während der Fahrt: Anfänge der Bildnamen in der Reihenfolge der Strecke, zuerst das Böckle fürs Finale
-    ROUTE_ORDER: ["goat", "uhf", "platform", "station", "square", "hall", "ulm", "biberach", "bb", "spa", "sauna", "guest", "db", "reute", "mb", "lake"],
+    // Der Rest kommt während der Fahrt: Anfänge der Bildnamen in der Reihenfolge der Strecke, zuerst die Lok und das Böckle fürs Finale
+    ROUTE_ORDER: ["loco", "goat", "uhf", "platform", "station", "square", "hall", "ulm", "biberach", "bb", "spa", "sauna", "guest", "db", "reute", "mb", "lake"],
 
     OBSTACLE_SPECS: {
       buffer_stop: { jumpable: false, dzHit: 0.068 },

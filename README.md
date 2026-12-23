@@ -33,6 +33,7 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Hauptbahnhof Stuttgart ([station.js](station.js)):** Links neben der Abfahrt steht der Bau von Paul Bonatz mit Bogenhalle, Seitenbau und Uhrturm, auf dem sich der Stern dreht. Die Fassaden sind aus zwei schrägen Zeichnungen gerade gerechnet und als räumlicher Bau wieder aufgestellt, deshalb stimmt die Perspektive während der ganzen Vorbeifahrt
 - **Großbaustelle Stuttgart 21 ([site.js](site.js)):** Vor dem Hauptbahnhof liegt die Baugrube, jede Runde beginnt mitten darin. Dampfkran, Dampframme, Gerüstturm, Bauleitung und Materiallager stehen als einzelne Bauteile in echter Tiefe an der Strecke. Der Rammbär schlägt, die Kranlast pendelt, die Fahnen wehen und aus den Schloten steigt Kohlenrauch
 - **Räumliche Körper ([props.js](props.js)):** Kisten, Balkenstapel, Stahlträger, Absperrungen und die Bahnhöfe von Stuttgart und Ulm sind keine flachen Bilder, sondern Quader und Flächen, die Punkt für Punkt durch die Kamera gerechnet werden. Deshalb stehen sie aus jeder Entfernung fest auf dem Boden und drehen beim Vorbeifahren ihre Seite ins Bild
+- **Zug ([train.js](train.js)):** Vor dem letzten Waggon fahren vier weitere und eine Dampflok. In den Kurven sieht man ihre Seite mit Dach, Fenstern und Rädern, der Rauch kommt aus dem Schornstein der Lok
 - **Hauptbahnhof Ulm ([station.js](station.js)):** Vor dem Bahnhof ragt das Stellwerk „UHF“ aus dem Nebel. Es folgen das Empfangsgebäude aus Sandstein, drei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster, das auf einem gepflasterten Platz mit einer Zeile alter Giebelhäuser steht
 - **Nebengleise:** In *Stuegert* und *Ulm* werden aus den Seitenwegen Gleise, daneben liegen weitere mit abgestellten Wagen. Alle zweigen über Weichen ab. Die Gleispläne stehen als `TRACKS` in [station.js](station.js) und `tracks` in [site.js](site.js), gezeichnet werden sie in [ground.js](ground.js)
 - **Bahnhof Biberach ([biberach.js](biberach.js)):** Das große mintgrüne Empfangsgebäude mit seinen roten Läden, dem Walmdach und dem langen Vordach auf gusseisernen Säulen steht rechts am Gleis
@@ -136,6 +137,12 @@ python3 scripts/build_station.py
 python3 scripts/build_alb.py
 ```
 
+Seitenwand und Dach der Waggons sowie die Dampflok baut `scripts/build_train.py` aus `railway_side.png`, `railway_locomotive.png` und `railway.png` in `assets/sprites/`:
+
+```bash
+python3 scripts/build_train.py
+```
+
 ## 📁 Projektstruktur
 
 ```text
@@ -147,6 +154,7 @@ python3 scripts/build_alb.py
 ├── sheep.js         # Schafe: Grasen & Kopfheben
 ├── site-parts.js    # Maße der Baustellenteile (erzeugt)
 ├── props.js         # Räumliche Körper: Kisten, Balken, Absperrungen, Hausflächen
+├── train.js         # Waggons und Dampflok vor dem letzten Waggon
 ├── station.js       # Hauptbahnhöfe Stuttgart & Ulm
 ├── site.js          # Großbaustelle Stuttgart 21: Aufstellplan & bewegte Teile
 ├── spa-parts.js     # Maße von Kirche, Saunahäusern & Badegästen (erzeugt)

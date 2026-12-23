@@ -16,12 +16,12 @@
   const BARREL_HELD = 1.19;
   const { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TURN_ANGLE, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
   const Site = window.EisebahneSite;
+  const Train = window.EisebahneTrain;
   const Sheep = window.EisebahneSheep;
 
   const HAZE_RGB = HAZE.join(", ");
   const SIGN_KEY = (name) => `sign:${name}`;
   const BRIDGE_SHADOW_M = 5;
-  const TRAIN_CARS = 4; // Wagen vor dem letzten Waggon, dahinter die Lok
 
   // Lichtstimmung über eine Runde: Morgen in Schtuegert bis Abendrot in Meckebeure
   const LIGHT = [
@@ -489,7 +489,7 @@
       this.mist.collect(world);
 
       const wagonDist = world.wagonDist;
-      for (let i = TRAIN_CARS; i >= 1; i--) this._push("_drawTrainCar", wagonDist + i * 8.2, i, null, 0);
+      for (let i = Train.CARS + 1; i >= 1; i--) this._push("_drawTrainCar", wagonDist + i * Train.PITCH, i, null, 0);
       this._push("_drawWagon", wagonDist, null, null, 0);
 
       // Nur der belegte Teil wird sortiert, der Rest der Liste ist Vorrat
@@ -777,45 +777,14 @@
     }
 
     // --- Zug ----------------------------------------------------------------------------------
-    /** Wagen vor dem letzten Waggon: in Kurven schaut der Rest des Zuges seitlich hervor. */
+    /** Fahrzeuge vor dem letzten Waggon: in Kurven schaut der Rest des Zuges seitlich hervor. */
     _drawTrainCar(ctx, q) {
-      const g = this.game;
-      const world = g.world;
-      const img = g.images.wagon;
-      if (!img) return;
-      const rear = world.project(0, q.d);
-      const front = world.project(0, q.d + 7.2);
-      const hr = g._wagonDrawHeight() * (rear.px / world.project(0, world.wagonDist).px);
-      const hf = hr * (front.px / rear.px);
+      this._drawTrainPart(ctx, q.item > Train.CARS ? "trainLoco" : "trainCar", q.d);
+    }
 
-      // Seitenwand als perspektivisches Feld zwischen vorderer und hinterer Stirnwand
-      const dir = front.x > rear.x ? 1 : -1;
-      const wall = (p, h) => [p.x + dir * h * 0.29, p.y - h * 0.1, p.y - h * 0.86];
-      const [x1, b1, t1] = wall(rear, hr);
-      const [x2, b2, t2] = wall(front, hf);
-      if ((x2 - x1) * dir > 0.5) {
-        const side = this._img("wagonSide", b1 - t1, q.d);
-        if (side) {
-          // Schmale senkrechte Streifen, zum fernen Ende hin perspektivisch dichter
-          const n = clamp(Math.ceil(Math.abs(x2 - x1) / 6), 1, 24);
-          const share = (i) => (i / n) * rear.d / (front.d + (rear.d - front.d) * (i / n));
-          for (let i = 0; i < n; i++) {
-            const a = i / n;
-            const b = (i + 1) / n;
-            const x = lerp(x1, x2, a);
-            const w = (x2 - x1) / n;
-            const top = lerp(t1, t2, a);
-            const u = share(i) * side.width;
-            const du = Math.max(0.01, share(i + 1) * side.width - u);
-            ctx.save();
-            ctx.transform(w, lerp(t1, t2, b) - top, 0, lerp(b1, b2, (a + b) / 2) - lerp(t1, t2, (a + b) / 2), x, top);
-            ctx.drawImage(side, u, 0, du, side.height, 0, 0, 1 + 0.6 / Math.abs(w), 1);
-            ctx.restore();
-          }
-        }
-      }
-      const w = (img.width / img.height) * hr;
-      ctx.drawImage(this._img("wagon", hr, q.d), rear.x - w * 0.5, rear.y - hr * 0.925, w, hr);
+    _drawTrainPart(ctx, name, d) {
+      const prop = name + Train.sideInView(this.game.world, d);
+      this.props.draw(ctx, { prop, side: 1, centered: true, S: 0 }, d, 1);
     }
 
     _drawWagon(ctx) {
@@ -823,6 +792,7 @@
       const m = g._wagonMetrics();
       const { dh, dw } = m;
 
+      this._drawTrainPart(ctx, "trainTail", g.world.wagonDist);
       ctx.save();
       ctx.translate(m.x, m.y);
       this._shadow(ctx, 0, -dh * 0.004, dh * 0.4, dh * 0.066, 1);
