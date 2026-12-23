@@ -328,6 +328,15 @@
 
     HIGHSCORE_KEY: "eisebahne_runner_highscore_v3",
     CALM_KEY: "eisebahne_calm_camera",
+    // Normale Fahrt und Rentner-Modus. lives: Kraft, speed: Fahrtempo in Spiel-Tiefe pro Sekunde [Anfang, Obergrenze, wie schnell es steigt],
+    // danger: wie oft Hindernisse kommen (0.5 = halb so oft), steady: Hindernisse bleiben so harmlos wie am Anfang,
+    // rest: Sekunden Schonzeit nach einem Treffer, grace: so viele Sekunden zählt ein Sprung oder Ducken noch nach
+    MODES: {
+      normal: { lives: 3, speed: [0.435, 1.55, 0.75], danger: 1, steady: false, rest: 1.65, grace: 0 },
+      retiree: { lives: 5, speed: [0.36, 0.6, 0.3], danger: 0.5, steady: true, rest: 2.6, grace: 0.25 }
+    },
+    RETIREE_KEY: "eisebahne_retiree",
+    RETIREE_HIGHSCORE_KEY: "eisebahne_retiree_highscore", // eigener Rekord, damit der normale etwas wert bleibt
     // Eine Runde von Schtuegert bis Schtuegert. Größer heißt: mehr Landschaft zwischen den Bahnhöfen
     LAP_DISTANCE: 130000,
     // Nach dieser Strecke ist die Grundschwierigkeit erreicht, danach steigt sie langsamer, aber ohne Ende

@@ -10,6 +10,9 @@
     OBSTACLE_SPECS,
     HIGHSCORE_KEY,
     CALM_KEY,
+    MODES,
+    RETIREE_KEY,
+    RETIREE_HIGHSCORE_KEY,
     LANDMARKS,
     LAP_DISTANCE,
     RAMP_DISTANCE,
@@ -136,6 +139,7 @@
       this.endStation = document.getElementById("end-station");
       this.endItems = document.getElementById("end-items");
       this.endBest = document.getElementById("end-best");
+      this.endBestLabel = document.getElementById("end-best-label");
 
       this.btnStart = document.getElementById("btn-start");
       this.loadBox = document.getElementById("load-box");
@@ -164,6 +168,7 @@
       this.sliderSfx = document.getElementById("slider-sfx");
       this.valSfx = document.getElementById("val-sfx");
       this.btnCalm = document.getElementById("btn-settings-calm");
+      this.btnRetiree = document.getElementById("btn-settings-retiree");
 
       // Viewport
       this.w = 800;
@@ -197,7 +202,10 @@
       this.speed = 260;
       this.score = 0;
       this.scoreFloat = 0;
-      this.lives = 3;
+      this.retiree = false; // Rentner-Modus, siehe _setRetiree
+      this.retireeRide = false; // Punkte dieser Fahrt zählen für den Rentner-Rekord
+      this.retireeMix = 0; // 0 = normales Tempo, 1 = Rentner-Tempo, dazwischen wird gebremst oder beschleunigt
+      this.lives = this.rules.lives;
       this.brezels = 0;
       this.comboStreak = 0;
       this.multiplier = 1;
@@ -205,7 +213,6 @@
       this.brezelStreakTimer = 0;
       this.stationIndex = 0;
       this.isNewRecord = false;
-      this.bestScore = this._loadBestScore();
 
       // Spieler (lane: -1 links, 0 Mitte, +1 rechts)
       this.goat = {
@@ -220,6 +227,8 @@
         shiftBuffer: 0,
         slideDustTimer: 0,
         invuln: 0,
+        sinceJump: 9, // Sekunden seit dem letzten Sprung und Ducken, siehe rules.grace
+        sinceDuck: 9,
         flash: 0,
         runPhase: 0,
         lastStepIdx: 0
@@ -259,7 +268,7 @@
       this.touchMoved = false;
 
       this._buildRouteDots();
-      this._updateHighscoreNote();
+      this._setRetiree(this._loadRetiree());
       this._setCalm(this._loadCalm(), true);
       this._bindEvents();
       this._applyQuality();
@@ -376,9 +385,13 @@
       this.loadText.textContent = stalled ? "’s Netz hakt, i probier’s nomol…" : `Lade Kupferstich… ${pct} %`;
     }
 
+    _recordKey() {
+      return this.retireeRide ? RETIREE_HIGHSCORE_KEY : HIGHSCORE_KEY;
+    }
+
     _loadBestScore() {
       try {
-        return parseInt(localStorage.getItem(HIGHSCORE_KEY) || "0", 10) || 0;
+        return parseInt(localStorage.getItem(this._recordKey()) || "0", 10) || 0;
       } catch {
         return 0;
       }
@@ -388,14 +401,14 @@
       if (val > this.bestScore) {
         this.bestScore = val;
         try {
-          localStorage.setItem(HIGHSCORE_KEY, String(val));
+          localStorage.setItem(this._recordKey(), String(val));
         } catch {}
       }
     }
 
     _updateHighscoreNote() {
       if (this.bestScore > 0) {
-        this.startHighscore.textContent = `Dein Rekord: ${this.bestScore} Punkte`;
+        this.startHighscore.textContent = this.retireeRide ? `Rentner-Rekord: ${this.bestScore}` : `Dein Rekord: ${this.bestScore} Punkte`;
         this.startHighscore.classList.remove("hidden");
       } else {
         this.startHighscore.classList.add("hidden");
@@ -564,6 +577,39 @@
       }
     }
 
+    // --- Rentner-Modus ------------------------------------------------------------------------
+    /** Spielregeln, die gerade gelten (MODES in config.js). */
+    get rules() {
+      return this.retiree ? MODES.retiree : MODES.normal;
+    }
+
+    _loadRetiree() {
+      try {
+        return localStorage.getItem(RETIREE_KEY) === "1";
+      } catch {
+        return false;
+      }
+    }
+
+    /**
+     * Wirkt auch mitten in der Fahrt: Der Zug bremst dann sanft ab, und es gibt gleich zwei Kraft dazu.
+     * War der Modus auch nur kurz an, zählt die ganze Fahrt für den Rentner-Rekord.
+     */
+    _setRetiree(on) {
+      const before = this.rules.lives;
+      this.retiree = on;
+      const riding = this.mode === "playing" || this.mode === "paused";
+      this.retireeRide = on || (riding && this.retireeRide);
+      this.lives = Math.min(this.rules.lives, this.lives + Math.max(0, this.rules.lives - before));
+      this.bestScore = this._loadBestScore();
+      this._updateHighscoreNote();
+      this._updateHUD();
+      if (this.btnRetiree) {
+        this.btnRetiree.textContent = on ? "An" : "Aus";
+        this.btnRetiree.setAttribute("aria-pressed", String(on));
+      }
+    }
+
     _bindEvents() {
       const ensureMusicForMode = () => {
         if (this.sound.muted) return;
@@ -714,6 +760,15 @@
         });
       }
 
+      if (this.btnRetiree) {
+        this.btnRetiree.addEventListener("click", () => {
+          this._setRetiree(!this.retiree);
+          try {
+            localStorage.setItem(RETIREE_KEY, this.retiree ? "1" : "0");
+          } catch {}
+        });
+      }
+
       this.btnPause.addEventListener("click", (e) => {
         if (e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
         this.togglePause();
@@ -852,7 +907,10 @@
       this.speed = 260;
       this.score = 0;
       this.scoreFloat = 0;
-      this.lives = 3;
+      this.retireeRide = this.retiree;
+      this.retireeMix = this.retiree ? 1 : 0;
+      this.bestScore = this._loadBestScore();
+      this.lives = this.rules.lives;
       this.brezels = 0;
       this.comboStreak = 0;
       this.multiplier = 1;
@@ -876,6 +934,8 @@
       this.goat.shiftBuffer = 0;
       this.goat.slideDustTimer = 0;
       this.goat.invuln = 0;
+      this.goat.sinceJump = 9;
+      this.goat.sinceDuck = 9;
       this.goat.flash = 0;
 
       // Oma-Überraschungsgag: erstes Mal nach ~34-46s, danach ca. alle 50-64s
@@ -1086,6 +1146,7 @@
           station: stationName,
           lap: this.lap,
           bestScore: this.bestScore,
+          retiree: this.retireeRide,
           isNewRecord: this.isNewRecord
         });
 
@@ -1134,6 +1195,7 @@
       this.endStation.textContent = `${stationName}${lapSuffix}`;
       this.endItems.textContent = String(this.brezels);
       this.endBest.textContent = String(this.bestScore);
+      this.endBestLabel.textContent = this.retireeRide ? "Rentner-Rekord" : "Rekord";
 
       this.hud.classList.add("hidden");
       this.stationBanner.classList.add("hidden");
@@ -1147,6 +1209,7 @@
           station: stationName,
           lap: this.lap,
           bestScore: this.bestScore,
+          retiree: this.retireeRide,
           isNewRecord: this.isNewRecord
         });
       }
@@ -1155,7 +1218,7 @@
     _updateHUD() {
       // Nur anfassen, was sich sichtbar ändert: Jede Zuweisung lässt den Browser die Anzeige neu zeichnen
       const pct = Math.max(0, Math.min(1, this.lapDistance / LAP_DISTANCE));
-      const state = [this.score, this.brezels, this.multiplier, this.lives, this.stationIndex, this.lap, pct.toFixed(3)].join();
+      const state = [this.score, this.brezels, this.multiplier, this.lives, this.rules.lives, this.stationIndex, this.lap, pct.toFixed(3)].join();
       if (state === this.hudState) return;
       this.hudState = state;
       const write = (el, text) => {
@@ -1169,7 +1232,7 @@
       } else {
         this.hudMult.classList.add("hidden");
       }
-      write(this.hudLives, "♦".repeat(this.lives) + "◇".repeat(Math.max(0, 3 - this.lives)));
+      write(this.hudLives, "♦".repeat(this.lives) + "◇".repeat(Math.max(0, this.rules.lives - this.lives)));
       const at = `${(pct * 100).toFixed(1)}%`;
       if (at !== this.hudAt) {
         this.hudAt = at;
@@ -1234,14 +1297,20 @@
 
     /** Fahrtempo in Spiel-Tiefe pro Sekunde: kinderfreundlicher Start, stete Steigerung über alle Runden. */
     _zSpeedAt(difficulty) {
-      return ease(0.435, 1.55, difficulty, 0.75);
+      const at = ([from, to, rate]) => ease(from, to, difficulty, rate);
+      return lerp(at(MODES.normal.speed), at(MODES.retiree.speed), this.retireeMix);
+    }
+
+    /** Wie schlimm die Hindernisse sind. Im Rentner-Modus bleibt es immer beim gemütlichen Anfang. */
+    _getHazard() {
+      return this.rules.steady ? 0 : this._getDifficulty();
     }
 
     _spawnObstacle() {
-      const difficulty = this._getDifficulty();
+      const difficulty = this._getHazard();
       if (this.barrelTimer <= 0 && this._spawnBarrel(difficulty)) return;
       if (difficulty > 1.5 && Math.random() < ease(0, 0.18, difficulty - 1.5, 0.3) && this._spawnWall(difficulty)) return;
-      const count = Math.random() < ease(0.04, 0.66, difficulty, 0.35) ? 2 : 1;
+      const count = !this.rules.steady && Math.random() < ease(0.04, 0.66, difficulty, 0.35) ? 2 : 1;
 
       const reachableOpen = [-1, 0, 1].filter((lane) =>
         this.lastOpenLanes.some((prevOpen) => Math.abs(lane - prevOpen) <= 1)
@@ -1670,9 +1739,10 @@
 
     /** Hindernisse und Brezelreihen, die weit vorne auf die Strecke kommen. */
     _runTrackSpawns(dt, difficulty) {
-      this.barrelTimer -= dt;
-      this.tossTimer -= dt;
-      this.spawnTimer -= dt;
+      const danger = dt * this.rules.danger;
+      this.barrelTimer -= danger;
+      this.tossTimer -= danger;
+      this.spawnTimer -= danger;
       if (this.spawnTimer <= 0) {
         this._spawnObstacle();
         this.spawnTimer = ease(1.7, 0.8, difficulty, 0.55) + Math.random() * 0.34;
@@ -1740,11 +1810,15 @@
 
       // === Playing (Endlos-Runden, Geschwindigkeit steigt sanft & durchgehend ohne Reset!) ===
       const lapProgress = this.lapDistance / LAP_DISTANCE;
-      const difficulty = this._getDifficulty();
-      this.speed = this._speedAt(difficulty);
+      const mix = this.retiree ? 1 : 0;
+      this.retireeMix += Math.max(-dt * 0.5, Math.min(dt * 0.5, mix - this.retireeMix));
+      const pace = this._getDifficulty();
+      const difficulty = this._getHazard();
+      const danger = dt * this.rules.danger;
+      this.speed = this._speedAt(pace);
       this.sound.setTempoFactor(0.96 + Math.min(0.42, difficulty * 0.16));
 
-      const zSpeed = this._zSpeedAt(difficulty);
+      const zSpeed = this._zSpeedAt(pace);
       const gained = zSpeed - this.zSpeed;
       this.zSpeed = zSpeed;
       const stepDist = this.speed * dt;
@@ -1864,21 +1938,23 @@
 
       if (this.goat.invuln > 0) this.goat.invuln = Math.max(0, this.goat.invuln - dt);
       if (this.goat.flash > 0) this.goat.flash = Math.max(0, this.goat.flash - dt);
+      this.goat.sinceJump = this.goat.jumpTimer > 0.08 ? 0 : this.goat.sinceJump + dt;
+      this.goat.sinceDuck = this.goat.duckTimer > 0.05 ? 0 : this.goat.sinceDuck + dt;
       this._updateBump(dt);
 
       // Spawns
       this._runTrackSpawns(dt, difficulty);
 
-      // Strohballen (Kraft-Heilung): anfangs häufig bei Kraft < 3 und mit der Zeit rarer, selten als +50 Bonus bei voller Kraft
+      // Strohballen (Kraft-Heilung): anfangs häufig bei fehlender Kraft und mit der Zeit rarer, selten als +50 Bonus bei voller Kraft
       this.hayTimer -= dt;
       if (this.hayTimer <= 0) {
-        const wanted = this.lives < 3 || Math.random() < 0.28;
+        const wanted = this.lives < this.rules.lives || Math.random() < 0.28;
         if (wanted && !this._spawnHayBale()) this.hayTimer = 0.2;
-        else this.hayTimer = this.lives < 3 ? ease(8, 34, difficulty, 0.25) + Math.random() * 4.0 : 14 + Math.random() * 6;
+        else this.hayTimer = this.lives < this.rules.lives ? ease(8, 34, difficulty, 0.25) + Math.random() * 4.0 : 14 + Math.random() * 6;
       }
 
       // E-Bike-Opa auf den Seitenwegen (nur -1 / +1, nie in der Mitte)
-      this.bikeTimer -= dt;
+      this.bikeTimer -= danger;
       if (this.bikeTimer <= 0) {
         this.bikeTimer = this.spawnBicyclist()
           ? ease(16.5, 7, difficulty, 0.3) + Math.random() * 4.0
@@ -1886,7 +1962,7 @@
       }
 
       // Sturzflug-Rabe auf eine einzelne Spur (Ziege muss sich ducken oder Spur wechseln)
-      this.ravenTimer -= dt;
+      this.ravenTimer -= danger;
       if (this.ravenTimer <= 0) {
         const hasHigh = this.entities.some((e) => e.type === "high_obstacle");
         if (!this.grandma.active && !hasHigh && !this._isGapAt(this._arrivalZ({ kind: "raven", z: RAVEN_Z }), 0.24)) {
@@ -1904,6 +1980,7 @@
 
       // Entities bewegen & Kollision
       const gp = this._project(this.goat.laneX, PLAYER_Z);
+      const { grace } = this.rules;
       for (const e of this.entities) {
         e.z += zSpeed * this._speedFactor(e) * dt;
         if (e.lead) e.z += e.lead * gained; // schneller heißt weiter springen: Der Brezelbogen wächst mit
@@ -1939,10 +2016,13 @@
         const dz = Math.abs(e.z - PLAYER_Z);
         const sameLane = Math.abs(this.goat.laneX - e.lane) < 0.44;
 
-        if (e.type === "high_obstacle" && !e.hit && sameLane && dz < 0.072) {
+        // Im Rentner-Modus zählt ein Treffer erst, wenn das Hindernis wirklich beim Bock ist. Bis dahin rettet ihn auch ein später Hupfer
+        const waits = grace > 0 && e.z < PLAYER_Z;
+        const ducked = this.goat.sinceDuck <= grace;
+        if (e.type === "high_obstacle" && !e.hit && sameLane && dz < 0.072 && (ducked || !waits)) {
           e.hit = true;
           const isRaven = e.kind === "raven";
-          if (this.goat.duckTimer > 0.05) {
+          if (ducked) {
             const pts = (isRaven ? 25 : 20) * this.multiplier;
             this.score += pts;
             this._addComboStep(e.lane === 0 ? 1 : 2);
@@ -1965,7 +2045,7 @@
           if (this.goat.invuln <= 0) {
             this.lives--;
             this._resetCombo();
-            this.goat.invuln = 1.65;
+            this.goat.invuln = this.rules.rest;
             this.goat.flash = 0.35;
             this.bump = 1;
             if (isRaven) this._birdCall(e.bird, false);
@@ -1994,7 +2074,7 @@
               this._addPopup(gp.x, gp.y - 104 * this.world.view.unit, `+${pts}`, "#2f5734");
             }
           } else if (e.kind === "hay") {
-            if (this.lives < 3) {
+            if (this.lives < this.rules.lives) {
               this.lives++;
               this.sound.playHeal();
               const q = COLLECT_QUOTES.hayHeal[Math.floor(Math.random() * COLLECT_QUOTES.hayHeal.length)];
@@ -2022,9 +2102,9 @@
         }
 
         const spec = e.type === "obstacle" ? OBSTACLE_SPECS[e.kind] || { jumpable: true, dzHit: 0.068 } : null;
-        if (e.type === "obstacle" && !e.hit && sameLane && dz < spec.dzHit) {
+        const isJumping = this.goat.sinceJump <= grace;
+        if (e.type === "obstacle" && !e.hit && sameLane && dz < spec.dzHit && ((isJumping && spec.jumpable) || !waits)) {
           e.hit = true;
-          const isJumping = this.goat.jumpTimer > 0.08;
 
           // Nur überspringbare Hindernisse (Fass, Koffer) lassen sich per Sprung überwinden
           if (isJumping && spec.jumpable) {
@@ -2039,7 +2119,7 @@
           if (this.goat.invuln <= 0) {
             this.lives--;
             this._resetCombo();
-            this.goat.invuln = 1.65;
+            this.goat.invuln = this.rules.rest;
             this.goat.flash = 0.35;
             this.bump = 1;
             if (e.kind === "bicyclist") this.sound.playBikeBell();
@@ -2268,7 +2348,7 @@
     _updateGrandma(dt) {
       const gm = this.grandma;
       if (!gm.active) {
-        gm.nextIn -= dt;
+        gm.nextIn -= dt * this.rules.danger;
         if (gm.nextIn <= 0) {
           // Der Wurf folgt 0,85 s später: nur loslegen, wenn dann kein Hindernis gleichzeitig ankommt
           if (!this._tossWithin(gm.dur) && this._isGapAt(WAGON_Z + 0.02 - this.zSpeed * 0.85, 0.22)) this.triggerGrandma();

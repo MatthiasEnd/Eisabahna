@@ -1316,12 +1316,12 @@
         : Math.sin(e.bob) * 5 * s - (34 + airH) * s;
       ctx.translate(0, floatY);
 
-      // Warmer Gold-Schimmer für Brezeln; grüngoldener Heil-Schimmer für Strohballen bei Kraft < 3
+      // Warmer Gold-Schimmer für Brezeln; grüngoldener Heil-Schimmer für Strohballen, wenn Kraft fehlt
       if (dist < 40) {
         const pulse = 0.9 + Math.sin(g.worldTime * 4 + e.bob) * 0.08;
         const r = (isHay ? 70 : 52) * s * pulse;
         let glow;
-        if (isHay && g.lives < 3) {
+        if (isHay && g.lives < g.rules.lives) {
           glow = this._shimmer("heal", [[0, "rgba(218, 255, 182, 0.86)"], [0.5, "rgba(130, 196, 98, 0.44)"], [1, "rgba(130, 196, 98, 0)"]]);
         } else if (isHay) {
           glow = this._shimmer("hay", [[0, "rgba(255, 242, 182, 0.72)"], [0.52, "rgba(218, 188, 92, 0.34)"], [1, "rgba(218, 188, 92, 0)"]]);

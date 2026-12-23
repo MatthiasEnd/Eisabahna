@@ -881,7 +881,19 @@ body {
     width: 250px;
   }
   .settings-list {
-    gap: 5px;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 20px;
+    align-items: end;
+  }
+  .setting-toggle-row {
+    grid-column: 1 / -1;
+    padding-top: 4px;
+  }
+  .setting-toggle-row small {
+    display: none;
+  }
+  #overlay-settings .vintage-slider {
+    min-width: 0;
   }
   #overlay-settings .parchment-card {
     padding-top: 32px;
