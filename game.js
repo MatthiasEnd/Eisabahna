@@ -46,6 +46,7 @@
   const Meckenbeuren = window.EisebahneMeckenbeuren;
   const Biberach = window.EisebahneBiberach;
   const Ulm = window.EisebahneUlm;
+  const Donau = window.EisebahneDonau;
   // Alles, was fest zur Strecke gehört, in der Reihenfolge einer Runde
   const ROUTE = [...STATIONS.map((s, station) => ({ progress: s.progress, station })), ...LANDMARKS].sort((a, b) => a.progress - b.progress);
   /** Fallende oder steigende Kurve von `from` (Anfang) gegen `to`, ohne es je zu erreichen: So wird es immer schwerer. */
@@ -464,6 +465,7 @@
       if (index === 1) {
         // Ulm hat einen großen Bahnhof. Das Münster steht dahinter und wächst während der ganzen Anfahrt.
         world.placeYard({ stop: S, from: S + Ulm.FROM, to: S + Ulm.TO, reach: Ulm.REACH, plots: Ulm.PLOTS, tracks: Ulm.TRACKS.map((t) => ({ ...t, from: S + t.from, to: S + t.to })), parts: Ulm.layout(S) });
+        world.placeSite({ kind: "river", reach: 0, before: 70, after: 130, ...Donau.layout(S) });
         return;
       }
       if (index === 2) this._placeBiberach(S);

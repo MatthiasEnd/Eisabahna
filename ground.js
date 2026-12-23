@@ -1,5 +1,5 @@
 /**
- * Bodenebene für „Auf de schwäbsche Eisebahne“: Wiesen, Felder, Bahndamm, Schwellen & Schienen.
+ * Bodenebene für „Auf de schwäbsche Eisebahne“: Wiesen, Felder, Bahndamm, Schwellen & Schienen, dazu die Donau.
  *
  * Der Shader rechnet jeden Bildpunkt über dieselbe Lochkamera wie world.js in Meter um. Fernes wird über
  * Mipmaps weich, und bei Fahrt mischt sich eine in Fahrtrichtung verwischte Fassung dazu. Beides verhindert
@@ -8,6 +8,7 @@
 (function () {
   const { TIE_M, HAZE, CLEAR_M, GOAT_DIST } = window.EisebahneConfig;
   const { smooth, lerp } = window.EisebahneWorldSpecs;
+  const Donau = window.EisebahneDonau;
 
   // Alle Muster wiederholen sich spätestens nach WRAP_M Metern, damit der Shader mit kleinen Zahlen rechnet
   const WRAP_M = 1152;
@@ -17,6 +18,9 @@
   const ROWS = 80;
   const GRASS_M = 3.6; // Kantenlänge einer Kachel
   const STONES_M = 2.4;
+  const WATER_M = 4.8;
+  const PLANKS_M = 1.92; // acht Bohlen
+  const RIVER_SIGHT_M = 330; // ab hier rechnet der Shader den Fluss mit
   const MAX_TRACKS = 6; // Gleise neben der Strecke
   const BLUR_M = 0.17; // Weg während der „Belichtung“ bei voller Fahrt
 
@@ -30,7 +34,7 @@
   ];
 
   // Reihenfolge der Textureinheiten, Namen wie im Shader (grass → uGrass)
-  const UNITS = ["grass", "stones", "ties", "grassSoft", "stonesSoft", "tiesSoft", "fields"];
+  const UNITS = ["grass", "stones", "ties", "grassSoft", "stonesSoft", "tiesSoft", "fields", "flow"];
 
   const VERTEX = `
     attribute vec3 aRow; // x: -1..1, y: Pixel unter dem Horizont, z: Gleismitte in Pixeln
@@ -60,8 +64,11 @@
     uniform vec2 uSize;
     uniform float uDpr, uFocal, uCamH, uS, uEdge, uGauge, uSleeper, uSpread, uBlur, uTime;
     uniform vec3 uHaze, uSpa, uSite; // uSite: Baufeld von/bis in m vor der Kamera, seitliche Ausdehnung
+    uniform vec4 uRiver;                          // Donau: Ufer von/bis in m vor der Kamera, Tiefe unter den Gleisen, halbe Breite der Brücke (0: kein Fluss)
+    uniform float uPier;                          // halbe Breite des Damms davor
     uniform float uYard;                          // 1: Es gibt gerade Nebengleise
     uniform sampler2D uGrass, uStones, uTies, uGrassSoft, uStonesSoft, uTiesSoft, uFields;
+    uniform sampler2D uFlow;                      // rot: Wasser, grün: Bohlen, blau und Deckkraft: dieselben verwischt
 
     const float PI2 = 6.2831853;
 
@@ -171,6 +178,56 @@
       col = mix(col, sand, path);
       col *= 1.0 - 0.16 * smoothstep(uSleeper, uSleeper + 0.24, arx) * (1.0 - smoothstep(uSleeper + 0.24, uSleeper + 0.62, arx));
       col = mix(col, ballast, bed);
+
+      // Donau: Der Blick geht am Ufer vorbei weiter schräg nach unten, bis er das Wasser oder die Böschung drüben trifft
+      if (uRiver.w > 0.0) {
+        float fall = 1.0 + uRiver.z / uCamH;
+        float bank = smoothstep(1.0, 12.0, ax - uRiver.w);
+        // Die Ufer schwingen leicht, an der Brücke sind sie gerade
+        float swing = bank * (1.1 * sin(X * 0.13 + 1.0) + 0.9 * sin(X * 0.047)) + rough * 2.2 * smoothstep(0.3, 2.0, ax - uRiver.w);
+        // Neben den Türmen liegt eine Bucht, so ist das Wasser schon von weitem zu sehen. Ihr Winkel am Damm ist rund
+        float near = uRiver.x - ${Donau.INLET.toFixed(1)} + swing;
+        float far = uRiver.y + swing * 0.7;
+        float turn = clamp(1.0 - (d - near) / 6.0, 0.0, 1.0);
+        float beside = ax - uPier - 3.5 * turn * turn + rough * 1.6;
+        float inlet = smoothstep(-fx, fx, beside) * smoothstep(near - fs * 0.7, near + fs * 0.7, d);
+        float open = max(inlet, smoothstep(uRiver.x - fs * 0.7, uRiver.x + fs * 0.7, d)) * (1.0 - smoothstep(far - fs * 0.7, far + fs * 0.7, d));
+
+        float dw = d * fall;
+        vec2 w = vec2(X * fall, uS + dw);
+        float fw = fs * fall;
+        vec4 fine = texture2D(uFlow, (w + vec2(uTime * 0.96, 0.0)) / ${WATER_M.toFixed(1)}, bias);
+        vec4 broad = texture2D(uFlow, (w + vec2(uTime * 0.576, 0.0)) / 11.52, bias);
+        float ripple = mix(fine.r, fine.a, uBlur) * 0.55 + mix(broad.r, broad.a, uBlur * 0.5) * 0.45;
+        vec3 water = mix(vec3(0.25, 0.35, 0.35), vec3(0.46, 0.60, 0.59), smoothstep(0.12, 0.52, ripple));
+        water = mix(water, vec3(0.84, 0.87, 0.79), smoothstep(0.5, 0.92, ripple) * 0.85);
+        water = mix(water, vec3(0.72, 0.77, 0.71), 0.42 * smoothstep(12.0, 95.0, dw)); // flach gesehen spiegelt sich der Himmel
+        water = mix(water, vec3(0.33, 0.41, 0.30), 0.5 * smoothstep(far - 13.0, far, dw + (ripple - 0.5) * 9.0)); // und davor das Ufer
+
+        // Böschung drüben: oben Gras, unten Steine, dicht am Wasser nass und dunkel
+        float down = clamp(uCamH * (far / d - 1.0) / uRiver.z, 0.0, 1.0);
+        vec3 riprap = texture2D(uStones, vec2(X * far / d, down * uRiver.z) / 4.2, bias).rgb * vec3(0.80, 0.77, 0.69);
+        vec3 slope = mix(grass * (0.92 - 0.25 * down), riprap, smoothstep(0.38, 0.62, down + rough * 0.7));
+        slope *= 1.0 - 0.45 * smoothstep(0.78, 1.0, down);
+        vec3 river = mix(water, slope, smoothstep(far - fw * 0.6, far + fw * 0.6, dw));
+        // Uferkante diesseits: Erde und Schatten unter dem letzten Gras
+        float brink = max(smoothstep(1.3, 0.0, near - d) * step(0.0, beside + 0.8), smoothstep(-0.8, 0.0, beside) * step(near, d)) * (1.0 - open);
+        col = mix(col, vec3(0.36, 0.35, 0.21), brink * 0.55 * step(d, far) * (1.0 - path));
+        float deck = 1.0 - smoothstep(uRiver.w - fx, uRiver.w + fx, ax);
+        col = mix(col, river, open * (1.0 - deck));
+
+        // Auf der Brücke liegen Bohlen in Fahrtrichtung, zwischen den Schienen sind sie von Öl und Ruß dunkel
+        vec4 plank = texture2D(uFlow, vec2(X, S) / ${PLANKS_M.toFixed(2)}, bias);
+        float wood = mix(plank.g, plank.b, uBlur);
+        float board = floor(X * ${(8 / PLANKS_M).toFixed(4)});
+        vec3 planks = vec3(1.12, 1.0, 0.82) * wood * (0.88 + 0.2 * fract(sin(board * 12.9898) * 437.5));
+        planks *= 1.0 - 0.26 * bed;
+        float on = smoothstep(uRiver.x - 1.2 - fs, uRiver.x - 1.2, d) * (1.0 - smoothstep(uRiver.y + 1.2, uRiver.y + 1.2 + fs, d));
+        col = mix(col, planks, on * deck);
+        // Eisenschwelle, wo Damm und Brücke aneinanderstoßen
+        float joint = min(abs(d - uRiver.x + 1.2), abs(d - uRiver.y - 1.2));
+        col = mix(col, vec3(0.20, 0.20, 0.18), deck * (1.0 - smoothstep(0.10, 0.12 + fs, joint)) * min(1.0, 0.22 / fs));
+      }
 
       // Schwellen liegen als Textur in der Bodenebene
       vec2 tieUv = vec2(rx / (uSleeper * 2.0) + 0.5, -S / ${TIE_M.toFixed(3)});
@@ -289,7 +346,7 @@
       }
       gl.useProgram(prog);
       this.u = {};
-      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze", "uSite", "uSpa", "uYard"]) {
+      for (const name of ["uSize", "uDpr", "uFocal", "uCamH", "uS", "uEdge", "uGauge", "uSleeper", "uSpread", "uBlur", "uTime", "uHaze", "uSite", "uSpa", "uRiver", "uPier", "uYard"]) {
         this.u[name] = gl.getUniformLocation(prog, name);
       }
       UNITS.forEach((key, i) => gl.uniform1i(gl.getUniformLocation(prog, `u${key[0].toUpperCase()}${key.slice(1)}`), i));
@@ -320,12 +377,14 @@
       this.textures.fields = tex;
     }
 
-    _uploadImage(key, source, clampX) {
+    /** source: Zeichenfläche oder, wenn alle vier Kanäle reine Zahlen sind, ein Feld aus size × size Bildpunkten. */
+    _uploadImage(key, source, clampX, size = 0) {
       const gl = this.gl;
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !size);
+      if (size) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, clampX ? gl.CLAMP_TO_EDGE : gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
@@ -346,7 +405,7 @@
         if (key === "fields") continue;
         gl.bindTexture(gl.TEXTURE_2D, tex);
         // Die verwischten Fassungen (…Soft) brauchen keine hohe Schärfe
-        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(this.sharpness, max, key.endsWith("Soft") ? 2 : 16));
+        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(this.sharpness, max, key.endsWith("Soft") ? 2 : key === "flow" ? 4 : 16));
       }
     }
 
@@ -399,6 +458,28 @@
       return out;
     }
 
+    /** Wasser (oben) und Bohlen samt ihren verwischten Fassungen (rechts) in den vier Kanälen einer Textur. Alles ist grau, die Farbe mischt der Shader. */
+    _flowTile(img) {
+      const size = 512;
+      const wide = size * 2;
+      const c = document.createElement("canvas");
+      c.width = c.height = wide;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, wide, wide);
+      const sheet = ctx.getImageData(0, 0, wide, wide).data;
+      const data = new Uint8Array(size * size * 4);
+      const [right, below] = [size * 4, size * wide * 4];
+      for (let y = 0, o = 0; y < size; y++) {
+        for (let i = y * wide * 4, end = i + right; i < end; i += 4, o += 4) {
+          data[o] = sheet[i];
+          data[o + 1] = sheet[i + below];
+          data[o + 2] = sheet[i + below + right];
+          data[o + 3] = sheet[i + right];
+        }
+      }
+      return [data, size];
+    }
+
     _ensureTextures(images) {
       try {
         for (const [key, meters] of [["grass", GRASS_M], ["stones", STONES_M]]) {
@@ -413,6 +494,10 @@
           const tile = this._tieTile(images.sleeper);
           this._uploadImage("ties", tile, true);
           this._uploadImage("tiesSoft", this._smear(tile, BLUR_M / TIE_M), true);
+        }
+        if (!this.textures.flow && images.donauFluss) {
+          const [data, size] = this._flowTile(images.donauFluss);
+          this._uploadImage("flow", data, false, size);
         }
       } catch {
         // Nur möglich, wenn der Browser die Bilder sperrt → vereinfachter 2D-Boden
@@ -500,10 +585,14 @@
       for (const [uniform, area] of [[u.uSite, world.site], [u.uSpa, world.spa]]) {
         gl.uniform3f(uniform, area ? area.from - cam : -999, area ? area.to - cam : -900, area ? area.reach : 1);
       }
+      const { river } = world;
+      const flows = river && this.textures.flow && river.from - cam < RIVER_SIGHT_M && river.to > cam;
+      gl.uniform4f(u.uRiver, flows ? river.from - cam : -999, flows ? river.to - cam : -900, Donau.DROP, flows ? Donau.deck(v) : 0);
+      gl.uniform1f(u.uPier, Donau.pier(v));
       gl.uniform1f(u.uYard, tracks.length ? 1 : 0);
       UNITS.forEach((key, i) => {
         gl.activeTexture(gl.TEXTURE0 + i);
-        gl.bindTexture(gl.TEXTURE_2D, this.textures[key]);
+        gl.bindTexture(gl.TEXTURE_2D, this.textures[key] || null);
       });
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, (ROWS + 1) * 2);
       return true;
@@ -538,6 +627,81 @@
       ctx.globalAlpha = 1;
     }
 
+    /** Donau für den 2D-Ersatz: Böschung und Wasser über die ganze Bildbreite, davor die Bucht neben dem Damm. */
+    _river2D(ctx, world, edges) {
+      const v = world.view;
+      const { river } = world;
+      const cam = world.S - GOAT_DIST;
+      if (!river || river.from - cam > RIVER_SIGHT_M || river.to - cam < 1.4) return;
+      const yAt = (d, drop = 0) => v.horizonY + ((v.camH + drop) * v.focal) / d;
+      const far = river.to - cam;
+      const top = yAt(far);
+      const shore = yAt(far, Donau.DROP);
+      const pier = Donau.pier(v);
+      const near = Math.max(1.2, river.from - Donau.INLET - cam);
+      const end = Math.max(1.2, river.from - cam);
+      const [l0, r0] = edges(pier, (v.focal * v.camH) / near, near);
+      const [l1, r1] = edges(pier, (v.focal * v.camH) / end, end);
+      const bottom = Math.min(v.h, yAt(near));
+      ctx.save();
+      ctx.beginPath();
+      [[0, top], [v.w, top], [v.w, yAt(near)], [Math.max(r0, r1), yAt(near)], [r1, yAt(end)], [l1, yAt(end)], [Math.min(l0, l1), yAt(near)], [0, yAt(near)]].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.clip();
+      ctx.fillStyle = "#7d8259";
+      ctx.fillRect(0, top, v.w, shore - top);
+      const water = ctx.createLinearGradient(0, shore, 0, Math.max(shore + 1, v.h));
+      water.addColorStop(0, "#5f7568");
+      water.addColorStop(0.06, "#a3b5a8");
+      water.addColorStop(1, "#6f9190");
+      ctx.fillStyle = water;
+      ctx.fillRect(0, shore, v.w, Math.max(0, bottom - shore));
+      // Wellenkämme liegen fest auf dem Fluss und kommen mit ihm näher
+      ctx.fillStyle = "rgba(222, 228, 206, 0.4)";
+      for (let i = 0; i < 36; i++) {
+        const d = far - 1.5 - i * 2.3;
+        if (d < 3 || yAt(d, Donau.DROP) > bottom) break;
+        for (let k = 0; k < 7; k++) {
+          const x = ((Math.sin(i * 12.99 + k * 78.23) * 43758.5) % 1) * 46 - world.camX;
+          ctx.fillRect(v.cx + (x * v.focal) / d, yAt(d, Donau.DROP), ((1.4 + ((i + k) % 3)) * v.focal) / d, Math.max(0.8, (0.05 * v.focal) / d));
+        }
+      }
+      ctx.restore();
+    }
+
+    /** Bohlenbelag der Brücke für den 2D-Ersatz. */
+    _deck2D(ctx, world, edges) {
+      const v = world.view;
+      const { river } = world;
+      const cam = world.S - GOAT_DIST;
+      if (!river || river.from - cam > RIVER_SIGHT_M) return;
+      const near = Math.max(1.2, river.from - 1.2 - cam);
+      const far = river.to + 1.2 - cam;
+      if (far <= near) return;
+      const strip = (a, b, color) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        const back = [];
+        for (let i = 0; i <= 20; i++) {
+          const d = 1 / lerp(1 / far, 1 / near, i / 20);
+          const y = (v.focal * v.camH) / d;
+          const mid = edges(0, y, d)[0];
+          const px = v.focal / d;
+          if (i === 0) ctx.moveTo(mid + a * px, v.horizonY + y);
+          else ctx.lineTo(mid + a * px, v.horizonY + y);
+          back.push([mid + b * px, v.horizonY + y]);
+        }
+        for (const [x, y] of back.reverse()) ctx.lineTo(x, y);
+        ctx.closePath();
+        ctx.fill();
+      };
+      const half = Donau.deck(v);
+      strip(-half, half, "#978670");
+      strip(-v.sleeperM - 0.2, v.sleeperM + 0.2, "#75675a");
+      const wide = PLANKS_M / 4;
+      for (let x = Math.ceil(-half / wide) * wide; x < half; x += wide) strip(x - 0.012, x + 0.012, "rgba(52, 40, 28, 0.7)");
+    }
+
     /** Ersatz ohne WebGL: dieselbe Perspektive aus Farbflächen, Schwellenbildern und Schienenlinien. */
     draw2D(ctx, world, images, bank, quality) {
       const v = world.view;
@@ -559,6 +723,7 @@
       };
       this._area2D(ctx, world, edges, world.site, "#a58a66", world.site?.reach);
       this._area2D(ctx, world, edges, world.spa, "#84985a", world.spa?.reach);
+      this._river2D(ctx, world, edges);
       // Weg und Schotterbett: mehrere Lagen übereinander ergeben weiche Ränder
       const bands = [];
       for (const [half, color] of [[v.edgeM, "#b9a985"], [v.sleeperM + 0.25, "#94866a"]]) {
@@ -581,6 +746,8 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+
+      this._deck2D(ctx, world, edges);
 
       // Nebengleise zuerst, das eigene Gleis liegt obenauf
       const lines = [...world.tracks.filter((t) => t.to > cam && t.from < cam + 150), null];

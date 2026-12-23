@@ -24,6 +24,7 @@ BUNDLES = {
             "assets/web/grass.webp",
             "assets/web/stones.webp",
             "assets/web/sleeper.webp",
+            "assets/web/donau/fluss.webp",
         ],
     ),
 }
