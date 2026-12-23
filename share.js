@@ -239,7 +239,7 @@
     const tiles = [
       { label: "BREZELN", value: formatNumber(stats.brezels), icon: brezelImg },
       { label: stationSub.toUpperCase(), value: stationText, icon: null },
-      { label: "REKORD", value: formatNumber(stats.bestScore), icon: null }
+      { label: stats.retiree ? "RENTNER-REKORD" : "REKORD", value: formatNumber(stats.bestScore), icon: null }
     ];
 
     tiles.forEach((tile, idx) => {
@@ -330,7 +330,7 @@
   let preparedPromise = null;
 
   function statsKey(stats) {
-    return `${stats.score}|${stats.brezels}|${stats.station}|${stats.lap}|${stats.bestScore}|${stats.isNewRecord ? 1 : 0}`;
+    return `${stats.score}|${stats.brezels}|${stats.station}|${stats.lap}|${stats.bestScore}|${stats.isNewRecord ? 1 : 0}|${stats.retiree ? 1 : 0}`;
   }
 
   function preload() {
@@ -357,7 +357,7 @@
   async function shareResult(stats) {
     const shareUrl = getShareUrl();
     const lapText = stats.lap > 1 ? ` (Runde ${stats.lap})` : "";
-    const text = `Guck a’mol do na! I han ${formatNumber(stats.score)} Punkte ond ${formatNumber(stats.brezels)} Brezeln bis ${stats.station}${lapText} auf de schwäbsche Eisebahne gschafft! 🐐🚂 ${shareUrl}`;
+    const text = `Guck a’mol do na! I han ${formatNumber(stats.score)} Punkte ond ${formatNumber(stats.brezels)} Brezeln bis ${stats.station}${lapText} auf de schwäbsche Eisebahne${stats.retiree ? " em Rentner-Modus" : ""} gschafft! 🐐🚂 ${shareUrl}`;
 
     const ready = await prepare(stats);
     if (!ready || !ready.blob || !ready.file) return { status: "error" };

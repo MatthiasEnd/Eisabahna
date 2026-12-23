@@ -11,6 +11,7 @@ Du spielst **’s Böckle**, das mit seinem roten Lederhalsband hinten an der sc
 - **5 Stationen im Endlos-Modus:** *Stuegert → Ulm → Biberach → Durlesbach → Meckebeure*, wie auf der echten Strecke (läuft in Runden weiter, solange die Kraft reicht)
 - **Ausweichen, Springen & Ducken:** Prellböcke auf den Seitenspuren, liegende Holzfässer, Fässer, die das Bäurle aus dem letzten Waggon aufs Gleis wirft, das große, hochkant stehende Fass in der Mitte (zu hoch zum Springen), Reisekoffer, E-Bike-Opa auf den Seitenwegen und die wütende Oma mit fliegendem Nudelholz
 - **Sammeln (Subway-Surfers-Stil):** *Brezel*-Reihen, Diagonalen & Sprung-Bögen, die bei jedem Tempo genau der Flugbahn des Böckles folgen (inkl. ansteigender Tonleiter & Kombo-Multiplikator `×1`–`×8`) sowie *Fuader*-Strohballen für `+1 Kraft` (Heilung)
+- **Rentner-Modus:** Unter *Einschdellunga* lässt sich eine viel leichtere Fahrt einschalten, auch mitten in der Pause. Der Zug fährt gemütlich, es kommen nur halb so viele Hindernisse und nie zwei nebeneinander auf einmal, es gibt fünf statt drei Kraft, und ein etwas zu früher oder zu später Sprung zählt trotzdem. Solche Fahrten haben ihren eigenen Rekord. Die Werte stehen als `MODES` in [config.js](config.js)
 - **Details:** Der *Bäurle* schaut bei jedem Zugpfiff wippend aus dem Waggonfenster und pafft Dampfwölkchen aus seiner Pfeife
 - **Finale:** *„Findt er nor no Kopf ond Soil an dem hendre Wagetoil!“*
 
