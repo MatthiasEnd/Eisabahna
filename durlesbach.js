@@ -1,15 +1,13 @@
 /**
  * Durlesbach: der kleine Bahnhof links am Gleis und das Kloster Reute, das in der Ferne auf seinem Hügel liegt.
  *
- * Der Bahnhof ist ein räumlicher Bau aus einzelnen Wänden und Dachflächen (props.js). Das Kloster besteht aus fünf
- * Gebäudegruppen in verschiedener Entfernung, die sich beim Vorbeifahren gegeneinander verschieben. Bilder und Maße:
- * scripts/build_durlesbach.py.
+ * Der Bahnhof ist ein räumlicher Bau aus einzelnen Wänden und Dachflächen (props.js). Das Kloster ist ein
+ * einziges Bild, davor stehen Bäume. Bilder und Maße: scripts/build_durlesbach.py und scripts/build_reute.py.
  */
 (function () {
   const { SPECS, lerp, clamp } = window.EisebahneWorldSpecs;
   const Props = window.EisebahneProps;
   const { KINDS, box, sheet, ramp, sprite, stick, make } = Props;
-  const DATA = window.EisebahneReuteParts;
 
   // Im offenen Tal steht keine Straßenbrücke vor dem Kloster (Meter um den Haltepunkt)
   const FROM = -110;
@@ -58,20 +56,19 @@
   };
 
   // --- Kloster Reute --------------------------------------------------------------------------------
-  for (const [kind, p] of Object.entries(DATA)) SPECS[kind] = { ax: 0.5, sway: 0, shadow: 0, wide: true, ...p, img: kind, src: null, w: (p.px[0] / p.px[1]) * p.h };
-  SPECS.reuteHill = { ax: 0.5, sway: 0, shadow: 0, wide: true, img: "reuteHill", src: null, h: 11, w: (3200 / 140) * 11 };
-  SPECS.reuteChapel.smoke = { at: [0.547, 0.545], size: 0.022, alpha: 0.6 }; // Kamin des weißen Pfarrhauses
+  const far = (img, w, h) => ({ ax: 0.5, sway: 0, shadow: 0, wide: true, img, src: null, w, h });
+  SPECS.reute = far("reute", (2012 / 496) * 41.33, 41.33);
+  // Der Hügel ist überall höher als der Fuß der Häuser davor, sonst schwebten sie
+  SPECS.reuteHill = far("reuteHill", 290, 21);
 
   const REUTE_AT = 190; // Meter hinter dem Haltepunkt
   const EDGE = 46; // gleisnaher Rand der Anlage in Metern
-  const SEEN_FROM = 250; // aus dieser Entfernung stehen die Gruppen genau wie in der Zeichnung zueinander
-  // Gruppe und ihre Tiefe hinter der vordersten
-  const GROUPS = [["reuteChurch", 14], ["reuteConvent", 11], ["reuteHospital", 3], ["reuteChapel", 0], ["reuteFarm", -2]];
+  const SEEN_FROM = 250; // aus dieser Entfernung stehen die Bäume genau an ihrem Platz vor den Häusern
   // Bäume am Hang: Art, Meter vom gleisnahen Rand, Höhe am Hang, Tiefe, Größe
   const TREES = [
     ["treeOak", 3, 2.4, -3, 1.1], ["treeApple", 12, 1.9, -5, 1], ["treeBirch", 22, 1.0, -7, 0.9], ["treeOak", 53, 1.6, -4, 0.95], ["treeApple", 60, 0.6, -8, 1.1],
     ["treeApple", 68, 0.9, -7, 0.9], ["treeBirch", 86, 0.5, -8, 0.8], ["treeApple", 104, 0.4, -9, 1], ["treeOak", 128, 0.6, -7, 1.05], ["treeApple", 142, 0, -9, 1.1],
-    ["treeOak", 167, 1.2, 0, 1.2], ["pine", 173, 1.4, 4, 1.1], ["treeOak", -6, 2.4, 8, 1.15], ["pine", -11, 1.8, 10, 1]
+    ["treeOak", 167, 1.2, -1, 1.2], ["pine", 173, 1.4, -1, 1.1], ["treeOak", -6, 4.2, -1, 1.15], ["pine", -11, 3.2, -1, 1]
   ];
 
   function monastery(S, view) {
@@ -82,8 +79,9 @@
       return { kind, side: -1, S: S + depth, x: (edge + x * k) * grow, y: y * k * grow, size: size * k * grow, flip: 1, far: 690, haze: 0.5, phase: i * 1.3 };
     };
     return [
-      put("reuteHill", 80, -0.4, 24, 1, 0),
-      ...GROUPS.map(([kind, depth], i) => put(kind, DATA[kind].x, DATA[kind].y, depth, 1, i)),
+      // Fast gleich weit weg: Läge der Hügel weiter hinten, sänke er beim Näherkommen unter den Häusern weg
+      put("reuteHill", 75, -0.4, 0.5, 1, 0),
+      put("reute", 83.57, -0.13, 0, 1, 0),
       ...TREES.map(([kind, x, y, depth, size], i) => put(kind, x, y, depth, size, i))
     ];
   }

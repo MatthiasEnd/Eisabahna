@@ -211,11 +211,7 @@
       dbChimney: "assets/web/durlesbach/chimney.webp",
       dbShed: "assets/web/durlesbach/shed_side.webp",
       reuteHill: "assets/web/durlesbach/reute_hill.webp",
-      reuteFarm: "assets/web/durlesbach/reute_farm.webp",
-      reuteHospital: "assets/web/durlesbach/reute_hospital.webp",
-      reuteChapel: "assets/web/durlesbach/reute_chapel.webp",
-      reuteChurch: "assets/web/durlesbach/reute_church.webp",
-      reuteConvent: "assets/web/durlesbach/reute_convent.webp",
+      reute: "assets/web/durlesbach/reute.webp",
       mbAnnexGable: "assets/web/meckenbeuren/annex_gable.webp",
       mbAnnexHip: "assets/web/meckenbeuren/annex_hip.webp",
       mbAnnexRoof: "assets/web/meckenbeuren/annex_roof.webp",
@@ -282,7 +278,19 @@
       ravenSide0: "assets/web/raven/raven_side_0.webp",
       ravenSide1: "assets/web/raven/raven_side_1.webp",
       ravenSide2: "assets/web/raven/raven_side_2.webp",
-      ravenSide3: "assets/web/raven/raven_side_3.webp"
+      ravenSide3: "assets/web/raven/raven_side_3.webp",
+      pigeon0: "assets/web/pigeon/pigeon_0.webp",
+      pigeon1: "assets/web/pigeon/pigeon_1.webp",
+      pigeon2: "assets/web/pigeon/pigeon_2.webp",
+      pigeon3: "assets/web/pigeon/pigeon_3.webp",
+      pigeonAttack0: "assets/web/pigeon/pigeon_attack_0.webp",
+      pigeonAttack1: "assets/web/pigeon/pigeon_attack_1.webp",
+      pigeonAttack2: "assets/web/pigeon/pigeon_attack_2.webp",
+      pigeonAttack3: "assets/web/pigeon/pigeon_attack_3.webp",
+      pigeonSide0: "assets/web/pigeon/pigeon_side_0.webp",
+      pigeonSide1: "assets/web/pigeon/pigeon_side_1.webp",
+      pigeonSide2: "assets/web/pigeon/pigeon_side_2.webp",
+      pigeonSide3: "assets/web/pigeon/pigeon_side_3.webp"
     },
 
     // Geladen wird in dieser Reihenfolge (loader.js). Erst wenn alles aus START_ASSETS da ist, geht die Fahrt los.
@@ -292,7 +300,8 @@
       "wagonSide", "wagonRoof", "farmer", "sleeper", "grass", "stones", "donauFluss", "brezel", "hay", "buffer_stop", "cask", "suitcase",
       "bicyclistBody", "bicyclistLegL", "bicyclistLegR", "grandma", "grandma2", "rollingPin", "raven0", "raven1",
       "raven2", "raven3", "ravenAttack0", "ravenAttack1", "ravenAttack2", "ravenAttack3", "ravenSide0", "ravenSide1",
-      "ravenSide2", "ravenSide3", "smoke", "smoke2",
+      "ravenSide2", "ravenSide3", "pigeon0", "pigeon1", "pigeon2", "pigeon3", "pigeonAttack0", "pigeonAttack1",
+      "pigeonAttack2", "pigeonAttack3", "pigeonSide0", "pigeonSide1", "pigeonSide2", "pigeonSide3", "smoke", "smoke2",
       // Schtuegert und die Landschaft der ersten Kilometer
       "sky", "hillsFar", "stationSign", "pole", "siteGravel", "hbfHall", "hbfHallSide", "hbfCorner", "hbfCornerSide",
       "hbfWing", "hbfWingSide", "hbfTower", "hbfTowerSide", "hbfLinkSide", "hbfEnd", "hbfEndSide", "hbfNorth",
@@ -358,7 +367,14 @@
     HIT_QUOTES: ["Määh!", "Autsch!", "Uff!", "Heilandzack!", "Hoppala!"],
     GRANDMA_QUOTES: ["Du Lomp!", "Wart no!", "Sapperlot!", "Saga mol!"],
     ROLLING_PIN_HIT_QUOTES: ["Duck di!", "Aua! Nudelholz!", "Heida Bimbam!"],
-    RAVEN_HIT_QUOTES: ["Krah! Duck di!", "Frecher Rab!", "Au! Mei Kopf!"],
+    // Vögel am Himmel und im Sturzflug. feathers: Farben der Federn, die beim Ducken fliegen, flap: Tempo der Flügel
+    BIRDS: {
+      raven: { quotes: ["Krah! Duck di!", "Frecher Rab!", "Au! Mei Kopf!"], feathers: ["#231e1b", "#4b4034"], size: 1, flap: 1, pair: 0.45, wingmen: 1, most: 5 },
+      pigeon: { quotes: ["Gurr! Duck di!", "Freche Daub!", "Gurr! Mei Brezel!"], feathers: ["#6f7883", "#d5d8da"], size: 0.88, flap: 1.35, pair: 0.8, wingmen: 3, most: 7 }
+    },
+    // Hier fliegen Tauben statt Raben: Teil der Runde von, bis. Stuttgart liegt über dem Rundenwechsel. Es beginnt
+    // schon vor der Stadt, denn die Vögel wechseln erst, wenn die alten aus dem Bild geflogen sind
+    PIGEON_TOWNS: [[0.95, 1.065], [0.135, 0.25], [0.335, 0.425]],
     BICYCLIST_HIT_QUOTES: ["Klingeling!", "Aufbasse!", "E-Bike Opa!"],
     COLLECT_QUOTES: {
       hayHeal: ["+1 Kraft!", "Frisch Fuader!"],
