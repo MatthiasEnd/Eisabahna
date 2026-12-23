@@ -36,6 +36,7 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Zug ([train.js](train.js)):** Vor dem letzten Waggon fahren vier weitere und eine Dampflok. In den Kurven sieht man ihre Seite mit Dach, Fenstern und Rädern, der Rauch kommt aus dem Schornstein der Lok
 - **Hauptbahnhof Ulm ([station.js](station.js)):** Vor dem Bahnhof ragt das Stellwerk „UHF“ aus dem Nebel. Es folgen das Empfangsgebäude aus Sandstein, drei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster, das auf einem gepflasterten Platz mit einer Zeile alter Giebelhäuser steht
 - **Donau und Ulmer Schachtel ([donau.js](donau.js)):** Hinter der Altstadt und dem Metzgerturm fährt der Zug zwischen steinernen Türmen auf eine eiserne Fachwerkbrücke. Unter ihr treiben zwei Ulmer Schachteln und ein paar Schwäne flussabwärts. Wasser, Böschung und Bohlen malt der Boden-Shader in [ground.js](ground.js), die Brücke besteht aus räumlichen Körpern
+- **Raben und Tauben:** Über der Alb kreisen Raben, in *Stuegert*, *Ulm* und *Biberach* fliegen stattdessen kleine Schwärme von Stadttauben (`PIGEON_TOWNS` in [config.js](config.js)). Ab und zu löst sich ein Vogel und stürzt auf das Böckle herab. Die Tauben gurren dabei
 - **Nebengleise:** In *Stuegert* und *Ulm* werden aus den Seitenwegen Gleise, daneben liegen weitere mit abgestellten Wagen. Alle zweigen über Weichen ab. Die Gleispläne stehen als `TRACKS` in [station.js](station.js) und `tracks` in [site.js](site.js), gezeichnet werden sie in [ground.js](ground.js)
 - **Bahnhof Biberach ([biberach.js](biberach.js)):** Das große mintgrüne Empfangsgebäude mit seinen roten Läden, dem Walmdach und dem langen Vordach auf gusseisernen Säulen steht rechts am Gleis
 - **Biberach und das Jordanbad ([spa.js](spa.js)):** Links gegenüber ragt die Stadtpfarrkirche St. Martin auf. Gut zehn Sekunden später fährt der Zug mitten durch die Saunalandschaft des Jordanbads, mit Saunahäusern, dampfenden Becken, Badegästen, die sich unterhalten, umschauen und nicken, und einem Bademeister, der sein Handtuch schwingt
@@ -119,10 +120,11 @@ Die Donau hinter Ulm bereitet `scripts/build_donau.py` auf: Wasser und Bohlen au
 python3 scripts/build_donau.py
 ```
 
-Wände und Dächer des Bahnhofs Durlesbach und die Gebäudegruppen des Klosters Reute entstehen mit `scripts/build_durlesbach.py` aus `durlesbach_station.png` und `durlesbach_church.png`. Die Maße des Klosters landen in `durlesbach-parts.js`:
+Wände und Dächer des Bahnhofs Durlesbach und der Hügel des Klosters Reute entstehen mit `scripts/build_durlesbach.py` aus `durlesbach_station.png`, das Kloster selbst mit `scripts/build_reute.py` aus `durlesbach_church.png`:
 
 ```bash
 python3 scripts/build_durlesbach.py
+python3 scripts/build_reute.py
 ```
 
 Wände, Dächer und Bahnhofsuhr von Meckenbeuren kommen mit `scripts/build_meckenbeuren.py` aus `meckenbeuren_station.png` und `meckenbeuren_station_2.png`. Alpen, Wasser, Friedrichshafen, Lädine und Raddampfer des Bodensees setzt `scripts/build_bodensee.py` aus `bodensee_alps.png`, `bodensee_lakeside.png`, `bodensee_water.jpeg`, `bodensee_sail_boat.png` und `bodensee_big_boat.png` zum Panorama zusammen:
@@ -136,6 +138,12 @@ Die Animation der Schafe rechnet `scripts/build_sheep.py` aus den fünf Zeichnun
 
 ```bash
 python3 scripts/build_sheep.py
+```
+
+Die Stadttauben stellt `scripts/build_pigeon.py` aus `taube_vorne.jpeg`, `taube_angriff.jpeg` und `taube_seite.jpeg` (in `assets/sprites/pigeon/`) frei. Von den vier Flügelstellungen der Vorderansicht ist nur die erste gezeichnet, die anderen rechnet das Skript:
+
+```bash
+python3 scripts/build_pigeon.py
 ```
 
 Die Flächen der räumlichen Körper, der Ulmer Bahnhof und die Alb kommen ohne Vorlagen aus. Sie werden mit dem kleinen Zeichenkasten `scripts/ink.py` gezeichnet oder aus vorhandenen Bildern zusammengesetzt:
@@ -170,7 +178,6 @@ python3 scripts/build_train.py
 ├── spa-parts.js     # Maße von Kirche, Saunahäusern & Badegästen (erzeugt)
 ├── spa.js           # Jordanbad: Aufstellplan, wedelnder Bademeister & Dampf
 ├── biberach.js      # Bahnhof Biberach
-├── durlesbach-parts.js # Maße der Klostergebäude (erzeugt)
 ├── durlesbach.js    # Bahnhof Durlesbach & Kloster Reute auf seinem Hügel
 ├── meckenbeuren.js  # Bahnhof Meckenbeuren & Bahnsteigdach
 ├── bodensee.js      # Bodensee & Alpen in der Ferne

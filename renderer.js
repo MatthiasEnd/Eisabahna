@@ -5,7 +5,7 @@
  * Kulissen, Hindernisse, Zug und Ziege streng nach Entfernung sortiert. Positionen kommen immer aus world.js.
  */
 (function () {
-  const { ASSET_MANIFEST, PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE, TOSS_WINDUP, TOSS_FOLLOW } = window.EisebahneConfig;
+  const { ASSET_MANIFEST, BIRDS, PLAYER_Z, WAGON_Z, GOAT_DIST, HAZE, LAP_DISTANCE, TOSS_WINDUP, TOSS_FOLLOW } = window.EisebahneConfig;
 
   // cask.webp in Objekt-Einheiten: Bildhöhe, sichtbare Länge und halbe Dicke des Fasses
   const CASK_IMG_H = 162;
@@ -21,7 +21,7 @@
   const Sheep = window.EisebahneSheep;
 
   // Bilder, die nicht zur Landschaft gehören und jederzeit auftauchen können: Sie sind immer entpackt
-  const CAST = Object.keys(ASSET_MANIFEST).filter((key) => /^(goat|raven|grandma|farmer|rollingPin|bicyclist|brezel|hay$|cask|suitcase|buffer_stop|smoke|cloud)/.test(key));
+  const CAST = Object.keys(ASSET_MANIFEST).filter((key) => /^(goat|raven|pigeon|grandma|farmer|rollingPin|bicyclist|brezel|hay$|cask|suitcase|buffer_stop|smoke|cloud)/.test(key));
   const HAZE_RGB = HAZE.join(", ");
   const SIGN_KEY = (name) => `sign:${name}`;
   const BRIDGE_SHADOW_M = 5;
@@ -427,12 +427,12 @@
       const sorted = [...g.skyRavens].sort((a, b) => a.depth - b.depth);
       for (const r of sorted) {
         const frameIdx = r.state === "glide" ? r.glideFrame : Math.floor(r.flapPhase) % 4;
-        const key = g.images[`ravenSide${frameIdx}`] ? `ravenSide${frameIdx}` : "ravenSide0";
+        const key = `${r.bird}Side${frameIdx}`;
         const src = g.images[key];
         if (!src) continue;
 
         const { x, y, scale, baseW } = this._skyRavenPose(r.xNorm, r.yNorm, r.yOffset, r.depth);
-        const dw = baseW * scale;
+        const dw = baseW * scale * BIRDS[r.bird].size;
         const dh = (src.height / src.width) * dw;
         ctx.save();
         // Atmosphärische Tiefe: ferne Raben weicher & blasser im Himmelsdunst, nahe Raben knackig dunkel
@@ -1389,15 +1389,15 @@
 
       // Kino-Übergang:
       // 1) flightU < 0.10: Seitenansicht dreht ein (ravenSide)
-      // 2) flightU < 0.20: ruhige Frontalansicht fixiert die Ziege (raven0..3)
+      // 2) flightU < 0.20: ruhige Frontalansicht fixiert die Ziege (raven0..3 oder pigeon0..3)
       // 3) flightU >= 0.20: frecher Sturzflug mit Zwinker-/Schreigesicht (ravenAttack0..3)
       ctx.translate(curX, curY);
       if (clampedU > 0.22) this._speedLines(ctx, s, [-46, 0, 46], -24, -58, 0.28 * clampedU);
 
       const frameIdx = Math.floor(e.flapPhase) % 4;
-      const startBaseW = start.baseW * start.scale;
-      const pose = clampedU < 0.1 ? "ravenSide" : clampedU < 0.2 ? "raven" : "ravenAttack";
-      const key = g.images[pose + frameIdx] ? pose + frameIdx : "raven0";
+      const startBaseW = start.baseW * start.scale * BIRDS[e.bird].size;
+      const pose = e.bird + (clampedU < 0.1 ? "Side" : clampedU < 0.2 ? "" : "Attack");
+      const key = pose + frameIdx;
       const img = g.images[key];
       if (!img) return;
       // Flügelspannweite am Ende = ca. 80% EINER Spurbreite, damit der Rabe nur eine der drei Bahnen abdeckt
@@ -1407,7 +1407,7 @@
       const dh = (img.height / img.width) * dw;
       const bank = (p.x - start.x) * (1 - laneBlend) * 0.00055 + Math.sin(e.flapPhase * 1.6) * 0.04;
       ctx.rotate(clamp(bank, -0.24, 0.24));
-      if (pose === "ravenSide" && e.startDir < 0) ctx.scale(-1, 1);
+      if (clampedU < 0.1 && e.startDir < 0) ctx.scale(-1, 1);
       ctx.drawImage(this.bank.get(key, null, dh * g.dpr, 0), -dw * 0.5, -dh * 0.5, dw, dh);
     }
 

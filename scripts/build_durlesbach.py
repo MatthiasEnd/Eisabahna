@@ -1,32 +1,25 @@
-"""Bereitet Durlesbach auf: den kleinen Bahnhof und das Kloster Reute auf seinem Hügel (assets/web/durlesbach/).
+"""Bereitet Durlesbach auf: den kleinen Bahnhof und den Hügel des Klosters Reute (assets/web/durlesbach/).
 
 Der Bahnhof ist in der Vorlage schräg von der Ecke gezeichnet. Jede Wand und jede Dachfläche wird einzeln gerade
-gerechnet, durlesbach.js setzt daraus einen räumlichen Bau zusammen. Das Kloster wird in fünf Gruppen zerlegt, die
-hintereinander stehen und sich beim Vorbeifahren gegeneinander verschieben. Was dabei hinter einer vorderen Gruppe
-hervorkommt, wird aus dem benachbarten Mauerwerk ergänzt. Maße landen in durlesbach-parts.js.
+gerechnet, durlesbach.js setzt daraus einen räumlichen Bau zusammen. Die Klostergebäude macht build_reute.py.
 
-Vorlagen (nicht im Repository, siehe .gitignore) in assets/sprites/background/: durlesbach_station.png und
-durlesbach_church.png
+Vorlagen (nicht im Repository, siehe .gitignore) in assets/sprites/background/: durlesbach_station.png
 
 Aufruf: python3 scripts/build_durlesbach.py   (benötigt Pillow und NumPy)
 Wer Maße des Bahnhofs in Metern ändert, muss sie in durlesbach.js nachziehen.
 """
-import json
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 import build_scenery
-from build_site import cut, plant
 from ink import Sheet
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "sprites" / "background"
 OUT = ROOT / "assets" / "web" / "durlesbach"
-DATA = ROOT / "durlesbach-parts.js"
 PPM = 76  # Pixel pro Meter der Bahnhofswände
-PARTS = {}
 
 
 def store(name, im, quality=85):
@@ -201,51 +194,6 @@ def station():
 
 
 # --- Kloster Reute ------------------------------------------------------------------------------------
-METRE = 15  # Bildpunkte der Vorlage pro Meter, damit misst der Kirchturm gut 30 m
-SHRINK = 0.8
-LEVEL = 1040  # Bildzeile auf Höhe des Hügelfußes der vorderen Häuser
-RIGHT = 2552  # rechter Rand der Anlage, zeigt zum Gleis
-k = lambda *pts: [(1200 + x, 420 + y) for x, y in pts]  # Ausschnitt rechts
-l = lambda *pts: [(x, 500 + y) for x, y in pts]  # Ausschnitt links
-
-FARM = l((30, 325), (170, 328), (466, 334), (553, 402), (577, 456), (569, 464), (569, 575), (30, 575))
-HOSPITAL_TOP = [*l((540, 310), (569, 243), (800, 240), (940, 241), (956, 229)), *k((130, 311), (328, 311), (328, 304), (342, 304), (342, 311), (379, 311), (402, 354))]
-CHAPEL = k((488, 409), (552, 318), (534, 322), (534, 283), (548, 279), (563, 288), (563, 316), (755, 307), (796, 368), (796, 419), (832, 418), (832, 408), (845, 408), (845, 417), (932, 415), (932, 403),
-           (942, 403), (942, 415), (1001, 414), (1044, 479), (1040, 480), (1040, 660), (690, 660), (690, 556), (488, 556))
-
-
-def group(key, name, *shapes, holes=(), fills=()):
-    """Schneidet eine Gruppe aus, ergänzt Verdecktes und stellt sie mit Schatten auf den Boden."""
-    piece = cut("durlesbach_church", *shapes, holes=holes)
-    source = Image.open(SRC / "durlesbach_church.png").convert("RGBA")
-    for (x0, y0, x1, y1), (sx, sy), mirror in fills:
-        # Verdeckte Fläche mit gespiegeltem Mauerwerk daneben unterlegen
-        spot = source.crop((sx, sy, sx + x1 - x0, sy + y1 - y0))
-        if mirror:
-            spot = spot.transpose(Image.FLIP_LEFT_RIGHT)
-        piece = piece.expand(left=max(0, piece.x - x0), right=max(0, x1 - piece.x - piece.im.width), bottom=max(0, y1 - piece.y - piece.im.height))
-        piece.under(spot, x0, y0)
-    piece = plant(piece, METRE, mud=0, contact=0.9, rise=5)
-    box = piece.im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
-    im = piece.im.crop(box)
-    x, bottom = piece.x + (box[0] + box[2]) / 2, piece.y + box[3]
-    im = im.convert("RGBa").resize((round(im.width * SHRINK), round(im.height * SHRINK)), Image.LANCZOS).convert("RGBA")
-    PARTS[key] = {"px": list(im.size), "h": round((box[3] - box[1]) / METRE, 2), "x": round((RIGHT - x) / METRE, 2), "y": round((LEVEL + 40 - bottom) / METRE, 2)}
-    store(name, im, 84)
-
-
-def monastery():
-    hospital = [*HOSPITAL_TOP, *k((400, 640)), *l((540, 575))]
-    group("reuteFarm", "reute_farm", FARM)
-    group("reuteHospital", "reute_hospital", hospital, holes=[FARM], fills=[((549, 885, 575, 965), (549, 803), False), ((549, 965, 575, 1045), (549, 803), False)])
-    group("reuteChapel", "reute_chapel", CHAPEL)
-    group("reuteChurch", "reute_church", [(700, 540), *k((796, 0), (796, 300), (764, 301), (764, 345), (600, 372), (600, 580), (380, 580)), (700, 1000)], holes=[hospital, CHAPEL], fills=[
-        *(((x, 786, x + 42, 975), (1649, 786), i % 2 == 0) for i, x in enumerate((1560, 1520, 1480))),  # gelber Flügel hinter dem weißen Bau
-        *(((x, 728, x + 56, 787), (1604, 728), i == 0) for i, x in enumerate((1549, 1494))),  # sein Dach
-        *(((1701, 700 + i * 60, 1791, 760 + i * 60), (1701, 638), False) for i in range(4)),  # Turmschaft hinter der Kapelle
-    ])
-    group("reuteConvent", "reute_convent", k((797, 280), (1400, 280), (1400, 620), (797, 620)), holes=[CHAPEL], fills=[((2070, 830, 2252, 990), (2248, 830), True), ((1998, 818, 2072, 990), (2270, 818), False)])
-
 
 def hill():
     """Der flache Klosterhügel mit Wiesen und Obstbäumen, gebaut wie die übrigen Hügel."""
@@ -255,12 +203,4 @@ def hill():
 
 if __name__ == "__main__":
     station()
-    monastery()
     hill()
-    rows = ",\n".join(f"  {key}: {json.dumps(part)}" for key, part in PARTS.items())
-    DATA.write_text(
-        "/**\n * Maße der Klostergebäude von Reute, erzeugt von scripts/build_durlesbach.py. Nicht von Hand ändern.\n"
-        " * px: Bildgröße, h: Höhe in Metern, x: Bildmitte in Metern vom gleisnahen Rand der Anlage, y: Unterkante über dem Hügelfuß.\n */\n"
-        f"window.EisebahneReuteParts = {{\n{rows}\n}};\n",
-        encoding="utf-8",
-    )

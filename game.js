@@ -34,7 +34,8 @@
     HIT_QUOTES,
     GRANDMA_QUOTES,
     ROLLING_PIN_HIT_QUOTES,
-    RAVEN_HIT_QUOTES,
+    BIRDS,
+    PIGEON_TOWNS,
     BICYCLIST_HIT_QUOTES,
     COLLECT_QUOTES
   } = CFG;
@@ -339,7 +340,7 @@
       const second = step % 2;
       const late = step >= REHEARSAL / 2;
       const thing = (type, kind, lane, z, extra) => ({ type, kind, lane, z, bob: 0, ...extra });
-      const entities = [0.05, 0.12, 0.2, 0.35, 0.5, 0.65, 0.8, 0.97].map((z, i) => thing("high_obstacle", "raven", (i % 3) - 1, z + 0.02, { flapPhase: step % 4, startDir: 1 }));
+      const entities = [0.05, 0.12, 0.2, 0.35, 0.5, 0.65, 0.8, 0.97].map((z, i) => thing("high_obstacle", "raven", (i % 3) - 1, z + 0.02, { bird: second ? "raven" : "pigeon", flapPhase: (step >> 1) % 4, startDir: 1 }));
       for (const z of [-3, -1.6, -0.7, 0, 0.4, 0.8]) {
         entities.push(thing("collect", "brezel", -1, z, { airHeight: 100 * second }), thing("collect", "hay", 0, z), thing("obstacle", "suitcase", 1, z), thing("obstacle", "cask", -1, z));
         entities.push(thing("obstacle", "buffer_stop", 1, z), thing("obstacle", "bicyclist", -1, z, { pedalPhase: step }), thing("high_obstacle", "rollingPin", 1, z, { rot: step }));
@@ -893,6 +894,7 @@
       this.hayTimer = 6.5;
       this.bikeTimer = 11.0;
       this.ravenTimer = 20.0 + Math.random() * 6.0;
+      if (this.skyRavens.some((r) => r.bird !== this._birdHere())) this.skyRavens = this._initSkyRavens(); // Neustart weit draußen
       this.barrelTimer = 7.0 + Math.random() * 4.0;
       this.tossTimer = 4.0;
       this.lastOpenLanes = [-1, 0, 1];
@@ -1369,6 +1371,12 @@
       return true;
     }
 
+    /** Welche Vögel hier fliegen: in Stuttgart, Ulm und Biberach Tauben, sonst Raben. */
+    _birdHere() {
+      const u = this.lapDistance / LAP_DISTANCE;
+      return PIGEON_TOWNS.some(([from, to]) => (u >= from && u <= to) || u + 1 <= to) ? "pigeon" : "raven";
+    }
+
     _initSkyRavens() {
       const ravens = [];
       // Ein lockeres 2er-Grüppchen + 2 einzelne Raben in unterschiedlichen Tiefenebenen
@@ -1398,7 +1406,9 @@
       const speed = (0.115 + Math.random() * 0.065) * (0.62 + depth * 0.78);
       const ySlope = (Math.random() - 0.5) * 0.038; // sanfter Diagonalflug (leicht steigend/sinkend)
       const depthVel = (Math.random() - 0.5) * 0.028; // leichte 3D-Tiefenbewegung Richtung Horizont oder näher ran
+      const bird = this._birdHere();
       return {
+        bird,
         xNorm,
         yNorm,
         baseYNorm: yNorm,
@@ -1414,7 +1424,7 @@
         // Flap-Flap-Glide-Zustandsmaschine (2-4 kräftige Schläge, dann natürliches Gleiten)
         state: Math.random() < 0.28 ? "glide" : "flap",
         flapPhase: Math.random() * 4,
-        flapSpeed: 6.6 + Math.random() * 1.6,
+        flapSpeed: (6.6 + Math.random() * 1.6) * BIRDS[bird].flap,
         flapsLeft: 2 + Math.floor(Math.random() * 3),
         glideTimer: 0.55 + Math.random() * 0.65,
         glideFrame: Math.random() < 0.72 ? 3 : 1,
@@ -1423,18 +1433,20 @@
     }
 
     _spawnSkyFlock(idx) {
-      // Mit 45% Chance spawnt ein lockeres 2er-Paar, sonst ein einzelner Rabe
+      // Raben kommen einzeln oder zu zweit, Tauben meist im kleinen Schwarm
       const dir = Math.random() < 0.5 ? 1 : -1;
       const depth = 0.3 + Math.random() * 0.64;
       const yNorm = 0.16 + Math.random() * 0.38;
       this.skyRavens[idx] = this._makeSkyRaven({ dir, depth, yNorm });
 
-      if (this.skyRavens.length < 5 && Math.random() < 0.45) {
+      const { pair, wingmen, most } = BIRDS[this._birdHere()];
+      if (Math.random() >= pair) return;
+      for (let n = 1; n <= wingmen && this.skyRavens.length < most; n++) {
         const wingman = this._makeSkyRaven({
           dir,
           depth: Math.max(0.26, Math.min(0.95, depth + (Math.random() - 0.5) * 0.16)),
           yNorm: Math.max(0.12, Math.min(0.58, yNorm + (Math.random() - 0.5) * 0.11)),
-          xNorm: this.skyRavens[idx].xNorm - dir * (0.075 + Math.random() * 0.055)
+          xNorm: this.skyRavens[idx].xNorm - dir * n * (0.075 + Math.random() * 0.055) * (wingmen > 1 ? 0.6 : 1)
         });
         // Gleiche Flugrichtung & leicht versetzter Flügelschlag-Takt
         wingman.speed = this.skyRavens[idx].speed * (0.94 + Math.random() * 0.12);
@@ -1536,6 +1548,7 @@
         lane = this.goat.lane;
       }
 
+      const bird = this._birdHere();
       // Kino-Übergang: wenn gerade ein Himmels-Rabe gut sichtbar im Bild fliegt, löst ER sich aus dem Schwarm!
       let startXNorm = 0.5 + (Math.random() < 0.5 ? -0.24 : 0.24);
       let startYNorm = 0.28;
@@ -1547,7 +1560,7 @@
         let bestScore = -Infinity;
         for (let i = 0; i < this.skyRavens.length; i++) {
           const r = this.skyRavens[i];
-          if (r.xNorm >= 0.14 && r.xNorm <= 0.86) {
+          if (r.bird === bird && r.xNorm >= 0.14 && r.xNorm <= 0.86) {
             // Bevorzuge mittelnahe, gut sichtbare Raben
             const centerBonus = 1 - Math.abs(r.xNorm - 0.5) * 1.2;
             const sc = r.depth * 1.1 + centerBonus;
@@ -1570,7 +1583,8 @@
 
       this.entities.push({
         type: "high_obstacle",
-        kind: "raven",
+        kind: "raven", // so heißt der Angreifer aus der Luft, auch wenn er eine Taube ist
+        bird,
         lane,
         z: RAVEN_Z,
         startXNorm,
@@ -1581,7 +1595,12 @@
         hit: false
       });
 
-      this.sound.playRavenCaw(true);
+      this._birdCall(bird, true);
+    }
+
+    _birdCall(bird, twice) {
+      if (bird === "pigeon") this.sound.playPigeonCoo(twice);
+      else this.sound.playRavenCaw(twice);
     }
 
     _spawnCollectible() {
@@ -1938,7 +1957,7 @@
                 r: (isRaven ? 4 : 3) + Math.random() * 3,
                 life: 0.48,
                 maxLife: 0.48,
-                color: isRaven ? (i % 2 === 0 ? "#231e1b" : "#4b4034") : "#e8dec5"
+                color: isRaven ? BIRDS[e.bird].feathers[i % 2] : "#e8dec5"
               });
             }
             continue;
@@ -1949,9 +1968,9 @@
             this.goat.invuln = 1.65;
             this.goat.flash = 0.35;
             this.bump = 1;
-            if (isRaven) this.sound.playRavenCaw(false);
+            if (isRaven) this._birdCall(e.bird, false);
             this.sound.playBonk();
-            const quotes = isRaven ? RAVEN_HIT_QUOTES : ROLLING_PIN_HIT_QUOTES;
+            const quotes = isRaven ? BIRDS[e.bird].quotes : ROLLING_PIN_HIT_QUOTES;
             const q = quotes[Math.floor(Math.random() * quotes.length)];
             this._addPopup(gp.x, gp.y - 118 * this.world.view.unit, q, "#9b4333");
             if (this.lives <= 0) {

@@ -15,7 +15,7 @@
   const BAKES_PER_FRAME = 2;
   const URGENT_BAKES = 6; // zusätzlich für Fassungen, deren Ersatz sichtbar danebenläge
   // Diese Figuren sind plötzlich da und gleich groß im Bild: Was von ihnen fertig ist, bleibt für die ganze Fahrt
-  const CAST = /^(goat|raven|grandma|farmer|rollingPin|bicyclist)/;
+  const CAST = /^(goat|raven|pigeon|grandma|farmer|rollingPin|bicyclist)/;
 
   function makeCanvas(w, h) {
     const c = document.createElement("canvas");

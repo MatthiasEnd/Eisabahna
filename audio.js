@@ -1035,6 +1035,70 @@
       }
     }
 
+    /** Gurren mit dem Klatschen der Flügel. */
+    playPigeonCoo(twice = true) {
+      this.unlock();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      // „Gu-GURR-gu“: tiefe, weiche Töne, das Rollen macht ein Zittern der Lautstärke
+      const notes = twice ? [[0, 0.1, 390, 0.14], [0.13, 0.3, 470, 0.21], [0.46, 0.14, 400, 0.13]] : [[0, 0.26, 480, 0.19]];
+      for (const [at, dur, pitch, loud] of notes) {
+        const t = now + at;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(loud, t + 0.03);
+        gain.gain.setValueAtTime(loud, t + dur * 0.6);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        gain.connect(this.sfxGain);
+
+        const roll = this.ctx.createGain();
+        roll.gain.setValueAtTime(0.62, t);
+        const lfo = this.ctx.createOscillator();
+        const depth = this.ctx.createGain();
+        lfo.frequency.setValueAtTime(27, t);
+        depth.gain.setValueAtTime(0.38, t);
+        lfo.connect(depth);
+        depth.connect(roll.gain);
+        roll.connect(gain);
+
+        for (const [type, times, share] of [["sine", 1, 0.8], ["triangle", 2, 0.16]]) {
+          const osc = this.ctx.createOscillator();
+          const level = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(pitch * times * 0.9, t);
+          osc.frequency.linearRampToValueAtTime(pitch * times, t + dur * 0.35);
+          osc.frequency.linearRampToValueAtTime(pitch * times * 0.84, t + dur);
+          level.gain.setValueAtTime(share, t);
+          osc.connect(level);
+          level.connect(roll);
+          osc.start(t);
+          osc.stop(t + dur + 0.02);
+        }
+        lfo.start(t);
+        lfo.stop(t + dur + 0.02);
+      }
+
+      if (!this.noiseBuffer) return;
+      for (let i = 0; i < (twice ? 6 : 4); i++) {
+        const t = now + 0.04 + i * 0.075;
+        const clap = this.ctx.createBufferSource();
+        const bp = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+        clap.buffer = this.noiseBuffer;
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(1300 - i * 90, t);
+        bp.Q.value = 1.1;
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.14 - i * 0.015, t + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+        clap.connect(bp);
+        bp.connect(gain);
+        gain.connect(this.sfxGain);
+        clap.start(t);
+        clap.stop(t + 0.06);
+      }
+    }
+
     playBikeBell() {
       this.unlock();
       if (!this.ctx) return;
