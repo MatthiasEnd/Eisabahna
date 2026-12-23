@@ -137,7 +137,7 @@
   ].map((region) => ({ ...BASE, open: [], ...region }));
 
   // Reine Gelände in der Liste der Bauwerke: Ihre Bauteile stehen als eigene Einträge daneben
-  const GROUNDS = ["site", "yard", "spa", "valley", "shore", "town"];
+  const GROUNDS = ["site", "yard", "spa", "valley", "shore", "town", "river"];
 
   const CHUNK_M = 24;
   const HILL_CHUNK_M = 90;
@@ -448,6 +448,11 @@
       return this.structures.find((s) => s.kind === "spa") || null;
     }
 
+    /** Donau hinter Ulm: from und to sind ihre Ufer, für ground.js und donau.js. */
+    get river() {
+      return this.structures.find((s) => s.kind === "river") || null;
+    }
+
     /** Gelände des nächsten großen Bahnhofs, davor liegt der Nebel aus mist.js. */
     get yard() {
       return this.structures.find((s) => s.kind === "yard") || null;
@@ -547,7 +552,12 @@
         if (rnd() < 0.75) add(region.hills[Math.floor(rnd() * region.hills.length)], 85 + rnd() * 130, 0.75 + rnd() * 0.5);
         if (rnd() < region.alb) add(alb[Math.floor(rnd() * alb.length)], 210 + rnd() * 190, 1.0 + rnd() * 0.6);
       }
-      return items;
+      return items.filter((it) => !this._inRiver(it.S));
+    }
+
+    _inRiver(S) {
+      const { river } = this;
+      return !!river && S > river.from - river.inlet - 3 && S < river.to + 3;
     }
 
     /** Hügel links hinter der großen Kurve lägen von vorne gesehen mitten im See. */
@@ -579,7 +589,7 @@
       this._clearChunks();
     }
 
-    /** Großbaustelle (site), Badegarten (spa), Bahnhof Biberach (town), das offene Tal von Durlesbach (valley) oder das Ufer hinter Meckebeure (shore): ein Gelände ohne wilden Bewuchs und Brücken, darauf viele einzelne Bauteile. */
+    /** Großbaustelle (site), Badegarten (spa), Bahnhof Biberach (town), das offene Tal von Durlesbach (valley), das Ufer hinter Meckebeure (shore) oder die Donau (river): ein Gelände ohne wilden Bewuchs und Brücken, darauf viele einzelne Bauteile. */
     placeSite({ kind = "site", from, to, reach, parts, ...extra }) {
       const site = { kind, S: from, from, to, reach, ...extra };
       this.structures = this.structures.filter((s) => s.kind !== "bridge" || !this._siteTouches(site, s.S));
@@ -588,6 +598,7 @@
     }
 
     _clearChunks() {
+      for (const [index, items] of this.hillChunks) this.hillChunks.set(index, items.filter((it) => !this._inRiver(it.S)));
       for (const items of this.chunks.values()) {
         for (let i = items.length - 1; i >= 0; i--) {
           const it = items[i];

@@ -9,6 +9,7 @@
  * Maße in Metern: x von der gleiszugewandten Kante nach außen, y nach oben, z in Fahrtrichtung.
  */
 (function () {
+  const { HAZE } = window.EisebahneConfig;
   const { clamp } = window.EisebahneWorldSpecs;
   const NEAR = 1.7;
 
@@ -16,6 +17,8 @@
   const box = (x, y, z, w, h, l, front, side, top) => ({ type: "box", x, y, z, w, h, l, front, side, top });
   /** Schräge Fläche längs der Strecke zwischen den Kanten low und high, je [x, y]. */
   const sheet = (img, low, high, z, l) => ({ type: "sheet", img, low, high, z, l });
+  /** Schmaler glatter Streifen längs der Strecke zwischen zwei Kanten, je [x, y]. Einfarbig [r, g, b] und fast umsonst zu zeichnen. beside: Bild daneben, ohne das der Streifen in der Luft hinge. */
+  const band = (color, from, to, z, l, beside) => ({ type: "band", color, from, to, z, l, beside });
   /** Dachschräge quer zur Strecke: steigt von low nach high an, je [z, y]. Der linke Bildrand liegt am Gleis wie bei top. */
   const ramp = (img, x, w, low, high) => ({ type: "ramp", img, x, w, low, high });
   /** Senkrechtes Bild quer zur Strecke, Fuß bei (x, y, z), Mitte bei x. */
@@ -101,6 +104,7 @@
         if (p.type === "box") this._box(p, dist);
         else if (p.type === "sheet") this._sheet(p.img, p.low, p.high, dist + p.z, dist + p.z + p.l, p.fine);
         else if (p.type === "ramp") this._ramp(p, dist);
+        else if (p.type === "band") this._band(p, dist);
         else if (p.type === "glow") this._glow(p, dist, worldTime + item.S);
         else if (p.type === "stick") this._stick(p, dist);
         else if (p.type === "steam") this._steam(p, dist, worldTime + item.S);
@@ -310,6 +314,21 @@
       this._reset();
     }
 
+    /** Höchstens so lang wie ein Bahnsteigstück, dann ist auch in der Kurve jede Kante gerade genug. */
+    _band({ color, from, to, z, l, beside }, dist) {
+      if (beside && !this.r.bank.shows(beside)) return;
+      const near = Math.max(NEAR, dist + z);
+      const far = dist + z + l;
+      if (far <= near) return;
+      const { ctx, fog } = this;
+      const corners = [this._at(from[0], from[1], near), this._at(from[0], from[1], far), this._at(to[0], to[1], far), this._at(to[0], to[1], near)];
+      ctx.fillStyle = `rgb(${color.map((c, i) => Math.round(c + (HAZE[i] - c) * fog)).join(", ")})`;
+      ctx.beginPath();
+      corners.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fill();
+    }
+
     /** Lichtschein einer Lampe, die schon auf die Wand gezeichnet ist. */
     _glow(p, dist, time) {
       const d = dist + p.z;
@@ -377,7 +396,7 @@
         if (p.b[1] > 0 || d < NEAR) return;
         const [x, y, px] = this._at(p.b[0], 0, d);
         r._shadow(ctx, x, y, 0.17 * px, Math.max(1, (0.17 * px * v.camH) / d) * 1.3, 0.95);
-      } else if (p.y > 0 || ["sheet", "steam", "ramp", "glow"].includes(p.type)) {
+      } else if (p.y > 0 || ["sheet", "steam", "ramp", "glow", "band"].includes(p.type)) {
         return;
       } else if (p.type === "sprite") {
         const d = dist + p.z;
@@ -405,5 +424,5 @@
     }
   }
 
-  window.EisebahneProps = { NEAR, KINDS, box, sheet, ramp, sprite, stick, make, PropPainter };
+  window.EisebahneProps = { NEAR, KINDS, box, sheet, band, ramp, sprite, stick, make, PropPainter };
 })();

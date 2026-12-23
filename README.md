@@ -35,6 +35,7 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Räumliche Körper ([props.js](props.js)):** Kisten, Balkenstapel, Stahlträger, Absperrungen und die Bahnhöfe von Stuttgart und Ulm sind keine flachen Bilder, sondern Quader und Flächen, die Punkt für Punkt durch die Kamera gerechnet werden. Deshalb stehen sie aus jeder Entfernung fest auf dem Boden und drehen beim Vorbeifahren ihre Seite ins Bild
 - **Zug ([train.js](train.js)):** Vor dem letzten Waggon fahren vier weitere und eine Dampflok. In den Kurven sieht man ihre Seite mit Dach, Fenstern und Rädern, der Rauch kommt aus dem Schornstein der Lok
 - **Hauptbahnhof Ulm ([station.js](station.js)):** Vor dem Bahnhof ragt das Stellwerk „UHF“ aus dem Nebel. Es folgen das Empfangsgebäude aus Sandstein, drei Bahnsteige und eine Halle aus Eisen und Glas, durch die der Zug mitten hindurchfährt. Dahinter wächst das Münster, das auf einem gepflasterten Platz mit einer Zeile alter Giebelhäuser steht
+- **Donau und Ulmer Schachtel ([donau.js](donau.js)):** Hinter der Altstadt und dem Metzgerturm fährt der Zug zwischen steinernen Türmen auf eine eiserne Fachwerkbrücke. Unter ihr treiben zwei Ulmer Schachteln und ein paar Schwäne flussabwärts. Wasser, Böschung und Bohlen malt der Boden-Shader in [ground.js](ground.js), die Brücke besteht aus räumlichen Körpern
 - **Nebengleise:** In *Stuegert* und *Ulm* werden aus den Seitenwegen Gleise, daneben liegen weitere mit abgestellten Wagen. Alle zweigen über Weichen ab. Die Gleispläne stehen als `TRACKS` in [station.js](station.js) und `tracks` in [site.js](site.js), gezeichnet werden sie in [ground.js](ground.js)
 - **Bahnhof Biberach ([biberach.js](biberach.js)):** Das große mintgrüne Empfangsgebäude mit seinen roten Läden, dem Walmdach und dem langen Vordach auf gusseisernen Säulen steht rechts am Gleis
 - **Biberach und das Jordanbad ([spa.js](spa.js)):** Links gegenüber ragt die Stadtpfarrkirche St. Martin auf. Gut zehn Sekunden später fährt der Zug mitten durch die Saunalandschaft des Jordanbads, mit Saunahäusern, dampfenden Becken, Badegästen, die sich unterhalten, umschauen und nicken, und einem Bademeister, der sein Handtuch schwingt
@@ -62,7 +63,7 @@ Einfach `index.html` direkt im Browser öffnen – oder mit einem lokalen Server
 python3 -m http.server 8000
 ```
 
-Beim direkten Öffnen kommen die Bilder für das Teilen-Bild aus `share-assets.js` und die Bodenbilder aus `ground-assets.js`. Wer `share_banner.webp`, `station_sign.webp`, `share_qr.png`, `brezel.webp`, `grass.webp`, `stones.webp` oder `sleeper.webp` ändert, erzeugt beide Dateien neu:
+Beim direkten Öffnen kommen die Bilder für das Teilen-Bild aus `share-assets.js` und die Bodenbilder aus `ground-assets.js`. Wer `share_banner.webp`, `station_sign.webp`, `share_qr.png`, `brezel.webp`, `grass.webp`, `stones.webp`, `sleeper.webp` oder `donau/fluss.webp` ändert, erzeugt beide Dateien neu:
 
 ```bash
 python3 scripts/embed_assets.py
@@ -112,6 +113,12 @@ python3 scripts/build_ulm.py
 python3 scripts/build_biberach.py
 ```
 
+Die Donau hinter Ulm bereitet `scripts/build_donau.py` auf: Wasser und Bohlen aus `donau_wasser.jpeg` und `donau_bohlen.jpeg` werden zu nahtlosen Kacheln, `donau_traeger.png` und `donau_turm.png` zur Brücke. Die Schachtel aus `donau_schachtel.png` und der Schwan aus `ulm_ufer.png` bekommen ihre Spiegelung gleich mit ins Bild, dazu kommen Schilf, Weide und `ulm_metzgerturm.png`:
+
+```bash
+python3 scripts/build_donau.py
+```
+
 Wände und Dächer des Bahnhofs Durlesbach und die Gebäudegruppen des Klosters Reute entstehen mit `scripts/build_durlesbach.py` aus `durlesbach_station.png` und `durlesbach_church.png`. Die Maße des Klosters landen in `durlesbach-parts.js`:
 
 ```bash
@@ -158,6 +165,7 @@ python3 scripts/build_train.py
 ├── props.js         # Räumliche Körper: Kisten, Balken, Absperrungen, Hausflächen
 ├── train.js         # Waggons und Dampflok vor dem letzten Waggon
 ├── station.js       # Hauptbahnhöfe Stuttgart & Ulm
+├── donau.js         # Donau hinter Ulm: Brücke, Ulmer Schachteln & Metzgerturm
 ├── site.js          # Großbaustelle Stuttgart 21: Aufstellplan & bewegte Teile
 ├── spa-parts.js     # Maße von Kirche, Saunahäusern & Badegästen (erzeugt)
 ├── spa.js           # Jordanbad: Aufstellplan, wedelnder Bademeister & Dampf

@@ -18,6 +18,7 @@
   const PLACES = [
     ["stuegert", /^(hbf|site(?!Gravel))/],
     ["ulm", /^(uhf|platform(?!Lamp)|station[CV]|square|hall|ulm)/],
+    ["donau", /^donau/],
     ["biberach", /^(biberach|bb[A-Z]|spa|sauna|guest)/],
     ["durlesbach", /^(db[A-Z]|reute)/],
     ["meckebeure", /^mb(?!Beam)[A-Z]/]
@@ -269,6 +270,12 @@
     get(key, src, pxH, fog) {
       const img = this.images[key];
       return img ? this.store.handle(img, window.EisebahneSprites.cut(img, src), key, fog) : null;
+    }
+
+    shows(key) {
+      const img = this.images[key];
+      const entry = img && this.store.entry(img, null, key);
+      return !!entry && !!(entry.page || entry.tex);
     }
 
     warm(key, src) {

@@ -119,6 +119,14 @@
       return any || least <= (this.baked < BAKES_PER_FRAME + URGENT_BAKES ? 3.5 : 12) ? best : null;
     }
 
+    /** Ist schon irgendeine Fassung des Bildes da? Sonst liefert get nur eine durchsichtige Fläche. */
+    shows(key) {
+      const img = this.images[key];
+      if (!img) return false;
+      const { variants, sheets } = this;
+      return this._isDrawn(img) || !!(variants.get(key) || {}).size || sheets.has(`${key}|1`) || sheets.has(`${key}|0.5`);
+    }
+
     /** Lässt ein Bild entpacken, das bald gebraucht wird, bevor ein ganzer Bahnhof auf einmal aus dem Dunst auftaucht. */
     warm(key, src) {
       const img = this.images[key];

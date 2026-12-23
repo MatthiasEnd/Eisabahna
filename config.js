@@ -158,6 +158,15 @@
       uhfStairsSide: "assets/web/ulm/uhf_stairs_side.webp",
       uhfClock: "assets/web/ulm/uhf_clock.webp",
       uhfUnder: "assets/web/ulm/uhf_under.webp",
+      donauFluss: "assets/web/donau/fluss.webp",
+      donauTraeger: "assets/web/donau/traeger.webp",
+      donauTurm: "assets/web/donau/turm.webp",
+      donauTurmSeite: "assets/web/donau/turm_seite.webp",
+      donauSchachtel: "assets/web/donau/schachtel.webp",
+      donauMetzgerturm: "assets/web/donau/metzgerturm.webp",
+      donauSchwan: "assets/web/donau/schwan.webp",
+      donauSchilf: "assets/web/donau/schilf.webp",
+      donauWeide: "assets/web/donau/weide.webp",
       stationCanopy: "assets/web/station/canopy.webp",
       stationPost: "assets/web/station/post.webp",
       stationValance: "assets/web/station/valance.webp",
@@ -280,7 +289,7 @@
     START_ASSETS: [
       // Böckle, Zug, Gleis und alles, was auf dem Gleis im Weg steht
       "goatRun0", "goatRun1", "goatRun2", "goatRun3", "goatJump0", "goatJump1", "goatSlide0", "goatSlide1", "wagon",
-      "wagonSide", "wagonRoof", "farmer", "sleeper", "grass", "stones", "brezel", "hay", "buffer_stop", "cask", "suitcase",
+      "wagonSide", "wagonRoof", "farmer", "sleeper", "grass", "stones", "donauFluss", "brezel", "hay", "buffer_stop", "cask", "suitcase",
       "bicyclistBody", "bicyclistLegL", "bicyclistLegR", "grandma", "grandma2", "rollingPin", "raven0", "raven1",
       "raven2", "raven3", "ravenAttack0", "ravenAttack1", "ravenAttack2", "ravenAttack3", "ravenSide0", "ravenSide1",
       "ravenSide2", "ravenSide3", "smoke", "smoke2",
@@ -298,7 +307,7 @@
       "villageOnion", "bridgeArch", "windmillTower", "windmillBlade", "windmillNose"
     ],
     // Der Rest kommt während der Fahrt: Anfänge der Bildnamen in der Reihenfolge der Strecke, zuerst die Lok und das Böckle fürs Finale
-    ROUTE_ORDER: ["loco", "goat", "uhf", "platform", "station", "square", "hall", "ulm", "biberach", "bb", "spa", "sauna", "guest", "db", "reute", "mb", "lake"],
+    ROUTE_ORDER: ["loco", "goat", "uhf", "platform", "station", "square", "hall", "ulm", "donau", "biberach", "bb", "spa", "sauna", "guest", "db", "reute", "mb", "lake"],
 
     OBSTACLE_SPECS: {
       buffer_stop: { jumpable: false, dzHit: 0.068 },

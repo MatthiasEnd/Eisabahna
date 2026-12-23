@@ -16,6 +16,7 @@
   const BARREL_HELD = 1.19;
   const { SPECS, BRIDGE_OPENING, GROUNDS, FAR_M, HILL_FAR_M, POLE_GAP_M, TURN_ANGLE, smooth, clamp, lerp } = window.EisebahneWorldSpecs;
   const Site = window.EisebahneSite;
+  const Donau = window.EisebahneDonau;
   const Train = window.EisebahneTrain;
   const Sheep = window.EisebahneSheep;
 
@@ -694,6 +695,10 @@
       }
 
       const spec = SPECS[item.kind];
+      if (spec.line) {
+        Donau.drawAfloat(this, ctx, item, d, alpha); // schwimmt auf dem Fluss
+        return;
+      }
       const size = item.size || 1;
       // x: fester Abstand der Bildmitte vom Gleis, für Gruppen, die auf jedem Bildschirm zusammenbleiben müssen
       const x = item.side * (item.x ?? world.view.edgeM + item.off * world.view.spread + spec.w * size * 0.5);
