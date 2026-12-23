@@ -43,7 +43,9 @@ Weitere Tasten: `M` (Ton an/aus), `P` / `Esc` (Pause).
 - **Weite Fahrt über die Schwäbische Alb:** Am Horizont steht durchgehend der Albtrauf mit seinen weißen Felsen. Davor liegen weite Felder, Wacholderheiden mit Schafherden und Kalkfelsen, Streuobstwiesen und einzelne Waldstücke. Zwischen zwei Bahnhöfen fährt man fast 600 m, am Anfang gut eine Minute lang. Was wie oft an der Strecke steht, regeln die `REGIONS` in [world.js](world.js), die Länge einer Runde `LAP_DISTANCE` in [config.js](config.js)
 - **Nebel vor Ulm ([mist.js](mist.js)):** Kurz vor *Ulm* zieht Nebel über den Wiesen auf, nur das Münster ragt als Schatten heraus, und direkt vor dem Bahnhof lichtet er sich wieder. Er liegt in echten Bänken auf der Strecke und lässt die Hindernisse nahe am Zug immer frei
 - **Tageslauf:** Morgen in *Stuegert*, Mittag in *Biberach*, Abendrot vor *Meckebeure*, Dämmerung in der großen Kurve
-- **Flüssig auch auf schwachen Geräten:** Jedes Gerät beginnt in voller Qualität. Ruckelt es, senkt `_watchFrameRate` in [game.js](game.js) Schritt für Schritt Auflösung, Bodenschärfe und Feinheit der Bauten (`QUALITY`) und merkt sich die passende Stufe eine Woche lang. Der Bildvorrat in [sprites.js](sprites.js) rechnet je Bild nur wenige neue Größen aus und bereitet kommende Bahnhöfe im Voraus vor
+- **Laden in Etappen ([loader.js](loader.js)):** Der Ladebalken füllt sich, bis Böckle, Zug, alle Hindernisse und *Stuegert* da sind (`START_ASSETS` in [config.js](config.js)). Alles Weitere kommt während der Fahrt in der Reihenfolge der Strecke (`ROUTE_ORDER`). Fehlt ein Bild wegen schlechten Netzes, wird es immer wieder neu angefordert
+- **Kleiner Bildsatz (`assets/web-small/`):** Schwache Geräte und langsame Verbindungen laden 4,4 statt 12,4 MB
+- **Flüssig auch auf schwachen Geräten:** Ältere Android-Geräte erkennt `guessQuality` in [game.js](game.js) und beginnt gleich sparsamer, alle anderen beginnen in voller Qualität. Ruckelt es, senkt `_watchFrameRate` Auflösung, Bodenschärfe und Feinheit der Bauten (`QUALITY`), bei zähem Bild mehrere Stufen auf einmal, und merkt sich die passende Stufe eine Woche lang. Der Bildvorrat in [sprites.js](sprites.js) rechnet je Bild nur wenige neue Größen aus und bereitet kommende Bahnhöfe im Voraus vor
 - **Optimierte Kupferstich-Assets (`assets/web/`):** Himmel, Alb, Dörfer, Brücke, Hindernisse, Sammelobjekte, Dampf, Bauer und Böckle-Galopp als schlanke WebP-Grafiken
 
 ## 🚀 Lokal starten
@@ -58,6 +60,12 @@ Beim direkten Öffnen kommen die Bilder für das Teilen-Bild aus `share-assets.j
 
 ```bash
 python3 scripts/embed_assets.py
+```
+
+Nach jeder Änderung an Bildern in `assets/web/` oder am `ASSET_MANIFEST` müssen auch die kleinen Fassungen und die Größenliste `asset-sizes.js` neu entstehen (benötigt Pillow):
+
+```bash
+python3 scripts/build_small.py
 ```
 
 Die Landschaftsbilder in `assets/web/scenery/` baut ein eigenes Skript aus den vorhandenen Zeichnungen zusammen (benötigt Pillow und NumPy):

@@ -7,8 +7,6 @@
   const CFG = window.EisebahneConfig;
   const {
     STATIONS,
-    ASSET_MANIFEST,
-    CORE_ASSETS,
     OBSTACLE_SPECS,
     HIGHSCORE_KEY,
     CALM_KEY,
@@ -54,7 +52,7 @@
   const isTossed = (e) => e.lane === 0 && (e.kind === "cask" || e.kind === "barrel");
   const MAX_PIXELS = 8e6; // Obergrenze der Bildfläche, nur für sehr große, hochauflösende Bildschirme
   /**
-   * Qualitätsstufen, von schön bis sparsam. Jedes Gerät beginnt oben, _watchFrameRate steigt bei Bedarf ab.
+   * Qualitätsstufen, von schön bis sparsam. Schwache Geräte beginnen weiter unten (guessQuality), _watchFrameRate steigt bei Bedarf ab.
    * dpr: Bildpunkte je CSS-Pixel (mehr als 2 sieht man bei dem Tempo nicht), ground: dasselbe für den Boden, sharp: seine Schärfe in der Ferne,
    * detail: Feinheit der räumlichen Bauten, simple: einfaches Licht, keine winzigen Pflanzen in der Ferne
    */
@@ -67,7 +65,21 @@
     { dpr: 0.75, ground: 0.5, sharp: 1, detail: 0.35, simple: true }
   ];
   const QUALITY_KEY = "eisebahne-quality";
-  const QUALITY_DAYS = 7; // danach bekommt das Gerät wieder die volle Qualität angeboten
+  const QUALITY_DAYS = 7; // danach wird das Gerät neu eingeschätzt
+  const SMALL_IMAGES_FROM = 2; // ab dieser Stufe reichen die kleinen Bilder
+  const WEAK_CARDS = /Mali-(4\d\d|T\d|G31|G51|G52)|Adreno \(TM\) ([2-4]\d\d|50\d|51\d|610)\b|PowerVR|VideoCore|Vivante/i;
+  /** Stufe, mit der ein unbekanntes Gerät beginnt: ältere Android-Geräte gleich sparsam, statt sie erst ruckeln zu lassen. */
+  function guessQuality(card) {
+    const nav = window.navigator;
+    // Tablets geben sich oft als Linux-Rechner aus, haben aber einen Touchscreen
+    const android = /Android/i.test(nav.userAgent) || (/Linux/i.test(nav.platform || "") && nav.maxTouchPoints > 1 && !/CrOS/.test(nav.userAgent));
+    if (!android) return 0;
+    const memory = nav.deviceMemory || 8; // in GB, der Browser rundet
+    const cores = nav.hardwareConcurrency || 8;
+    if (WEAK_CARDS.test(card || "") || memory <= 2) return 3;
+    if (cores <= 4) return 2;
+    return memory <= 4 ? 1 : 0;
+  }
 
   class EisebahneRunner {
     constructor() {
@@ -110,6 +122,10 @@
       this.endBest = document.getElementById("end-best");
 
       this.btnStart = document.getElementById("btn-start");
+      this.loadBox = document.getElementById("load-box");
+      this.loadBar = document.getElementById("load-bar");
+      this.loadFill = document.getElementById("load-fill");
+      this.loadText = document.getElementById("load-text");
       this.btnMute = document.getElementById("btn-mute");
       this.btnMuteImg = document.getElementById("btn-mute-img");
       this.btnPause = document.getElementById("btn-pause");
@@ -142,7 +158,7 @@
       this.images = {};
       this.renderer = new window.EisebahneRenderer(this);
       this.assetsReady = false;
-      this._loadAssets();
+      this.lastPaint = 0;
 
       // Spielzustand
       this.mode = "title"; // title | playing | paused | finale | ended
@@ -153,6 +169,8 @@
       this.qualityLevel = this._loadQuality();
       this.quality = QUALITY[this.qualityLevel];
       this.watchFrames = true;
+      this.trial = null; // Probelauf mit voller Qualität, siehe _watchFrameRate
+      this._loadAssets();
       this.worldTime = 0;
       this.zSpeed = 0.28;
 
@@ -234,49 +252,27 @@
     }
 
     _loadAssets() {
-      const coreSet = new Set(CORE_ASSETS);
-      let coreRemaining = CORE_ASSETS.length;
-
-      const markReady = () => {
-        if (this.assetsReady) return;
-        this.assetsReady = true;
-        this.btnStart.disabled = false;
-        this.btnStart.textContent = "Abfahrt!";
-      };
-
-      this.btnStart.disabled = true;
-      this.btnStart.textContent = "Lade Kupferstich…";
-      setTimeout(markReady, 2500);
-
-      const load = (embedded) => {
-        for (const [key, src] of Object.entries(ASSET_MANIFEST)) {
-          const img = new Image();
-          img.decoding = "async";
-          const onDone = () => {
-            if (coreSet.has(key)) {
-              coreRemaining--;
-              if (coreRemaining <= 0) markReady();
-            }
-          };
-          img.onload = () => {
-            this.images[key] = img;
-            onDone();
-          };
-          img.onerror = onDone;
-          img.src = embedded[src] || src;
+      this.loader = new window.EisebahneLoader({
+        images: this.images,
+        small: this.qualityLevel >= SMALL_IMAGES_FROM,
+        onProgress: (share, stalled) => this._showProgress(share, stalled),
+        onReady: () => {
+          this.assetsReady = true;
+          this.loadBox.classList.add("hidden");
+          this.btnStart.disabled = false;
+          this.btnStart.classList.remove("hidden");
         }
-      };
+      });
+      this.loader.run();
+      // Kommt die Schrift erst nach den Ortsschildern an, werden sie neu beschriftet
+      if (document.fonts) document.fonts.addEventListener("loadingdone", () => this.renderer.repaintSigns());
+    }
 
-      if (window.location.protocol !== "file:") {
-        load({});
-        return;
-      }
-      // Direkt geöffnet darf WebGL keine Bilddateien lesen, die Bodenbilder kommen deshalb als Data-URLs
-      const script = document.createElement("script");
-      script.onload = () => load(window.EisebahneGroundAssets || {});
-      script.onerror = () => load({});
-      script.src = "ground-assets.js";
-      document.head.appendChild(script);
+    _showProgress(share, stalled) {
+      const pct = Math.floor(share * 100);
+      this.loadFill.style.transform = `scaleX(${share.toFixed(3)})`;
+      this.loadBar.setAttribute("aria-valuenow", String(pct));
+      this.loadText.textContent = stalled ? "’s Netz hakt, i probier’s nomol…" : `Lade Kupferstich… ${pct} %`;
     }
 
     _loadBestScore() {
@@ -2324,6 +2320,9 @@
 
     _loop(ts) {
       requestAnimationFrame((next) => this._loop(next));
+      // Während des Ladens genügen wenige Bilder hinter dem Startbildschirm, der Prozessor hat genug zu tun
+      if (!this.assetsReady && ts - this.lastPaint < 400) return;
+      this.lastPaint = ts;
       if (!this.lastTime) this.lastTime = ts;
       const gap = (ts - this.lastTime) / 1000;
       const raw = Math.min(0.05, Math.max(0.001, gap));
@@ -2347,18 +2346,23 @@
     }
 
     // --- Qualitätsstufen ----------------------------------------------------------------------
+    /** Gemerkte Stufe dieses Geräts, sonst eine erste Einschätzung. */
     _loadQuality() {
+      const { ground } = this.renderer;
       try {
-        const { level, at } = JSON.parse(localStorage.getItem(QUALITY_KEY)) || {};
-        if (Number.isInteger(level) && QUALITY[level] && Date.now() - at < QUALITY_DAYS * 864e5) return level;
+        const { level, at, flat } = JSON.parse(localStorage.getItem(QUALITY_KEY)) || {};
+        if (Number.isInteger(level) && QUALITY[level] && Date.now() - at < QUALITY_DAYS * 864e5) {
+          if (flat) ground.failed = ground.tooSlow = true;
+          return level;
+        }
       } catch {}
-      return 0;
+      return guessQuality(ground.card);
     }
 
     _saveQuality() {
       try {
-        if (this.qualityLevel === 0) localStorage.removeItem(QUALITY_KEY);
-        else localStorage.setItem(QUALITY_KEY, JSON.stringify({ level: this.qualityLevel, at: Date.now() }));
+        const flat = !!this.renderer.ground.tooSlow; // gezeichneter Boden, weil der Shader zu langsam war
+        localStorage.setItem(QUALITY_KEY, JSON.stringify({ level: this.qualityLevel, at: Date.now(), flat }));
       } catch {}
     }
 
@@ -2367,16 +2371,23 @@
       this.renderer.ground.maxScale = this.quality.ground;
       this.renderer.ground.sharpness = this.quality.sharp;
       document.body.classList.toggle("plain", this.quality.simple);
+      if (this.qualityLevel >= SMALL_IMAGES_FROM) this.loader.useSmall();
       this._resize();
-      this.settling = 30; // die Umstellung selbst kostet ein paar Bilder, die nicht zählen
+      this._restartWatch();
     }
 
-    /** Nächste Stufe, die auf diesem Bildschirm wirklich etwas ändert, oder -1. */
-    _nextQuality() {
+    /** Die Umstellung selbst kostet ein paar Bilder, die nicht zählen. */
+    _restartWatch() {
+      this.settling = 30;
+      this.slowFrames = 0;
+    }
+
+    /** Nächste Stufe nach `from`, die auf diesem Bildschirm wirklich etwas ändert, oder -1. */
+    _nextQuality(from) {
       const screen = window.devicePixelRatio || 1;
       const look = ({ dpr, ground, sharp, detail, simple }) => [Math.min(screen, dpr), Math.min(screen, dpr, ground), sharp, detail, simple].join();
-      const now = look(this.quality);
-      for (let i = this.qualityLevel + 1; i < QUALITY.length; i++) if (look(QUALITY[i]) !== now) return i;
+      const now = look(QUALITY[from]);
+      for (let i = from + 1; i < QUALITY.length; i++) if (look(QUALITY[i]) !== now) return i;
       return -1;
     }
 
@@ -2385,37 +2396,67 @@
       if (!this.watchFrames || this.mode !== "playing" || document.hidden || gap > 1) return;
       if (this.settling > 0) {
         this.settling -= Math.max(1, gap * 30); // höchstens eine Sekunde
-        this.slowSum = this.slowCount = 0;
+        this.slowSum = this.slowSquares = this.slowCount = 0;
         return;
       }
       this.slowSum += gap;
+      this.slowSquares += gap * gap;
       this.slowCount++;
+      const pace = this.slowSum / this.slowCount; // mittlerer Bildabstand auf dieser Stufe
+      if (this.trial) {
+        this._judgeTrial(pace);
+        return;
+      }
       if (gap > 1 / 45) this.slowFrames += gap > 1 / 9 ? 12 : gap > 1 / 24 ? 3 : 1;
       else this.slowFrames = Math.max(0, this.slowFrames - 0.5);
       if (this.slowFrames < 60) return;
-      const pace = this.slowSum / this.slowCount; // mittlerer Bildabstand auf dieser Stufe
-      this.slowFrames = 0;
       this.firstPace = this.firstPace || pace;
 
       const { ground } = this.renderer;
-      const next = this._nextQuality();
       if (pace > 1 / 9 && !ground.failed) {
         // So langsam ist nur ein Gerät, das den Boden ohne Grafikkarte rechnet: Dort ist der gezeichnete Boden schneller
-        ground.failed = true;
-        this.settling = 30;
-      } else if (next >= 0) {
-        this.qualityLevel = next;
+        ground.failed = ground.tooSlow = true;
+        this._restartWatch();
+        this._saveQuality();
+        return;
+      }
+      // Je zäher das Bild, desto mehr Stufen auf einmal
+      let level = this.qualityLevel;
+      for (let hops = pace > 1 / 14 ? 3 : pace > 1 / 22 ? 2 : 1; hops > 0; hops--) {
+        const next = this._nextQuality(level);
+        if (next < 0) break;
+        level = next;
+      }
+      if (level !== this.qualityLevel) {
+        this.qualityLevel = level;
         this._applyQuality();
         this._saveQuality();
+      } else if (level > 0 && pace > this.firstPace * 0.9 && this._isCapped(pace)) {
+        // Keine Stufe hat geholfen, und die Bilder kommen im festen Takt: Dann drosselt wohl das Gerät selbst (Stromsparmodus).
+        // Ein Probelauf zeigt, ob es mit voller Schärfe genauso flüssig läuft
+        this.trial = { level, pace };
+        this.qualityLevel = 0;
+        this._applyQuality();
       } else {
         this.watchFrames = false;
-        // Hat keine Stufe geholfen, drosselt das Gerät selbst (Stromsparmodus mit 30 Bildern) → wieder volle Schärfe
-        if (this.qualityLevel > 0 && pace > this.firstPace * 0.9 && pace < 1 / 24) {
-          this.qualityLevel = 0;
-          this._applyQuality();
-          this._saveQuality();
-        }
       }
+    }
+
+    /** Ein gedrosseltes Gerät zeigt sehr gleichmäßig 30 Bilder pro Sekunde. Ein überfordertes schwankt mit dem, was zu sehen ist. */
+    _isCapped(pace) {
+      const spread = Math.sqrt(Math.max(0, this.slowSquares / this.slowCount - pace * pace));
+      return Math.abs(pace * 30 - 1) < 0.06 && spread < pace * 0.12;
+    }
+
+    _judgeTrial(pace) {
+      if (this.slowCount < 120) return;
+      if (!this._isCapped(pace) || pace > this.trial.pace * 1.05) {
+        this.qualityLevel = this.trial.level;
+        this._applyQuality();
+      }
+      this.trial = null;
+      this.watchFrames = false;
+      this._saveQuality();
     }
   }
 

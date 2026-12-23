@@ -21,6 +21,14 @@
     return c;
   }
 
+  /** Ausschnitte stehen im Code in Bildpunkten des Originals. Hier werden sie auf die kleine Fassung umgerechnet (loader.js). */
+  function cut(img, src) {
+    if (!src || !img.full) return src;
+    const kx = img.width / img.full[0];
+    const ky = img.height / img.full[1];
+    return [src[0] * kx, src[1] * ky, src[2] * kx, src[3] * ky];
+  }
+
   class SpriteBank {
     constructor(images) {
       this.images = images;
@@ -48,8 +56,8 @@
     get(key, src, pxH, fog) {
       const img = this.images[key];
       if (!img) return null;
-      const sw = src ? src[2] : img.width;
-      const sh = src ? src[3] : img.height;
+      const part = cut(img, src);
+      const sh = part ? part[3] : img.height;
       // Größen in Stufen von √2, immer eine Spur größer als nötig
       const level = Math.max(0, Math.min(14, Math.floor(Math.log2(sh / Math.max(2, pxH)) * 2)));
       const mist = Math.round(Math.min(1, fog) * FOG_STEPS);
@@ -64,7 +72,7 @@
           return spare.canvas;
         }
         this.baked++;
-        hit = { name, level, mist, canvas: this._bake(name, img, src || [0, 0, img.width, img.height], 2 ** (-level / 2), mist / FOG_STEPS), used: 0 };
+        hit = { name, level, mist, canvas: this._bake(name, img, part || [0, 0, img.width, img.height], 2 ** (-level / 2), mist / FOG_STEPS), used: 0 };
         this.cache.set(id, hit);
         if (!this.variants.has(name)) this.variants.set(name, new Set());
         this.variants.get(name).add(hit);
@@ -95,7 +103,7 @@
       const name = src ? `${key}#${src[0]},${src[1]}` : key;
       if (this.warmed.has(name) || this.half.has(`${name}|1`) || !this.images[key]) return;
       this.warmed.add(name);
-      this.warmQueue.push({ name, img: this.images[key], src });
+      this.warmQueue.push({ name, img: this.images[key], src: cut(this.images[key], src) });
     }
 
     _warmNext() {
@@ -163,6 +171,13 @@
         this.warmed.delete(half.name);
         this._free(half.canvas);
       }
+    }
+
+    /** Vergisst alle Fassungen eines Bildes, weil es neu gezeichnet wurde. */
+    forget(name) {
+      for (const [id, hit] of this.cache) if (hit.name === name) this.cache.delete(id);
+      for (const [id, half] of this.half) if (half.name === name) this.half.delete(id);
+      this.variants.delete(name);
     }
 
     /** Safari gibt den Speicher einer Zeichenfläche sonst erst viel später zurück. */

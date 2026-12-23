@@ -18,8 +18,11 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=EB+Garamond:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=33" />
+  <!-- Die Schriften dürfen bei schlechtem Netz den Startbildschirm nicht aufhalten -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=EB+Garamond:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="preload" as="image" href="assets/web/ui/card_parchment.webp" />
+  <link rel="preload" as="image" href="assets/web/ui/loading_bar.webp" />
+  <link rel="stylesheet" href="style.css?v=34" />
 </head>
 <body>
   <div id="game-shell">
@@ -93,7 +96,14 @@
         </p>
 
         <div class="btn-col">
-          <button id="btn-start" class="img-btn img-btn-primary" type="button">Abfahrt!</button>
+          <div id="load-box" class="load-box">
+            <div id="load-bar" class="load-bar" role="progressbar" aria-label="Spiel wird geladen" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="load-tube"><div id="load-fill" class="load-fill"></div></div>
+              <img src="assets/web/ui/loading_bar.webp" width="309" height="57" alt="" />
+            </div>
+            <div id="load-text" class="load-text">Lade Kupferstich… 0 %</div>
+          </div>
+          <button id="btn-start" class="img-btn img-btn-primary hidden" type="button" disabled>Abfahrt!</button>
           <button id="btn-open-controls" class="img-btn img-btn-secondary" type="button">Ahleidung</button>
         </div>
 
@@ -202,26 +212,28 @@
     </div>
   </div>
 
-  <script src="config.js?v=33"></script>
-  <script src="audio.js?v=33"></script>
-  <script src="world.js?v=33"></script>
-  <script src="sheep.js?v=33"></script>
-  <script src="site-parts.js?v=33"></script>
-  <script src="props.js?v=33"></script>
-  <script src="station.js?v=33"></script>
-  <script src="site.js?v=33"></script>
-  <script src="spa-parts.js?v=33"></script>
-  <script src="spa.js?v=33"></script>
-  <script src="durlesbach-parts.js?v=33"></script>
-  <script src="durlesbach.js?v=33"></script>
-  <script src="biberach.js?v=33"></script>
-  <script src="meckenbeuren.js?v=33"></script>
-  <script src="ground.js?v=33"></script>
-  <script src="sprites.js?v=33"></script>
-  <script src="mist.js?v=33"></script>
-  <script src="bodensee.js?v=33"></script>
-  <script src="renderer.js?v=33"></script>
-  <script src="share.js?v=33"></script>
-  <script src="game.js?v=33"></script>
+  <script src="config.js?v=34"></script>
+  <script src="asset-sizes.js?v=34"></script>
+  <script src="loader.js?v=34"></script>
+  <script src="audio.js?v=34"></script>
+  <script src="world.js?v=34"></script>
+  <script src="sheep.js?v=34"></script>
+  <script src="site-parts.js?v=34"></script>
+  <script src="props.js?v=34"></script>
+  <script src="station.js?v=34"></script>
+  <script src="site.js?v=34"></script>
+  <script src="spa-parts.js?v=34"></script>
+  <script src="spa.js?v=34"></script>
+  <script src="durlesbach-parts.js?v=34"></script>
+  <script src="durlesbach.js?v=34"></script>
+  <script src="biberach.js?v=34"></script>
+  <script src="meckenbeuren.js?v=34"></script>
+  <script src="ground.js?v=34"></script>
+  <script src="sprites.js?v=34"></script>
+  <script src="mist.js?v=34"></script>
+  <script src="bodensee.js?v=34"></script>
+  <script src="renderer.js?v=34"></script>
+  <script src="share.js?v=34"></script>
+  <script src="game.js?v=34"></script>
 </body>
 </html>

@@ -218,7 +218,8 @@
       let skyW = TURN_ANGLE * v.focal;
       if (sky) {
         // Der vergilbte Papierrand links und rechts bleibt draußen, sonst sähe man die Spiegelnaht
-        const src = [45, 0, sky.width - 90, sky.height];
+        const rim = sky.width * 0.035;
+        const src = [rim, 0, sky.width - rim * 2, sky.height];
         const least = ((v.horizonY + 30) / src[3]) * src[2]; // sonst reicht der Himmel nicht bis zum oberen Rand
         // Die große Kurve dreht genau um ganze Himmelsbilder weiter, so geht danach die Sonne wieder in Fahrtrichtung auf
         const turn = TURN_ANGLE * v.focal;
@@ -645,6 +646,16 @@
       s.fillText(name, 260, 123);
       if (plate) images[key] = c;
       return c;
+    }
+
+    /** Die Schrift kam erst nach den Schildern an: Beim nächsten Zeichnen entstehen sie neu. */
+    repaintSigns() {
+      const { images } = this.game;
+      for (const key of Object.keys(images)) {
+        if (!key.startsWith("sign:")) continue;
+        delete images[key];
+        this.bank.forget(key);
+      }
     }
 
     // --- Zug ----------------------------------------------------------------------------------

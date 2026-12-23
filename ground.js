@@ -242,6 +242,7 @@
       // Manche Browser melden trotzdem kein Hindernis, wenn der Prozessor die Grafikkarte nur nachahmt
       const info = gl.getExtension("WEBGL_debug_renderer_info");
       const card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      this.card = card; // daran erkennt game.js schwache Geräte
       if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(card)) {
         this.failed = true;
         return;

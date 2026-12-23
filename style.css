@@ -608,6 +608,46 @@ body {
   gap: 8px;
 }
 
+/* Ladebalken: Füllung hinter der Glasröhre, steht anstelle des Startknopfs */
+.load-box {
+  width: min(309px, 100%);
+}
+
+.load-bar {
+  position: relative;
+}
+
+.load-bar img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.load-tube {
+  position: absolute;
+  inset: 9% 8.4% 10%;
+  overflow: hidden;
+  background: rgba(36, 28, 21, 0.16);
+}
+
+.load-fill {
+  height: 100%;
+  background: linear-gradient(#b9513f, #8f392c 45%, #6b261c);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s ease-out;
+}
+
+.load-text {
+  margin-top: 1px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
 .img-btn {
   border: none;
   background-color: transparent;
